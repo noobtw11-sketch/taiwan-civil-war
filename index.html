@@ -877,6 +877,7 @@ function eliminate(s, n, by, quiet) {
 }
 
 /* ---------------- diplomacy ---------------- */
+function betrays(s, a, b) { const A = s.nations[a], B = s.nations[b]; return !!s.pm && A.exParty !== undefined && A.exParty >= 0 && A.party !== A.exParty && B.party === A.exParty; }
 function justified(s, a, b) {
   for (let p = 0; p < s.prov.length; p++) if (s.prov[p].o === b && s.prov[p].c === a) return true;
   if (s.nations[b].rebelOf === a) return true;
@@ -909,10 +910,11 @@ function answerAid(s, i, yes) {
 function declareWar(s, a, b, aidOf) {
   const A = s.nations[a], B = s.nations[b];
   if (!A.alive || !B.alive || a === b || atWar(s, a, b) || friendly(s, a, b) || A.master >= 0) return false;
-  const aid = aidOf !== undefined && aidOf >= 0, just = aid || justified(s, a, b);
+  // only turning on your own former party right after leaving it counts as an unjustified war
+  const aid = aidOf !== undefined && aidOf >= 0, just = aid || !betrays(s, a, b);
   setRel(s, a, b, 'war'); s.wars[rkey(a, b)] = { att: a, start: s.t, sc: {} };
   A.stab -= just ? 2 : 8; A.ws += 4; B.ws += 10; A.lastDecl = day(s);
-  log(s, aid ? `${A.name} 回應 ${nm(s, aidOf)} 的求援，對 ${B.name} 宣戰` : `${A.name} 向 ${B.name} 宣戰${just ? '' : '（無正當理由，穩定度下降）'}`, !aid || involves(s, a, b, aidOf));
+  log(s, aid ? `${A.name} 回應 ${nm(s, aidOf)} 的求援，對 ${B.name} 宣戰` : `${A.name} 向 ${B.name} 宣戰${just ? '' : `（退出${PARTIES[A.exParty].name}後攻擊原黨國家，無正當理由，穩定度下降）`}`, !aid || involves(s, a, b, aidOf));
   if (s.pm) {
     if (sameCamp(s, a, b)) trustAdd(s, a, -30, `攻擊同派的${PARTIES[B.party].name}，違反黨規`);
     if (aid && A.party >= 0 && sameBloc(s, a, aidOf)) trustAdd(s, a, 6, a === s.player ? `援助同黨的 ${nm(s, aidOf)}` : '');
@@ -1913,7 +1915,7 @@ return { W, H, DAY, END_DAY, MAX_ORDER_H, TER, UT, BLD, POL, PERS, PRESET, FEAT,
   genMap, newGame, step, order, etaHours, dijkstra, pathTo, segHours, canStep,
   declareWar, makePeace, proposePeace, proposeAlly, resolveCapit, queueBuild, cancelBuild, buildCheck,
   cmdSplit, cmdMerge, cmdWing, cmdRebase, cmdEvade, save, load,
-  PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
+  PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
   rel, atWar, friendly, warsOf, alive, day, provsOf, armyStr, power, vpOf, totalVP, garrison, airSup, dst, log, rnd };
 })();
 if (typeof module !== 'undefined') module.exports = ENG;
@@ -2583,7 +2585,7 @@ function paneDip() {
   const others = E.alive(S).filter(n => n.id !== S.player).sort((a, b) => S.pm ? ((gk(a) > gk(b)) - (gk(a) < gk(b)) || E.vpOf(S, b.id) - E.vpOf(S, a.id)) : E.vpOf(S, b.id) - E.vpOf(S, a.id));
   const myP = E.power(S, S.player, false) || 1;
   let lastG = '';
-  return `<p class="sub">${S.pm ? '無正當理由宣戰會讓穩定度 −8。同黨、同互助會不能互相宣戰；不同陣營的軍隊不能通過彼此領土。被攻擊時，同黨與盟友會收到求援，自己決定要不要參戰。' : '無正當理由宣戰會讓穩定度 −8。盟友會在你被攻擊時參戰。'}</p>` + others.map(n => {
+  return `<p class="sub">${S.pm ? '宣戰會讓穩定度 −2；只有退黨後攻擊原本同黨的國家才算無正當理由宣戰，穩定度 −8。同黨、同互助會不能互相宣戰；不同陣營的軍隊不能通過彼此領土。被攻擊時，同黨與盟友會收到求援，自己決定要不要參戰。' : '無正當理由宣戰會讓穩定度 −8。盟友會在你被攻擊時參戰。'}</p>` + others.map(n => {
     let head = ''; if (S.pm) { const g = E.groupOf(S, n.id); if (g !== lastG) { lastG = g; head = `<div class="sec">${esc(g[0] === 'n' ? '無黨籍' : E.groupName(S, g))}</div>`; } }
     const [rl, cls] = relName(n.id), war = E.atWar(S, S.player, n.id), ally = E.friendly(S, S.player, n.id), ratio = E.power(S, n.id, false) / myP;
     const pup = n.master >= 0 ? `（${esc(S.nations[n.master].name)}的傀儡）` : '';
@@ -2712,7 +2714,7 @@ function negModal(id) {
     if (k === 'send') { const r = E.negotiatePeace(S, S.player, id, t); toast(r.msg); if (r.ok) { negT = null; closeModal(); renderPane(true); renderHud(); } else negModal(id); }
   });
 }
-function justifiedTxt(id) { const own = S.prov.some(P => P.o === id && P.c === S.player); return own ? '對方佔有你的領土，屬於正當理由（穩定度 −2）。' : '沒有正當理由，穩定度會 −8。'; }
+function justifiedTxt(id) { return E.betrays(S, S.player, id) ? `<b class="badc">你退出${E.PARTIES[me().exParty].name}後攻擊原本同黨的國家，算無正當理由宣戰，穩定度 −8。</b>` : '穩定度 −2。'; }
 
 /* ---------- modals ---------- */
 function showModal(html, onClick) { const m = $('modal'); m.innerHTML = html; m.hidden = false; modalOpen = true; m.onclick = e => { const b = e.target.closest('[data-m]'); if (b) onClick(b.dataset.m, b); }; }
