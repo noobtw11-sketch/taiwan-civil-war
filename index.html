@@ -30,7 +30,23 @@ button{font:inherit;color:inherit;cursor:pointer}
 <meta name="apple-mobile-web-app-title" content="臺灣內戰">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('./sw.js').catch(function () {});</script>
+<script>
+if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+  var hadSW = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('./sw.js').then(function (reg) {
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update().catch(function () {}); });
+    setInterval(function () { reg.update().catch(function () {}); }, 30 * 60 * 1000);
+  }).catch(function () {});
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!hadSW) { hadSW = true; return; }
+    if (document.getElementById('swUpd')) return;
+    var b = document.createElement('div'); b.id = 'swUpd'; b.textContent = '有新版本，點這裡更新';
+    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 10px);z-index:99999;background:#ff9a2e;color:#1a1206;font:700 15px system-ui,sans-serif;padding:11px 18px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.45);cursor:pointer;white-space:nowrap';
+    b.onclick = function () { try { var g = window.__game; if (g && g.S && !g.S.over) localStorage.setItem('tieji-save-v2', ENG.save(g.S)); } catch (e) {} location.reload(); };
+    document.body.appendChild(b);
+  });
+}
+</script>
 </head>
 <body>
 <style>
