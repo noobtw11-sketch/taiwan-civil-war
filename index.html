@@ -144,7 +144,7 @@ a.nl{color:var(--ink);font-weight:700;text-decoration:underline;text-decoration-
 body.max #hud .r2,body.max #hud .r3{display:none}
 #zoom button.on{background:#efe9dc;color:#16201b}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--mute);margin:4px 0 8px}.legend i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;border:1px solid rgba(0,0,0,.5)}
-.note{font-size:12.5px;color:var(--mute);border:1px dashed rgba(239,233,220,.28);border-radius:10px;padding:8px 10px;margin:8px 0;line-height:1.45}
+.ver{font-size:12px;color:var(--mute);text-align:center;margin:12px 0 2px;line-height:1.5}.note{font-size:12.5px;color:var(--mute);border:1px dashed rgba(239,233,220,.28);border-radius:10px;padding:8px 10px;margin:8px 0;line-height:1.45}
 .ptag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:6px;padding:0 6px;margin-left:4px;color:#fff;vertical-align:1px}
 .seg.sm button{min-height:38px;font-size:13px;padding:0 2px}
 .ev{display:flex;align-items:center;gap:8px;margin:8px 0}.ev .seg{flex:1;margin:0}
@@ -1975,6 +1975,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
 
 </script>
 <script>
+const GAME_VER = {"v": "1.18", "date": "2026/12/13", "notes": ["加入版本標誌", "App 有新版時會提示更新", "互不侵犯條約"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2', K = 9;
@@ -2633,7 +2634,8 @@ function paneNat() {
   <table class="t"><tr><td>地形</td><td class="r">行軍</td><td class="r">防禦</td><td class="r">寬度</td></tr>${Object.keys(E.TER).map(k => { const T = E.TER[k]; return `<tr><td><b style="color:var(--ink)">${T.name}</b><small>${T.d}</small></td><td class="r num">×${T.mv}</td><td class="r num">×${T.def}</td><td class="r num">${T.w}</td></tr>`; }).join('')}</table>
   <p>戰場寬度：同時能投入攻擊的單位上限，超過的部隊只能發揮 20% 戰力。地形越崎嶇，戰場越窄，大軍越難發揮。</p>
   <ul>${Object.keys(E.FEAT).map(k => `<li><b style="color:var(--ink)">${E.FEAT[k].name}</b>：${E.FEAT[k].d}</li>`).join('')}${Object.keys(E.SEA).map(k => `<li><b style="color:var(--ink)">${E.SEA[k].name}</b>：${E.SEA[k].d}</li>`).join('')}</ul>
-  <ul>${E.SEASONS.map((x, i) => `<li><b style="color:var(--ink)">${x.name}</b>（第 ${Math.round(i * 37.5) + 1}–${Math.round((i + 1) * 37.5)} 天）：${x.d}</li>`).join('')}</ul></details>`;
+  <ul>${E.SEASONS.map((x, i) => `<li><b style="color:var(--ink)">${x.name}</b>（第 ${Math.round(i * 37.5) + 1}–${Math.round((i + 1) * 37.5)} 天）：${x.d}</li>`).join('')}</ul></details>
+  <div class="ver">版本 ${GAME_VER.v}・${GAME_VER.date} 更新</div>`;
 }
 function paneDip() {
   const myG = S.pm ? E.groupOf(S, S.player) : '', gk = n => { const g = E.groupOf(S, n.id); return (g === myG ? '0' : g[0] === 'p' ? '1' : g[0] === 'l' ? '2' : '3') + g; };
@@ -2816,6 +2818,7 @@ function startScreen() {
   ${howPm}<div class="sec">選擇你的勢力</div>${pseg}<div class="ncards ${pm ? 'sm' : ''}">${cards}</div>
   <div class="sec">難度</div><div class="seg">${['簡單', '普通', '困難'].map((t, i) => `<button data-m="d" data-i="${i}" class="${i === pickD ? 'on' : ''}">${t}</button>`).join('')}</div>
   <div class="btns"><button class="btn pri" data-m="go">開始新局</button>${saved ? '<button class="btn" data-m="cont">繼續上一局</button>' : ''}</div>
+  <div class="ver">版本 ${GAME_VER.v}・${GAME_VER.date} 更新<br>最近更新：${GAME_VER.notes.map(esc).join('、')}</div>
   <ul class="how"><li>即時進行，可隨時暫停或切換 1×、2×、4× 速度。1× 約 60 分鐘一局，2× 約 30 分鐘。</li><li>點省份可生產部隊與建造；點部隊方塊再按「移動」，然後點目的地。單次移動最長 10 分鐘。白色方塊是你的部隊，淺藍色是行軍中，橘色是正在下令的部隊。右下角「全螢幕」可以把地圖放到最大。</li><li>開局各國維持和平約一週，趁機擴軍、蓋工廠。注意各省滿意度，太低會叛亂獨立。</li><li>地形有 11 種，四季會輪替：冬天別把部隊留在雪山，夏天小心叢林疫病。每支部隊可以配一位將軍。</li>${pm ? '<li>同黨國家組成同盟：可以互相通過領土、不能互打；被攻擊時同黨會收到求援。每季一次黨大會，黨中央依信任度分配物資。無黨籍沒有物資，但部隊攻擊 +15%，可以組互助會。</li>' : ''}</ul></div></div>`, (k, b) => {
     if (k === 'n') { pickN = +b.dataset.i; startScreen(); }
     else if (k === 'map') { if (pickM !== b.dataset.id) { pickM = b.dataset.id; pickN = 0; pickP = 0; } startScreen(); }
@@ -2854,6 +2857,7 @@ function loop(now) {
 window.addEventListener('resize', () => { posZoom(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && S && !S.over) store.set(SAVE_KEY, E.save(S)); });
 buildIcons(); posZoom(); startScreen(); requestAnimationFrame(loop);
+{ const lastV = store.get('tw-ver'); if (lastV !== GAME_VER.v) { if (lastV || store.get(SAVE_KEY)) toast(`已更新到版本 ${GAME_VER.v}：${GAME_VER.notes.join('、')}`); store.set('tw-ver', GAME_VER.v); } }
 window.__game = { get S() { return S; }, set speed(v) { speed = v; }, select, centerOn, renderPane, openSheet };
 }
 
