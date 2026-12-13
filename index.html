@@ -42,7 +42,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     if (document.getElementById('swUpd')) return;
     var b = document.createElement('div'); b.id = 'swUpd'; b.textContent = '有新版本，點這裡更新';
     b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 10px);z-index:99999;background:#ff9a2e;color:#1a1206;font:700 15px system-ui,sans-serif;padding:11px 18px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.45);cursor:pointer;white-space:nowrap';
-    b.onclick = function () { try { var g = window.__game; if (g && g.S && !g.S.over) localStorage.setItem('tieji-save-v2', ENG.save(g.S)); } catch (e) {} location.reload(); };
+    b.onclick = function () { try { var g = window.__game; if (g && g.S && !g.S.over && !g.S.tut) localStorage.setItem('tieji-save-v2', ENG.save(g.S)); } catch (e) {} location.reload(); };
     document.body.appendChild(b);
   });
 }
@@ -84,6 +84,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
 #movebar button{margin-left:auto;height:40px;padding:0 14px;white-space:nowrap;flex:none;border-radius:9px;border:0;background:#16201b;color:#efe9dc;font-weight:700}
 </style>
 <div id="toasts"></div>
+<div id="tut" hidden></div>
 <div id="zoom"><button id="zIn" aria-label="放大">＋</button><button id="zOut" aria-label="縮小">－</button><button id="zFit" aria-label="全圖" style="font-size:12px">全圖</button><button id="zCap" aria-label="回首都" style="font-size:12px">首都</button><button id="zMax" aria-label="全螢幕" style="font-size:11px;line-height:1.1">全螢幕</button></div>
 <div id="movebar" hidden><span id="moveTxt">點選目的地</span><button id="moveCancel">取消</button></div>
 
@@ -144,6 +145,15 @@ a.nl{color:var(--ink);font-weight:700;text-decoration:underline;text-decoration-
 body.max #hud .r2,body.max #hud .r3{display:none}
 #zoom button.on{background:#efe9dc;color:#16201b}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--mute);margin:4px 0 8px}.legend i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;border:1px solid rgba(0,0,0,.5)}
+#tut{position:fixed;left:50%;transform:translateX(-50%);width:min(94vw,480px);z-index:9;background:rgba(22,32,27,.97);border:1px solid rgba(255,154,46,.55);border-left:5px solid #ff9a2e;border-radius:12px;padding:8px 12px 9px;box-shadow:0 6px 20px rgba(0,0,0,.45);font-size:14px;line-height:1.45;color:var(--ink)}
+#tut .th{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#ffb366;font-weight:700;margin-bottom:3px}
+#tut .th button{background:none;border:0;color:var(--mute);font:inherit;font-weight:400;text-decoration:underline;padding:2px 0;cursor:pointer}
+#tut .tw{font-size:11.5px;color:var(--mute);margin-top:2px}
+#tut .btns{margin:8px 0 0}#tut small{color:var(--mute);font-size:12.5px}
+.tutHL{outline:3px solid #ff9a2e !important;outline-offset:2px;animation:tutP 1s ease-in-out infinite;position:relative;z-index:2}
+@keyframes tutP{0%,100%{box-shadow:0 0 0 0 rgba(255,154,46,.75)}50%{box-shadow:0 0 0 9px rgba(255,154,46,0)}}
+.tutin{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid rgba(255,154,46,.55);background:rgba(255,154,46,.09);border-radius:12px;padding:10px 12px;margin:10px 0 4px}
+.tutin small{display:block;color:var(--mute);font-size:12.5px}.tutin .btn{flex:none}
 .ver{font-size:12px;color:var(--mute);text-align:center;margin:12px 0 2px;line-height:1.5}.note{font-size:12.5px;color:var(--mute);border:1px dashed rgba(239,233,220,.28);border-radius:10px;padding:8px 10px;margin:8px 0;line-height:1.45}
 .ptag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:6px;padding:0 6px;margin-left:4px;color:#fff;vertical-align:1px}
 .seg.sm button{min-height:38px;font-size:13px;padding:0 2px}
@@ -926,6 +936,7 @@ function answerAid(s, i, yes) {
 function declareWar(s, a, b, aidOf) {
   const A = s.nations[a], B = s.nations[b];
   if (!A.alive || !B.alive || a === b || atWar(s, a, b) || friendly(s, a, b) || A.master >= 0) return false;
+  if (s.tut && a !== s.player) return false;
   if (hasNap(s, a, b)) { // only the player can tear up a pact, and it costs
     if (a !== s.player) return false;
     delete s.nap[rkey(a, b)]; A.stab -= 10; A.ws -= 5; log(s, `${A.name} 撕毀與 ${B.name} 的互不侵犯條約（穩定度 −10）`, true);
@@ -978,7 +989,7 @@ function aiAcceptPeace(s, ai, other) {
 }
 function proposePeace(s, a, b) {
   if (!atWar(s, a, b)) return { ok: false, msg: '目前沒有交戰' };
-  const w = s.wars[rkey(a, b)]; if (w && (s.t - w.start) / DAY < 5) return { ok: false, msg: `${nm(s, b)}：戰爭才剛開始，不談` };
+  const w = s.wars[rkey(a, b)]; if (w && !s.tut && (s.t - w.start) / DAY < 5) return { ok: false, msg: `${nm(s, b)}：戰爭才剛開始，不談` };
   if (aiAcceptPeace(s, b, a)) { makePeace(s, a, b); return { ok: true, msg: `${nm(s, b)} 接受了和談` }; }
   return { ok: false, msg: `${nm(s, b)} 拒絕和談，他們認為自己還能贏` };
 }
@@ -1030,10 +1041,10 @@ function applyTerms(s, a, b, t) {
 }
 function negotiatePeace(s, a, b, t) {
   if (!atWar(s, a, b)) return { ok: false, msg: '目前沒有交戰' };
-  const w = s.wars[rkey(a, b)]; if (w && (s.t - w.start) / DAY < 5) return { ok: false, msg: `${nm(s, b)}：戰爭才剛開始，不談` };
+  const w = s.wars[rkey(a, b)]; if (w && !s.tut && (s.t - w.start) / DAY < 5) return { ok: false, msg: `${nm(s, b)}：戰爭才剛開始，不談` };
   const err = termsCheck(s, a, b, t); if (err) return { ok: false, msg: err };
   const o = peaceOdds(s, a, b, t);
-  if (o.margin >= -Math.abs(o.budget) * 0.1 * (rnd(s) * 2 - 1)) { applyTerms(s, a, b, t); return { ok: true, msg: `${nm(s, b)} 接受了你的條件，雙方停戰` }; }
+  if (s.tut || o.margin >= -Math.abs(o.budget) * 0.1 * (rnd(s) * 2 - 1)) { applyTerms(s, a, b, t); return { ok: true, msg: `${nm(s, b)} 接受了你的條件，雙方停戰` }; }
   return { ok: false, msg: `${nm(s, b)} 拒絕：${o.cost > 0 && o.budget < 0 ? '他們認為自己正佔上風' : '條件太苛刻'}` };
 }
 
@@ -1127,7 +1138,7 @@ function proposeNap(s, a, b) {
   B.askNap = B.askNap || {}; const last = B.askNap[a];
   if (last !== undefined && day(s) - last < 10) return { ok: false, msg: `${B.name} 第 ${last} 天才拒絕過，${10 - (day(s) - last)} 天後再問` };
   B.askNap[a] = day(s);
-  if (aiAcceptNap(s, b, a)) { signNap(s, a, b); return { ok: true, msg: `${B.name} 同意簽訂互不侵犯條約（${NAP_DAYS} 天）` }; }
+  if (s.tut || aiAcceptNap(s, b, a)) { signNap(s, a, b); return { ok: true, msg: `${B.name} 同意簽訂互不侵犯條約（${NAP_DAYS} 天）` }; }
   return { ok: false, msg: `${B.name} 婉拒了互不侵犯條約` };
 }
 function proposeAlly(s, a, b) {
@@ -1727,7 +1738,7 @@ function aiDiplo(s, n) {
     const w = s.wars[rkey(id, e)]; const age = w ? (s.t - w.start) / DAY : 99; if (age < 8) continue;
     const E = s.nations[e]; if (E.master >= 0) continue;
     if (n.ws < 35 || power(s, id, true) < power(s, e, true) * 0.6 || (age > 35 && rnd(s) < 0.1)) {
-      if (e === s.player) { if (!s.pending.some(x => x.type === 'peace' && x.from === id)) {
+      if (e === s.player) { if (!s.tut && !s.pending.some(x => x.type === 'peace' && x.from === id)) {
         const sc = (w && w.sc[id] || 0) - (w && w.sc[e] || 0), money = sc < 0 ? Math.max(0, Math.round(Math.min(n.money * 0.4, 30 + 30 * -sc) / 10) * 10) : 0;
         s.pending.push({ type: 'peace', from: id, terms: money ? { get: { m: money } } : null }); log(s, `${n.name} 提議和談${money ? `，願意賠款 ${money} 金錢` : ''}`, true); } }
       else if (aiAcceptPeace(s, e, id)) makePeace(s, id, e, !involves(s, id, e));
@@ -1772,6 +1783,7 @@ function aiHourly(s) {
   for (const n of s.nations) {
     if (!n.alive || n.id === s.player) continue;
     if ((s.t / 6 + n.id) % 2 !== 0) continue;
+    if (s.tut && atWar(s, n.id, s.player)) continue;
     aiArmies(s, n.id); aiNavy(s, n.id); aiAir(s, n.id);
   }
 }
@@ -1975,7 +1987,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
 
 </script>
 <script>
-const GAME_VER = {"v": "1.18", "date": "2026/12/13", "notes": ["加入版本標誌", "App 有新版時會提示更新", "互不侵犯條約"]};
+const GAME_VER = {"v": "1.19", "date": "2026/12/13", "notes": ["修正無法宣戰的問題", "新增教學關（開始畫面）", "互不侵犯條約"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2', K = 9;
@@ -2269,6 +2281,13 @@ function draw(now) {
     ctx.fillStyle = '#fff'; ctx.font = '700 11px "Noto Sans TC",sans-serif'; ctx.fillText('空' + l.length, x, y + 0.5);
     tokens.push({ x: x - 17, y: y - 11, w: 34, h: 22, kind: 'air', node: +k });
   }
+  if (S.tut && tutRing >= 0 && !modalOpen) {
+    const n = M.nodes[tutRing], x = sx(n.lx), y = sy(n.ly), p2 = 0.5 + 0.5 * Math.sin(now / 260), r0 = 26 + p2 * 10;
+    ctx.beginPath(); ctx.arc(x, y, r0, 0, 7); ctx.fillStyle = `rgba(255,154,46,${0.1 + p2 * 0.12})`; ctx.fill();
+    ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.stroke(); ctx.lineWidth = 4.5; ctx.strokeStyle = `rgba(255,154,46,${0.7 + p2 * 0.3})`; ctx.stroke();
+    ctx.font = '700 14px "Noto Sans TC",sans-serif'; const lb = n.name, tw = ctx.measureText(lb).width + 16, ly = y - r0 - 16;
+    rr(ctx, x - tw / 2, ly - 12, tw, 24, 12); ctx.fillStyle = '#ff9a2e'; ctx.fill(); ctx.fillStyle = '#1a1206'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lb, x, ly + 0.5);
+  }
 }
 /* ---------- facility pictograms ---------- */
 const ICON = {}, ICONURL = {};
@@ -2429,6 +2448,7 @@ function renderPane(force) {
   const pane = $('pane'), st = pane.scrollTop;
   pane.innerHTML = tab === 'sel' ? paneSel() : tab === 'nat' ? paneNat() : tab === 'gen' ? paneGen() : tab === 'dip' ? paneDip() : tab === 'pty' && S.pm ? paneParty() : paneLog();
   pane.scrollTop = st;
+  if (S.tut) tutLast = 0;
 }
 function provYield(p) {
   const M = S.map, P = S.prov[p], n = S.nations[P.o], r = M.nodes[p].res.slice(); if (P.b.fac) { r[0] += 3; r[1] += 2; }
@@ -2772,7 +2792,7 @@ function negModal(id) {
     if (k === 'send') { const r = E.negotiatePeace(S, S.player, id, t); toast(r.msg); if (r.ok) { negT = null; closeModal(); renderPane(true); renderHud(); } else negModal(id); }
   });
 }
-function justifiedTxt(id) { return (E.hasNap(S, S.player, id) ? `<b class="badc">你們簽有互不侵犯條約（到第 ${E.napUntil(S, S.player, id)} 天），宣戰會撕毀條約：穩定度再 −10、戰爭支持 −5。</b><br>` : '') + E.betrays(S, S.player, id) ? `<b class="badc">你退出${E.PARTIES[me().exParty].name}後攻擊原本同黨的國家，算無正當理由宣戰，穩定度 −8。</b>` : '穩定度 −2。'; }
+function justifiedTxt(id) { return (E.hasNap(S, S.player, id) ? `<b class="badc">你們簽有互不侵犯條約（到第 ${E.napUntil(S, S.player, id)} 天），宣戰會撕毀條約：穩定度再 −10、戰爭支持 −5。</b><br>` : '') + (E.betrays(S, S.player, id) ? `<b class="badc">你退出${E.PARTIES[me().exParty].name}後攻擊原本同黨的國家，算無正當理由宣戰，穩定度 −8。</b>` : '穩定度 −2。'); }
 
 /* ---------- modals ---------- */
 function showModal(html, onClick) { const m = $('modal'); m.innerHTML = html; m.hidden = false; modalOpen = true; m.onclick = e => { const b = e.target.closest('[data-m]'); if (b) onClick(b.dataset.m, b); }; }
@@ -2815,7 +2835,7 @@ function startScreen() {
   const pseg = pm ? `<div class="seg sm">${groups.map((g, k) => `<button data-m="pp" data-i="${k}" class="${k === pickP ? 'on' : ''}">${g.name} ${st.party.filter(x => x === g.i).length}</button>`).join('')}</div>` : '';
   const howPm = pm ? `<div class="note">架空情境：各國領地依 2026 年 11 月 28 日九合一選舉的縣市長得票分配（得票 20% 以上才有領地），在議會有 3 席以上的政黨可在當地自成一國；各國首領、將領、黨規與戰爭全部是虛構的，與真實人物及政黨的立場或行為無關。</div>` : '';
   showModal(`<div id="start" style="width:100%;display:flex;justify-content:center"><div class="mbox"><h1 class="title">臺灣內戰<small>${esc(mInfo.sub)}</small></h1>
-  ${howPm}<div class="sec">選擇你的勢力</div>${pseg}<div class="ncards ${pm ? 'sm' : ''}">${cards}</div>
+  ${howPm}${pm ? `<div class="tutin"><div><b>第一次玩？</b><small>跟著教學一步步操作，大約 5 分鐘。</small></div><button class="btn pri" data-m="tut">教學關</button></div>` : ''}<div class="sec">選擇你的勢力</div>${pseg}<div class="ncards ${pm ? 'sm' : ''}">${cards}</div>
   <div class="sec">難度</div><div class="seg">${['簡單', '普通', '困難'].map((t, i) => `<button data-m="d" data-i="${i}" class="${i === pickD ? 'on' : ''}">${t}</button>`).join('')}</div>
   <div class="btns"><button class="btn pri" data-m="go">開始新局</button>${saved ? '<button class="btn" data-m="cont">繼續上一局</button>' : ''}</div>
   <div class="ver">版本 ${GAME_VER.v}・${GAME_VER.date} 更新<br>最近更新：${GAME_VER.notes.map(esc).join('、')}</div>
@@ -2824,11 +2844,12 @@ function startScreen() {
     else if (k === 'map') { if (pickM !== b.dataset.id) { pickM = b.dataset.id; pickN = 0; pickP = 0; } startScreen(); }
     else if (k === 'pp') { pickP = +b.dataset.i; startScreen(); }
     else if (k === 'd') { pickD = +b.dataset.i; startScreen(); }
+    else if (k === 'tut') tutStart();
     else if (k === 'go') { closeModal(); begin(E.newGame({ seed: 20261211, mapId: pickM, player: pickN, diff: pickD })); }
     else if (k === 'cont') { try { const s2 = E.load(saved); closeModal(); begin(s2); } catch (err) { store.del(SAVE_KEY); toast('存檔無法讀取，請開新局'); startScreen(); } }
   });
 }
-function begin(s2) {
+function begin(s2, quiet) {
   S = s2; sel = null; mode = null; setMode(null); speed = 0; ovl = null; ovlSig = '';
   const mk = (S.mapId || 'tieji') + ':' + S.seed; pImg.clear();
   if (!base || base.__key !== mk) { buildBase(); base.__key = mk; }
@@ -2836,7 +2857,7 @@ function begin(s2) {
   $('tabPty').hidden = !S.pm;
   openSheet(true); tab = 'sel'; renderHud(); renderPane(true);
   requestAnimationFrame(() => { fit(); centerOn(me().cap, Math.max(fitZ * 1.8, 5.6)); });
-  toast('遊戲暫停中，按上方 1× 開始。');
+  if (!quiet) toast('遊戲暫停中，按上方 1× 開始。');
 }
 
 /* ---------- main loop ---------- */
@@ -2847,18 +2868,96 @@ function loop(now) {
     while (acc >= 1 && n < 10) { E.step(S); acc -= 1; n++; changed = true; if (S.pending.length || S.over) break; }
     if (changed) {
       computeVis(); renderHud(); renderPane(false);
-      const d = E.day(S); if (d !== lastDayN) { lastDayN = d; if (!S.over) store.set(SAVE_KEY, E.save(S)); }
+      const d = E.day(S); if (d !== lastDayN) { lastDayN = d; if (!S.over && !S.tut) store.set(SAVE_KEY, E.save(S)); }
     }
   } else acc = 0;
   if (S) { while (S.toasts.length) { const t = S.toasts.shift(); if (!S.pm || t.includes(me().name) || t.includes('你') || t.includes('黨中央') || t.includes('黨大會') || /^(各黨|.*控制)/.test(t)) toast(t); } handlePending(); if (S.over && !modalOpen && !S.overShown) { S.overShown = true; showOver(); } }
-  draw(now);
+  draw(now); tutTick(now);
   requestAnimationFrame(loop);
 }
-window.addEventListener('resize', () => { posZoom(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && S && !S.over) store.set(SAVE_KEY, E.save(S)); });
+
+/* ---------- tutorial level ---------- */
+let tutSeen = -1, tutBase = 0, tutScrollKey = '', tutRing = -1, tutLast = 0;
+function tutStart() {
+  const map = getMap('taiwan'), pi = Math.max(0, map.start.names.indexOf('國民黨・臺北'));
+  const s2 = E.newGame({ seed: 20261211, mapId: 'taiwan', player: pi, diff: 0 }), M = s2.map;
+  const byName = nm => M.nodes.findIndex((n, i) => i < M.P && n.name === nm);
+  let tp = byName('大同'), wp = byName('松山');
+  const mine = E.provsOf(s2, s2.player), nb = [...new Set(mine.flatMap(p => M.nodes[p].adj.filter(j => j < M.P && s2.prov[j].o !== s2.player)))];
+  if (tp < 0 || !E.opposed(s2, s2.player, s2.prov[tp].o)) tp = nb.find(j => E.opposed(s2, s2.player, s2.prov[j].o) && s2.nations[s2.prov[j].o].cap !== j);
+  if (wp < 0 || E.friendly(s2, s2.player, s2.prov[wp].o) || s2.prov[wp].o === s2.prov[tp].o) wp = nb.find(j => !E.friendly(s2, s2.player, s2.prov[j].o) && s2.prov[j].o !== s2.prov[tp].o);
+  s2.tut = true; s2.tutStep = 0; s2.tutData = { tp, T: s2.prov[tp].o, W: s2.prov[wp].o };
+  closeModal(); begin(s2, true); tutSeen = -1;
+}
+const tutUnits = () => S.armies.filter(a => a.o === S.player).reduce((n, a) => n + a.u.length, 0);
+function tutSteps() {
+  const d = S.tutData, cap = me().cap, T = S.nations[d.T], W = S.nations[d.W], tn = esc(nodeName(d.tp)), cn = esc(nodeName(cap));
+  const land = () => S.armies.filter(a => a.o === S.player && !a.navy);
+  const heading = () => land().some(a => a.node === d.tp || a.path.includes(d.tp));
+  const onDip = (act, id) => modalOpen ? '#modal [data-m="ok"]' : tab === 'dip' && sheetOpen ? `#pane [data-act="${act}"][data-id="${id}"]` : '#tabs [data-tab="dip"]';
+  return [
+    { t: `歡迎！你是<b>${esc(me().name)}</b>，橘色圈圈是你的首都<b>${cn}</b>，白色方塊是你的部隊。單指拖曳地圖、雙指縮放，右邊「首都」鈕可以回到首都。`, next: '開始', node: cap },
+    { t: `點一下橘色圈圈裡的<b>${cn}</b>，打開省份資料。`, node: cap, zoom: 16, map: true, done: () => { if (sel && sel.kind === 'prov' && sel.id === cap) return true; if (sel && sel.kind === 'army') { const a = S.armies.find(x => x.id === sel.id); if (a && a.node === cap) { select({ kind: 'prov', id: cap }); return true; } } return false; } },
+    { t: `在下方的「生產部隊」點<b>步兵</b>，生產一隊（要花資源，也要等幾天）。`, enter: () => { tutBase = tutUnits(); }, hl: () => tab === 'sel' && sheetOpen && sel && sel.kind === 'prov' && sel.id === cap ? '#pane [data-act="bu"][data-t="inf"]' : null, done: () => tutUnits() > tutBase || E.provsOf(S, S.player).some(p => S.prov[p].q.some(q => q.k === 'u')), back: () => !sel || sel.kind !== 'prov' || sel.id !== cap ? 1 : -1 },
+    { t: `最上面是你的資源。遊戲目前暫停中，按上方的 <b>4×</b> 讓時間開始走（隨時可以按「暫停」）。`, hl: () => '#speed [data-sp="4"]', done: () => speed > 0 },
+    { t: `來攻打<b>${esc(T.name)}</b>的<b>${tn}</b>（橘圈）。先到「外交」分頁，對它按紅色的<b>宣戰</b>。<br><small>同黨或同派（泛藍）的國家不能打，會違反黨規。</small>`, node: d.tp, hl: () => onDip('war', d.T), done: () => E.atWar(S, S.player, d.T) },
+    { t: `宣戰了！點<b>${cn}</b>上你的白色部隊方塊。`, node: cap, zoom: 16, map: true, done: () => { if (!sel || sel.kind !== 'army') return false; const a = S.armies.find(x => x.id === sel.id); return !!a && a.o === S.player && !a.navy; } },
+    { t: `按<b>移動</b>。`, hl: () => tab === 'sel' && sheetOpen ? '#pane [data-act="move"]' : null, done: () => mode && mode.type === 'move', back: () => !sel || sel.kind !== 'army' ? 5 : -1 },
+    { t: `點橘色圈圈裡的<b>${tn}</b>，部隊就會出發。`, node: d.tp, zoom: 20, done: () => S.prov[d.tp].o === S.player || heading(), back: () => !mode ? 5 : -1 },
+    { t: `行軍中的方塊是淺藍色。抵達後有守軍就會開打，守方在山地、森林有防守加成。等它拿下${tn}……`, node: d.tp, done: () => S.prov[d.tp].o === S.player, back: () => !heading() ? 5 : -1 },
+    { t: `拿下${tn}了！打下的省份是「佔領區」：產量打折、會有抵抗，順從度到 80 變成核心領土。駐軍能提高滿意度，太低會叛亂。`, next: '下一步', node: d.tp },
+    { t: `停戰可以開條件（割地、賠錢）。到「外交」分頁對${esc(T.name)}按<b>談判停戰</b>，再按「提出條件」。`, hl: () => modalOpen ? '#modal [data-m="send"]' : onDip('neg', d.T), done: () => !E.atWar(S, S.player, d.T) },
+    { t: `互不侵犯條約跟任何黨簽都不違反黨規。在「外交」分頁對<b>${esc(W.name)}</b>按<b>提議互不侵犯</b>。`, hl: () => onDip('nap', d.W), done: () => E.hasNap(S, S.player, d.W) },
+    { t: `最後看「黨務」分頁：每季黨大會依信任度分配物資，違反黨規會扣信任、太低會被開除，也可以退黨當無黨籍。`, hl: () => tab === 'pty' && sheetOpen ? null : '#tabs [data-tab="pty"]', next: '看完了' },
+  ];
+}
+function tutPlace() {
+  const box = $('tut'); if (box.hidden) return;
+  box.style.top = (topInset() + 6) + 'px';
+  $('toasts').style.top = (topInset() + 12 + box.offsetHeight) + 'px';
+}
+function tutTick(now) {
+  const box = $('tut');
+  if (!S || !S.tut) { if (!box.hidden) { box.hidden = true; $('toasts').style.top = ''; } tutRing = -1; document.querySelectorAll('.tutHL').forEach(x => x.classList.remove('tutHL')); return; }
+  if (now - tutLast < 200) return; tutLast = now;
+  const steps = tutSteps(), i = S.tutStep;
+  if (i >= steps.length) { tutFinish(); return; }
+  const st = steps[i];
+  if (tutSeen !== i) {
+    tutSeen = i; tutScrollKey = ''; if (st.enter) st.enter(); if (st.map && !wide()) openSheet(false);
+    box.innerHTML = `<div class="th"><span>教學 ${i + 1} / ${steps.length}</span><button data-t="skip">跳過教學</button></div><div class="tb">${st.t}</div>${st.next ? `<div class="btns"><button class="btn pri" data-t="next">${st.next}</button></div>` : '<div class="tw">照著做，完成後會自動進到下一步</div>'}`;
+    box.hidden = false; tutPlace();
+    if (st.node !== undefined) requestAnimationFrame(() => { centerOn(st.node, st.zoom ? Math.max(z, st.zoom) : undefined); oy += box.offsetHeight / 2; });
+  }
+  if (st.done && st.done()) { S.tutStep = i + 1; tutLast = 0; return; }
+  if (st.back) { const b = st.back(); if (b >= 0 && b !== i) { S.tutStep = b; tutLast = 0; return; } }
+  tutRing = st.node !== undefined ? st.node : -1;
+  const q = st.hl ? st.hl() : null, el = q ? document.querySelector(q) : null;
+  document.querySelectorAll('.tutHL').forEach(x => { if (x !== el) x.classList.remove('tutHL'); });
+  if (el) { el.classList.add('tutHL'); const key = i + q; if (tutScrollKey !== key && el.closest('#pane')) { tutScrollKey = key; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
+  tutPlace();
+}
+$('tut').onclick = e => {
+  const b = e.target.closest('button'); if (!b || !S || !S.tut) return;
+  if (b.dataset.t === 'next') { S.tutStep++; tutLast = 0; }
+  else if (b.dataset.t === 'skip') showModal(`<div class="mbox"><h2>跳過教學？</h2><p>會回到開始畫面，這局教學不會保留。之後隨時可以在開始畫面重玩教學關。</p><div class="btns"><button class="btn pri" data-m="ok">跳過</button><button class="btn" data-m="no">繼續教學</button></div></div>`, k => { closeModal(); if (k === 'ok') { S = null; speed = 0; setMode(null); startScreen(); } });
+};
+function tutFinish() {
+  S.tut = false; delete S.tutStep; speed = 0; renderHud();
+  showModal(`<div class="mbox"><h2>教學完成！</h2><p>你已經會生產部隊、宣戰、行軍、佔領、停戰和簽互不侵犯條約了。正式遊戲還有這些：</p><ul class="how">
+  <li><b style="color:var(--ink)">勝利條件</b>：你的黨控制全臺 65% 以上的勝利點數就獲勝；第 ${E.END_DAY} 天時間到，則由點數最多的黨獲勝，再看你在黨內的排名。</li>
+  <li><b style="color:var(--ink)">將領</b>：在「將領」分頁把將軍派給部隊，可以提高戰力。</li>
+  <li><b style="color:var(--ink)">建造</b>：工廠增加產量、要塞加強防守、招募站增加人力、煉油廠生產石油。</li>
+  <li><b style="color:var(--ink)">海空軍</b>：艦隊從港口出發，可以護航、砲擊沿岸，炮艦還能開進河裡；戰鬥機巡邏能取得制空權。</li>
+  <li><b style="color:var(--ink)">求援</b>：被攻擊時同黨會收到求援；你也可以在「外交」分頁請同黨派兵或參戰。</li>
+  <li><b style="color:var(--ink)">滿意度</b>：太低會叛亂獨立，駐軍可以壓制。</li></ul>
+  <div class="btns"><button class="btn pri" data-m="new">開始正式的一局</button><button class="btn" data-m="stay">繼續玩這局</button></div></div>`, k => { closeModal(); if (k === 'new') { S = null; startScreen(); } else { renderPane(true); toast('這局已經變成一般遊戲，電腦會正常行動。'); } });
+}
+window.addEventListener('resize', () => { posZoom(); tutPlace(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && S && !S.over && !S.tut) store.set(SAVE_KEY, E.save(S)); });
 buildIcons(); posZoom(); startScreen(); requestAnimationFrame(loop);
 { const lastV = store.get('tw-ver'); if (lastV !== GAME_VER.v) { if (lastV || store.get(SAVE_KEY)) toast(`已更新到版本 ${GAME_VER.v}：${GAME_VER.notes.join('、')}`); store.set('tw-ver', GAME_VER.v); } }
-window.__game = { get S() { return S; }, set speed(v) { speed = v; }, select, centerOn, renderPane, openSheet };
+window.__game = { get S() { return S; }, set speed(v) { speed = v; }, select, centerOn, renderPane, openSheet, nodeXY: n => [sx(S.map.nodes[n].lx), sy(S.map.nodes[n].ly)], get z() { return z; } };
 }
 
 </script>
