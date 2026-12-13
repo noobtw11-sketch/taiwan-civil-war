@@ -97,7 +97,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .sec{font-size:13px;color:var(--mute);margin:12px 0 2px;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}
 .chip{font-size:12.5px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--hud2);white-space:nowrap}
-.chip.war{background:#5a1f17;border-color:#8c3326}.chip.ally{background:#1f4a2c;border-color:#2f6b40}.chip.off{opacity:.45}
+.chip.war{background:#5a1f17;border-color:#8c3326}.chip.nap{background:#1f3a52;border-color:#3d6f96}.chip.ally{background:#1f4a2c;border-color:#2f6b40}.chip.off{opacity:.45}
 table.t{width:100%;border-collapse:collapse;font-size:13.5px}table.t td{padding:5px 2px;border-bottom:1px solid var(--line)}table.t td.r{text-align:right;white-space:nowrap}
 .row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.row .gr{flex:1}
 .row small{display:block;color:var(--mute);font-size:12px}
@@ -896,7 +896,7 @@ function aiWantsAid(s, c, b, a) {
 }
 function requestAid(s, b, a) { // b was attacked by a: b's party / league / allies may come to help
   for (const c of alive(s)) {
-    if (c.id === a || c.id === b || !friendly(s, c.id, b) || atWar(s, c.id, a) || friendly(s, c.id, a) || c.master >= 0) continue;
+    if (c.id === a || c.id === b || !friendly(s, c.id, b) || atWar(s, c.id, a) || friendly(s, c.id, a) || c.master >= 0 || hasNap(s, c.id, a)) continue;
     if (c.id === s.player) { if (!s.aidReq.some(r => r.from === b && r.vs === a)) { s.aidReq.push({ from: b, vs: a, d: day(s) }); log(s, `${nm(s, b)} 遭到 ${nm(s, a)} 攻擊，向你求援（到「黨務」分頁回應）`, true); } continue; }
     if (aiWantsAid(s, c, b, a)) declareWar(s, c.id, a, b);
   }
@@ -910,6 +910,10 @@ function answerAid(s, i, yes) {
 function declareWar(s, a, b, aidOf) {
   const A = s.nations[a], B = s.nations[b];
   if (!A.alive || !B.alive || a === b || atWar(s, a, b) || friendly(s, a, b) || A.master >= 0) return false;
+  if (hasNap(s, a, b)) { // only the player can tear up a pact, and it costs
+    if (a !== s.player) return false;
+    delete s.nap[rkey(a, b)]; A.stab -= 10; A.ws -= 5; log(s, `${A.name} 撕毀與 ${B.name} 的互不侵犯條約（穩定度 −10）`, true);
+  }
   // only turning on your own former party right after leaving it counts as an unjustified war
   const aid = aidOf !== undefined && aidOf >= 0, just = aid || !betrays(s, a, b);
   setRel(s, a, b, 'war'); s.wars[rkey(a, b)] = { att: a, start: s.t, sc: {} };
@@ -1031,6 +1035,7 @@ function askHelp(s, a, c, kind, vs) {
     if (vs === undefined || !atWar(s, a, vs)) return { ok: false, msg: '先選一個正在和你交戰的對象' };
     if (atWar(s, c, vs)) return { ok: false, msg: `${C.name} 已經在和 ${nm(s, vs)} 作戰` };
     if (friendly(s, c, vs)) return { ok: false, msg: `${C.name} 和 ${nm(s, vs)} 是同黨或同盟，不會參戰` };
+    if (hasNap(s, c, vs)) return { ok: false, msg: `${C.name} 和 ${nm(s, vs)} 簽有互不侵犯條約，不會參戰` };
     C.helpAsk[key] = day(s);
     if (sameCamp(s, c, vs)) { log(s, `${C.name} 拒絕參戰：${nm(s, vs)} 是同派政黨，參戰違反黨規`, a === s.player); return { ok: false, msg: `${C.name} 拒絕：${nm(s, vs)} 是同派政黨，參戰違反黨規` }; }
     let pr = 0.3 + base + (adjTo(vs) ? 0.2 : -0.12) - wc * 0.15 + (power(s, c, false) < power(s, vs, false) * 0.3 ? -0.2 : 0);
@@ -1086,6 +1091,29 @@ function reinforce(s) {
   s.reinf = keep;
 }
 
+/* ---------------- non-aggression pacts: any party may sign, never a breach of party rules ---------------- */
+const NAP_DAYS = 40;
+function napUntil(s, a, b) { const v = s.nap && s.nap[rkey(a, b)]; return v && v >= day(s) ? v : 0; }
+function hasNap(s, a, b) { return a !== b && !!napUntil(s, a, b); }
+function signNap(s, a, b) { s.nap = s.nap || {}; s.nap[rkey(a, b)] = day(s) + NAP_DAYS; log(s, `${nm(s, a)} 與 ${nm(s, b)} 簽訂互不侵犯條約，有效到第 ${day(s) + NAP_DAYS} 天`, involves(s, a, b)); }
+function aiAcceptNap(s, ai, other) {
+  const A = s.nations[ai];
+  const pr = 0.35 + (warsOf(s, ai).length ? 0.25 : 0) + (power(s, other, true) > power(s, ai, true) * 0.8 ? 0.15 : -0.1) + ({ defensive: 0.15, aggressive: -0.2, opportunist: -0.05 }[A.pers] || 0) - (opposed(s, ai, other) ? 0.1 : 0);
+  return rnd(s) < pr;
+}
+function proposeNap(s, a, b) {
+  const B = s.nations[b];
+  if (!B || !B.alive) return { ok: false, msg: '對方已經不存在' };
+  if (atWar(s, a, b)) return { ok: false, msg: '正在交戰中，要先停戰才能簽' };
+  if (friendly(s, a, b)) return { ok: false, msg: '同黨、同互助會或盟友本來就不會互打' };
+  if (hasNap(s, a, b)) return { ok: false, msg: `條約有效到第 ${napUntil(s, a, b)} 天` };
+  if (B.master >= 0) return { ok: false, msg: `${B.name} 是傀儡國，無法自主簽約` };
+  B.askNap = B.askNap || {}; const last = B.askNap[a];
+  if (last !== undefined && day(s) - last < 10) return { ok: false, msg: `${B.name} 第 ${last} 天才拒絕過，${10 - (day(s) - last)} 天後再問` };
+  B.askNap[a] = day(s);
+  if (aiAcceptNap(s, b, a)) { signNap(s, a, b); return { ok: true, msg: `${B.name} 同意簽訂互不侵犯條約（${NAP_DAYS} 天）` }; }
+  return { ok: false, msg: `${B.name} 婉拒了互不侵犯條約` };
+}
 function proposeAlly(s, a, b) {
   const B = s.nations[b];
   if (B.master >= 0) return { ok: false, msg: `${B.name} 是傀儡國，無法自主結盟` };
@@ -1689,6 +1717,12 @@ function aiDiplo(s, n) {
       else if (aiAcceptPeace(s, e, id)) makePeace(s, id, e, !involves(s, id, e));
     }
   }
+  if (enemies.length && d >= 10 && rnd(s) < 0.06) { // secure a quiet flank while fighting elsewhere
+    const Mp = s.map, nbs = new Set(); for (let p = 0; p < Mp.P; p++) if (s.prov[p].o === id) for (const j of Mp.nodes[p].adj) if (j < Mp.P) nbs.add(s.prov[j].o);
+    const nb = [...nbs].filter(c => c !== id && s.nations[c].alive && !atWar(s, id, c) && !friendly(s, id, c) && !hasNap(s, id, c) && s.nations[c].master < 0);
+    const o = nb[Math.floor(rnd(s) * nb.length)];
+    if (o !== undefined) { if (o === s.player) { if (d >= 15 && !s.pending.some(x => x.type === 'nap' && x.from === id)) { s.pending.push({ type: 'nap', from: id }); log(s, `${n.name} 提議與你簽訂互不侵犯條約`, true); } } else if (aiAcceptNap(s, o, id)) signNap(s, id, o); }
+  }
   if (d < (s.pm ? 10 : 6)) return;
   if (enemies.length >= (n.pers === 'aggressive' ? 2 : 1)) return;
   if (n.stab < 40 || n.ws < 35 || d - n.lastDecl < 10) return;
@@ -1707,11 +1741,13 @@ function aiDiplo(s, n) {
       need *= [2.0, 1.4, 1.0][s.diff];
     } else if (warsOf(s, c).length) need *= 0.8;
     if (C.rebelOf === id) need = 0.8;
+    if (hasNap(s, id, c)) return;
     if (s.pm) { if (sameCamp(s, id, c) && !(n.pers === 'opportunist' && rnd(s) < 0.05)) return; if (opposed(s, id, c)) need *= 0.85; }
     const sc = my / (power(s, c, true) + 5) / need;
     if (sc > bs) { bs = sc; best = c; }
   });
   if (best >= 0 && rnd(s) < 0.35) declareWar(s, id, best);
+
   if (enemies.length && rnd(s) < 0.15) {
     for (const o of alive(s)) { if (o.id === id || o.id === s.player || o.master >= 0 || friendly(s, id, o.id) || atWar(s, id, o.id) || opposed(s, id, o.id)) continue; if (enemies.some(e => atWar(s, o.id, e))) { setRel(s, id, o.id, 'ally'); log(s, `${n.name} 與 ${o.name} 結盟`, false); break; } }
   }
@@ -1880,6 +1916,7 @@ function step(s) {
   if (s.t % 6 === 0) aiHourly(s);
   if (s.t % DAY === 0) {
     supply(s); provinceDaily(s); economy(s); production(s); heal(s); nationDaily(s); aiDaily(s); syncGenerals(s);
+    if (s.nap) for (const k in s.nap) if (s.nap[k] < day(s)) { const [x, y] = k.split('|').map(Number); delete s.nap[k]; if (involves(s, x, y)) log(s, `與 ${nm(s, x === s.player ? y : x)} 的互不侵犯條約到期`, true); }
     if (s.pm) { const ci = CONGRESS_DAYS.indexOf(day(s)); if (ci >= 0 && (s.cong || 0) <= ci) congress(s); s.aidReq = s.aidReq.filter(r => day(s) - r.d <= 6 && s.nations[r.from].alive && s.nations[r.vs].alive && !atWar(s, s.player, r.vs)); s.passed = {}; }
     for (const n of s.nations) if (n.alive && !provsOf(s, n.id).length) eliminate(s, n.id, -1);
     victory(s);
@@ -1915,7 +1952,7 @@ return { W, H, DAY, END_DAY, MAX_ORDER_H, TER, UT, BLD, POL, PERS, PRESET, FEAT,
   genMap, newGame, step, order, etaHours, dijkstra, pathTo, segHours, canStep,
   declareWar, makePeace, proposePeace, proposeAlly, resolveCapit, queueBuild, cancelBuild, buildCheck,
   cmdSplit, cmdMerge, cmdWing, cmdRebase, cmdEvade, save, load,
-  PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
+  PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
   rel, atWar, friendly, warsOf, alive, day, provsOf, armyStr, power, vpOf, totalVP, garrison, airSup, dst, log, rnd };
 })();
 if (typeof module !== 'undefined') module.exports = ENG;
@@ -1946,7 +1983,7 @@ function hexA(hex, a) { const r = parseInt(hex.slice(1, 3), 16), g = parseInt(he
 function shade(hex, f) { const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16); const m = v => Math.max(0, Math.min(255, Math.round(v * f))); return `rgb(${m(r)},${m(g)},${m(b)})`; }
 function meter(label, v, col, note) { return `<div class="meter"><div class="lb"><span>${label}</span><b class="num">${Math.round(v)}${note ? ' · ' + note : ''}</b></div><div class="bar"><i style="width:${Math.max(0, Math.min(100, v))}%;background:${col}"></i></div></div>`; }
 const mCol = v => v < 30 ? '#d64933' : v < 50 ? '#e0a83a' : '#68b36f';
-function relName(o) { const r = E.rel(S, S.player, o); const N = S.nations[o]; if (N.master === S.player) return ['傀儡', 'ally']; if (r === 'war') return ['交戰', 'war']; if (S.pm && E.sameBloc(S, S.player, o)) return [me().party >= 0 ? '同黨' : '同互助會', 'ally']; if (r === 'ally') return ['同盟', 'ally']; if (S.pm && E.sameCamp(S, S.player, o)) return ['同派', '']; return ['和平', '']; }
+function relName(o) { const r = E.rel(S, S.player, o); const N = S.nations[o]; if (N.master === S.player) return ['傀儡', 'ally']; if (r === 'war') return ['交戰', 'war']; if (S.pm && E.sameBloc(S, S.player, o)) return [me().party >= 0 ? '同黨' : '同互助會', 'ally']; if (r === 'ally') return ['同盟', 'ally']; if (E.hasNap(S, S.player, o)) return ['互不侵犯', 'nap']; if (S.pm && E.sameCamp(S, S.player, o)) return ['同派', '']; return ['和平', '']; }
 function nlink(id, txt) { const N = S.nations[id]; if (!N) return esc(txt || '?'); return `<a class="nl" data-act="nat" data-id="${id}">${esc(txt || N.name)}</a>`; }
 let linkRe = null, linkSig = '';
 function linkify(text) {
@@ -2411,7 +2448,8 @@ function paneNation(id) {
   <p class="sub">勝利點數 ${E.vpOf(S, id)} · ${provs.length} 個省份 · 穩定 ${Math.round(N.stab)} · 戰爭支持 ${Math.round(N.ws)}${N.master >= 0 ? ' · ' + nlink(N.master) + ' 的傀儡' : ''}</p>
   <p class="sub">${wars.length ? '交戰中：' + wars.map(e => nlink(e)).join('、') : '目前沒有交戰'}</p>
   <p class="hint" style="font-size:12.5px">地圖上黃框是它的全部領土，黃色外框的方塊是它的部隊。</p>
-  <div class="btns">${me2 ? '' : E.atWar(S, S.player, id) ? `<button class="btn pri" data-act="neg" data-id="${id}">談判停戰</button>` : ''}<button class="btn" data-act="gocap" data-id="${id}">看首都</button>${me2 ? '' : `<button class="btn" data-act="todip">外交</button>`}</div>
+  ${!me2 && E.hasNap(S, S.player, id) ? `<p class="sub">與你簽有互不侵犯條約，到第 ${E.napUntil(S, S.player, id)} 天</p>` : ''}
+  <div class="btns">${me2 ? '' : E.atWar(S, S.player, id) ? `<button class="btn pri" data-act="neg" data-id="${id}">談判停戰</button>` : !E.friendly(S, S.player, id) && !E.hasNap(S, S.player, id) ? `<button class="btn" data-act="nap" data-id="${id}">提議互不侵犯</button>` : ''}<button class="btn" data-act="gocap" data-id="${id}">看首都</button>${me2 ? '' : `<button class="btn" data-act="todip">外交</button>`}</div>
   <div class="sec">部隊（${armies.length} 支 · ${armies.reduce((v, a) => v + a.u.length, 0)} 個單位${wings.length ? ' · 飛機 ' + wings.length + ' 中隊' : ''}）</div>`;
   h += seen.sort((a, b) => E.armyStr(b) - E.armyStr(a)).map(a => `<div class="arow"><span class="dot" style="background:${N.color}"></span><div class="gr"><b>${a.navy ? '艦隊' : '第 ' + a.id + ' 軍'}</b> · <a class="nl" data-act="goto" data-id="${a.node < M.P ? a.node : a.node}">${esc(M.nodes[a.node].name)}</a><small>${esc(unitSummary(a))} · 戰力 ${Math.round(E.armyStr(a))}${a.path.length ? ' · 前往 ' + esc(M.nodes[a.path[a.path.length - 1]].name) : ''}${E.inBattle(S, a) ? ' · <span class="badc">交戰中</span>' : ''}</small></div><button class="btn" data-act="pick" data-id="${a.id}">選取</button></div>`).join('');
   if (hidden.length) h += `<p class="sub" style="margin-top:6px">另有 ${hidden.length} 支部隊（約 ${hidden.reduce((v, a) => v + a.u.length, 0)} 個單位）不在你的視野內，位置不明。派偵查兵或靠近一點就能看到。</p>`;
@@ -2569,6 +2607,7 @@ function paneNat() {
   <li>迴避部隊：全由偵查兵、直升機、游擊隊或機械化組成的部隊，可以隨時直接脫離戰鬥（下移動命令就立刻撤走，不會被追打）；設成「避戰」時敵軍一進到同一省就會自動撤往相鄰的己方省份，在路上也不會被偵查兵攔下。</li>
   <li>河道：炮艦與驅逐艦組成的艦隊可以從河口沿河開進內陸，在河邊省份參戰；戰艦、航母、潛艇吃水太深進不去。</li>
   <li>點任何國家的名字（外交、紀錄、省份、部隊面板都可以）就能查看它：地圖會用黃框框出它全部的領土，面板列出它所有的部隊。</li>
+  <li>互不侵犯條約：在「外交」分頁可以向任何不是交戰中的國家提議，跟任何政黨簽都不算違反黨規。有效 40 天，期間電腦不會攻擊你，也不會因為求援而打你；你可以撕毀，但穩定度 −10、戰爭支持 −5。條約不能借道。</li>
   <li>遇敵設定：點部隊可選「迎戰」或「避戰」。避戰的部隊在路上遇到敵軍會擦身而過，但對方帶著偵查兵就會被攔下來打。</li>
   <li>新兵種：陸戰隊搶灘不減戰力；防空飛彈會打附近的敵機，鄰省開戰時還能遠程支援；直升機無視地形，整支都是直升機時可以直接飛越海面；潛艇專打運輸船、切斷敵方海上補給（怕驅逐艦）；偵查兵看得更遠、能攔截避戰的敵軍。</li>
   <li>地圖上的小山、小樹、田地等符號代表地形，省份名稱左邊的小圖示也是地形。</li>
@@ -2591,7 +2630,7 @@ function paneDip() {
     const pup = n.master >= 0 ? `（${esc(S.nations[n.master].name)}的傀儡）` : '';
     const opp = S.pm && E.opposed(S, S.player, n.id);
     return head + `<div class="row"><span class="dot" style="background:${n.color}"></span><div class="gr"><b>${nlink(n.id)}</b> <span class="chip ${cls}">${rl}</span><small>${S.pm && n.leader ? '首領 ' + esc(n.leader) + ' · ' : ''}${E.PERS[n.pers] || ''} · 勝利點數 ${E.vpOf(S, n.id)} · 軍力約你的 ${ratio.toFixed(1)} 倍 · 穩定 ${Math.round(n.stab)}${pup}${n.rebelOf >= 0 ? ' · 新興國家' : ''}</small>
-    <div class="btns" style="margin:6px 0 0">${war ? `<button class="btn pri" data-act="neg" data-id="${n.id}">談判停戰</button>` : ally ? `<button class="btn" data-act="hlpT" data-id="${n.id}">請求派兵</button><button class="btn" data-act="hlpJ" data-id="${n.id}" ${E.warsOf(S, S.player).length ? '' : 'disabled'}>請求參戰</button>` : `<button class="btn red" data-act="war" data-id="${n.id}" ${me().master >= 0 ? 'disabled' : ''}>宣戰</button><button class="btn" data-act="ally" data-id="${n.id}">${opp ? '提議結盟（違反黨規）' : '提議結盟'}</button>`}<button class="btn" data-act="gocap" data-id="${n.id}">看首都</button></div></div></div>`;
+    <div class="btns" style="margin:6px 0 0">${war ? `<button class="btn pri" data-act="neg" data-id="${n.id}">談判停戰</button>` : ally ? `<button class="btn" data-act="hlpT" data-id="${n.id}">請求派兵</button><button class="btn" data-act="hlpJ" data-id="${n.id}" ${E.warsOf(S, S.player).length ? '' : 'disabled'}>請求參戰</button>` : `<button class="btn red" data-act="war" data-id="${n.id}" ${me().master >= 0 ? 'disabled' : ''}>宣戰</button><button class="btn" data-act="ally" data-id="${n.id}">${opp ? '提議結盟（違反黨規）' : '提議結盟'}</button>${E.hasNap(S, S.player, n.id) ? `<button class="btn" disabled>條約到第 ${E.napUntil(S, S.player, n.id)} 天</button>` : `<button class="btn" data-act="nap" data-id="${n.id}">提議互不侵犯</button>`}`}<button class="btn" data-act="gocap" data-id="${n.id}">看首都</button></div></div></div>`;
   }).join('');
 }
 let uiVs = -1;
@@ -2626,7 +2665,7 @@ function paneParty() {
     const P = E.PARTIES[N.party], gr = E.grantOf(N.trust), pend = S.apps.some(x => x.n === S.player);
     h += `<div class="sec">${P.name}（${E.CAMPS[P.camp]}）</div>${meter('黨中央信任度', N.trust, N.trust < 20 ? '#d64933' : N.trust < 35 ? '#e0a83a' : '#68b36f', N.trust < 20 ? '下次黨大會會被開除' : '')}
     <p class="sub">${next ? `下次黨大會：第 ${next} 天（還有 ${next - d} 天）` : '本局的黨大會都開完了'}。依目前信任度可分到：金 ${gr[0]} · 鋼 ${gr[1]} · 油 ${gr[2]} · 人 ${gr[3]}${N.lastGrant ? `（上次分到金 ${N.lastGrant[0]}）` : ''}</p>
-    <div class="note"><b>黨規</b>（所有政黨相同）<br>· 不可攻擊同派的其他政黨：信任 −30<br>· 不可和對立陣營（泛藍／泛綠）結盟：信任 −25<br>· 援助同黨作戰 +6；攻下對立陣營的省份每省 +1.5；信任會慢慢回到 60<br>· 信任低於 20，會在黨大會被開除黨籍</div>
+    <div class="note"><b>黨規</b>（所有政黨相同）<br>· 不可攻擊同派的其他政黨：信任 −30<br>· 不可和對立陣營（泛藍／泛綠）結盟：信任 −25<br>· 互不侵犯條約可以跟任何政黨簽，不算違反黨規<br>· 援助同黨作戰 +6；攻下對立陣營的省份每省 +1.5；信任會慢慢回到 60<br>· 信任低於 20，會在黨大會被開除黨籍</div>
     <div class="sec">同黨成員</div>${mem(n => n.party === N.party)}
     <div class="btns"><button class="btn red" data-act="leave">退黨，改當無黨籍</button></div><p class="hint" style="font-size:12.5px">退黨後不再分到物資，同黨國家的領土也不能再通過；退黨 30 天內不能回鍋${pend ? '' : ''}。</p>`;
   } else {
@@ -2671,6 +2710,7 @@ $('pane').onclick = e => {
   else if (act === 'war') { const n = S.nations[id]; confirmBox(`向 ${esc(n.name)} 宣戰？`, (S.pm ? '宣戰後對方的同黨與盟友會收到求援，可能一起參戰。' + (E.sameCamp(S, S.player, id) ? '<b class="badc">對方是同派政黨，宣戰違反黨規（信任 −30）。</b>' : '') : '宣戰後對方的盟友會一起參戰。') + (justifiedTxt(id)), '宣戰', () => { E.declareWar(S, S.player, id); renderPane(true); }); return; }
   else if (act === 'peace') { const r = E.proposePeace(S, S.player, id); toast(r.msg); }
   else if (act === 'neg') { negModal(id); return; }
+  else if (act === 'nap') { const r = E.proposeNap(S, S.player, id); toast(r.msg); }
   else if (act === 'nat') { viewNation(id); return; }
   else if (act === 'oil') { const err = E.buyOil(S, S.player, +b.dataset.n); toast(err || `買進 ${b.dataset.n} 石油`); }
   else if (act === 'vs') { uiVs = id; }
@@ -2714,7 +2754,7 @@ function negModal(id) {
     if (k === 'send') { const r = E.negotiatePeace(S, S.player, id, t); toast(r.msg); if (r.ok) { negT = null; closeModal(); renderPane(true); renderHud(); } else negModal(id); }
   });
 }
-function justifiedTxt(id) { return E.betrays(S, S.player, id) ? `<b class="badc">你退出${E.PARTIES[me().exParty].name}後攻擊原本同黨的國家，算無正當理由宣戰，穩定度 −8。</b>` : '穩定度 −2。'; }
+function justifiedTxt(id) { return (E.hasNap(S, S.player, id) ? `<b class="badc">你們簽有互不侵犯條約（到第 ${E.napUntil(S, S.player, id)} 天），宣戰會撕毀條約：穩定度再 −10、戰爭支持 −5。</b><br>` : '') + E.betrays(S, S.player, id) ? `<b class="badc">你退出${E.PARTIES[me().exParty].name}後攻擊原本同黨的國家，算無正當理由宣戰，穩定度 −8。</b>` : '穩定度 −2。'; }
 
 /* ---------- modals ---------- */
 function showModal(html, onClick) { const m = $('modal'); m.innerHTML = html; m.hidden = false; modalOpen = true; m.onclick = e => { const b = e.target.closest('[data-m]'); if (b) onClick(b.dataset.m, b); }; }
@@ -2727,6 +2767,9 @@ function handlePending() {
     const n = S.nations[ev.from]; if (!n.alive || !E.atWar(S, S.player, ev.from)) { S.pending.shift(); return; }
     const gm = ev.terms && ev.terms.get ? Math.min(ev.terms.get.m || 0, Math.max(0, Math.floor(n.money))) : 0;
     showModal(`<div class="mbox"><h2>${esc(n.name)} 提議和談</h2><p>${gm ? `對方願意賠款 <b style="color:var(--ink)">${gm} 金錢</b>。` : '對方提議無條件停戰。'}接受後雙方停戰，部隊撤回本國，已佔領的省份維持現狀。</p><div class="btns"><button class="btn pri" data-m="y">接受和談</button><button class="btn" data-m="c">自己開條件</button><button class="btn" data-m="n">繼續作戰</button></div></div>`, k => { S.pending.shift(); closeModal(); if (k === 'y') E.applyTerms(S, S.player, ev.from, gm ? { get: { m: gm } } : {}); else if (k === 'c') { negModal(ev.from); return; } renderPane(true); renderHud(); });
+  } else if (ev.type === 'nap') {
+    const n = S.nations[ev.from]; if (!n.alive || E.atWar(S, S.player, ev.from) || E.hasNap(S, S.player, ev.from) || E.friendly(S, S.player, ev.from)) { S.pending.shift(); return; }
+    showModal(`<div class="mbox"><h2>${esc(n.name)} 提議互不侵犯</h2><p>簽約後 ${E.NAP_DAYS} 天內雙方不能互相宣戰（你可以撕毀，但穩定度 −10），彼此的同黨也不會因為求援而互打。不能借道，也不算違反黨規。</p><div class="btns"><button class="btn pri" data-m="y">簽約</button><button class="btn" data-m="n">婉拒</button></div></div>`, k => { S.pending.shift(); if (k === 'y') E.signNap(S, S.player, ev.from); closeModal(); renderPane(true); });
   } else if (ev.type === 'capit') {
     const n = S.nations[ev.loser];
     showModal(`<div class="mbox"><h2>${esc(n.name)} 向你投降</h2><p>選擇如何處置這個國家：</p><div class="grid"><button class="card" data-m="annex"><b>吞併</b><small>它剩下的省份全部歸你，但都是佔領區，要慢慢同化，叛亂風險較高。</small></button><button class="card" data-m="puppet"><b>扶植傀儡</b><small>保留這個國家，它會跟你同盟、參與你的戰爭，並上繳 20% 金錢收入。</small></button></div></div>`, k => { S.pending.shift(); E.resolveCapit(S, ev.loser, ev.winner, k === 'annex'); closeModal(); renderPane(true); });
