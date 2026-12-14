@@ -207,7 +207,7 @@ const PACE = globalThis.__PACE || { gap: 30, p: 0.15, truce: 45, seek: 25, give:
 
 /* ---------------- static tables ---------------- */
 const TER = {
-  plains: { name: '平原', mv: 1.0, def: 1.0, w: 12, res: [3, 0, 0, 2], col: [178, 186, 116], d: '開闊好走，坦克的最佳戰場' },
+  plains: { name: '平原', mv: 1.0, def: +(globalThis.__PDEF || 0.9), w: 12, res: [3, 0, 0, 2], col: [178, 186, 116], d: '開闊好走，坦克的最佳戰場' },
   farm:   { name: '農田', mv: 1.0, def: 1.0, w: 12, res: [4, 0, 0, 3], col: [196, 188, 104], d: '河谷沃土，人力多；秋季豐收 +30%' },
   forest: { name: '森林', mv: 1.4, def: 1.25, w: 8, res: [2, 1, 0, 1], col: [104, 146, 84], d: '適合埋伏，坦克戰力下降' },
   jungle: { name: '叢林', mv: 1.9, def: 1.4, w: 7, res: [2, 1, 0, 1], col: [52, 116, 64], d: '極難推進；夏季雨季爆發疫病' },
@@ -222,7 +222,7 @@ const TER = {
 const FEAT = {
   pass:  { name: '隘口', d: '戰場寬度只有 4，防守 +20%' },
   cliff: { name: '懸崖海岸', d: '幾乎無法登陸：登陸戰力 ×0.35，上岸多花 12 小時' },
-  beach: { name: '登陸海灘', d: '登陸作戰沒有懲罰' },
+  beach: { name: '登陸海灘', d: '登陸作戰沒有懲罰，沒有港口也能較快上下船（下海 20 小時、登陸 14 小時）' },
   lake:  { name: '湖泊', d: '淡水與漁業：金錢 +1、人力 +1、滿意度 +4' }
 };
 const SEA = {
@@ -270,7 +270,7 @@ const UT = {
   bb:   { name: '戰艦', g: '戰', atk: 11, def: 10, hp: 60, spd: 0.8, sea: 1, cost: [160, 80, 10, 8], days: 12, upk: 1.4, oil: 0.3 },
   ftr:  { name: '戰鬥機', g: '戰', atk: 5, def: 4, hp: 16, air: 1, cost: [60, 20, 5, 2], days: 5, upk: 0.6, oil: 0.12, range: 40 },
   bmb:  { name: '轟炸機', g: '轟', atk: 7, def: 2, hp: 16, air: 1, cost: [80, 30, 6, 3], days: 6, upk: 0.7, oil: 0.18, range: 46 },
-  mar:  { name: '陸戰隊', g: '陸', atk: 4, def: 5, hp: 20, spd: 0.30, cost: [55, 5, 0, 10], days: 4, upk: 0.45, oil: 0, amph: 1, desc: '搶灘登陸不減戰力，上下船只要 4 小時' },
+  mar:  { name: '陸戰隊', g: '陸', atk: 4, def: 5, hp: 20, spd: 0.30, cost: [55, 5, 0, 10], days: 4, upk: 0.45, oil: 0, amph: 1, desc: '搶灘登陸不減戰力，上下船只要 4～6 小時，任何海岸都一樣' },
   aa:   { name: '防空飛彈', g: '防', atk: 5, def: 3, hp: 14, spd: 0.25, cost: [70, 25, 2, 5], days: 5, upk: 0.6, oil: 0.05, aa: 1, desc: '打擊附近的敵機；鄰省開戰時遠程射擊支援' },
   heli: { name: '直升機', g: '直', atk: 6, def: 3, hp: 14, spd: 0.70, cost: [80, 20, 6, 4], days: 5, upk: 0.8, oil: 0.18, heli: 1, needAir: 1, desc: '無視地形與河流；整支都是直升機時可直接飛越海面（空降）', ev: 1 },
   sub:  { name: '潛艇', g: '潛', atk: 6, def: 2, hp: 18, spd: 0.9, sea: 1, cost: [90, 35, 5, 4], days: 7, upk: 0.7, oil: 0.12, sub: 1, desc: '偷襲運輸船，敵方沒有驅逐艦時很難被打中；能切斷敵方海上補給線' },
@@ -631,6 +631,7 @@ function armyName(a) { return a.navy ? '艦隊（' + a.id + '）' : '第 ' + a.i
 function seasonMv(s, terr, g) { const se = season(s); if (se === 0 && (terr === 'plains' || terr === 'farm')) return 1.15; if (se === 1 && (terr === 'jungle' || terr === 'marsh')) return hasTr(g, 'jungle') ? 1 : 1.3; if (se === 3 && !hasTr(g, 'winter')) { if (terr === 'alpine') return 1.5; if (terr === 'tundra') return 1.4; } return 1; }
 function widthAt(M, n) { const nd = M.nodes[n]; let w = TER[nd.terr].w; if (nd.feat.includes('pass')) w = Math.min(w, 4); if (nd.city) w = Math.round(w * 0.85); return w; }
 const DEF_BASE = 0.8, DEF_CAP = 2.0; // every defender digs in a little; terrain, cities and forts stack on top, capped so nothing becomes impregnable
+const PLAIN_DEF_BASE = +(globalThis.__PDB || 0.92); // open plains: defenders get less of the usual 20% damage reduction
 function defMod(s, n) { const nd = s.map.nodes[n]; return Math.min(DEF_CAP, TER[nd.terr].def * (nd.city ? 1.2 : 1) * (1 + 0.25 * s.prov[n].b.fort) * (nd.feat.includes('pass') ? 1.2 : 1)); }
 function provsOf(s, n) { const r = []; for (let p = 0; p < s.prov.length; p++) if (s.prov[p].o === n) r.push(p); return r; }
 function unitStr(u) { const T = UT[u.t]; return (T.atk + T.def) * u.hp / T.hp; }
@@ -725,17 +726,22 @@ function canStep(s, a, from, to) {
     if (nt.sea) return nf.sea || !!(M.riverNav && M.riverNav.has(ekey(from, to))) || s.prov[from].b.port > 0 || M.nodes[from].adj.includes(to);
     return nf.sea && s.prov[to].b.port > 0 && friendly(s, a.o, s.prov[to].o);
   }
-  if (nt.sea) { if (nf.sea) return true; return isHeli(a) || (s.prov[from].b.port > 0 && friendly(s, a.o, s.prov[from].o)); }
+  if (nt.sea) { if (nf.sea) return true; return isHeli(a) || friendly(s, a.o, s.prov[from].o); } // ports are quick, any other friendly coast is slow
   const o = s.prov[to].o; return friendly(s, a.o, o) || atWar(s, a.o, o);
 }
+// boarding and landing: quick at a friendly port, slow on an open coast (ordinary troops need time to gather boats and come ashore)
+const BOARD_H = { port: 10, beach: 20, coast: 30 }, LAND_H = { port: 10, beach: 14, coast: 24 };
+function coastKind(s, a, n) { const P = s.prov[n], nd = s.map.nodes[n]; return P.b.port > 0 && friendly(s, a.o, P.o) ? 'port' : nd.feat.includes('beach') ? 'beach' : 'coast'; }
+function boardHours(s, a, n, amph) { const k = coastKind(s, a, n); return amph ? (k === 'port' ? 4 : 6) : BOARD_H[k]; }
+function landHours(s, a, n, amph) { const k = coastKind(s, a, n); return amph ? (k === 'port' ? 4 : 6) : LAND_H[k]; }
 function segHours(s, a, from, to) {
   const M = s.map, nf = M.nodes[from], nt = M.nodes[to], d = dst(M, from, to), g = genOf(s, a);
   const gf = g ? 1 - 0.03 * g.mob - (hasTr(g, 'blitz') ? 0.15 : 0) : 1;
   if (a.navy) { let sp = 9; for (const u of a.u) sp = Math.min(sp, UT[u.t].spd * (u.t === 'bb' && nt.terr === 'reef' ? 0.6 : 1)); if (nt.terr === 'deep') sp *= season(s) === 3 ? 0.95 : 1.15; if (!nt.sea || !nf.sea) sp *= 0.6; return d / sp * gf; } // rivers are slow going
   if (isHeli(a)) return d / 0.7 * gf; // helicopters fly over terrain, rivers and water alike
   const amph = a.u.length > 0 && a.u.every(u => UT[u.t].amph || UT[u.t].heli);
-  if (nt.sea) return (d / 0.5 + (nf.sea ? 0 : amph ? 4 : 10)) * gf;
-  if (nf.sea) return (d / 0.5 + (amph ? 4 : 10) + (nt.feat.includes('cliff') && !hasTr(g, 'marine') ? (amph ? 4 : 12) : 0)) * gf;
+  if (nt.sea) return (d / 0.5 + (nf.sea ? 0 : boardHours(s, a, from, amph))) * gf;
+  if (nf.sea) return (d / 0.5 + landHours(s, a, to, amph) + (nt.feat.includes('cliff') && !hasTr(g, 'marine') ? (amph ? 4 : 12) : 0)) * gf;
   let worst = 0; const T0 = TER[nt.terr], sm = seasonMv(s, nt.terr, g), open = nt.terr === 'plains' || nt.terr === 'farm' || nt.terr === 'desert';
   for (const u of a.u) {
     const T = UT[u.t]; let mv = T.heli ? 1 : T0.mv;
@@ -759,7 +765,7 @@ function dijkstra(s, a, from) {
 function pathTo(dj, from, to) { if (!isFinite(dj.dist[to]) || to === from) return null; const p = []; for (let v = to; v !== from; v = dj.prev[v]) { p.push(v); if (p.length > 400) return null; } return p.reverse(); }
 function order(s, a, target) {
   if (a.road) return { ok: false, err: '正在路上交戰，只能先撤退' };
-  const fail = { ok: false, err: a.navy ? '艦隊只能在海上和友方港口移動' : '無法抵達：可能要穿過中立國，或附近沒有友方港口可以上船' };
+  const fail = { ok: false, err: a.navy ? '艦隊只能在海上和友方港口移動' : '無法抵達：可能要穿過中立國，或附近沒有自己的海岸可以下海' };
   const finish = (path, firstSd) => {
     let hours = Math.max(0, firstSd - a.st), prevN = path[0]; for (let i = 1; i < path.length; i++) { hours += segHours(s, a, prevN, path[i]); prevN = path[i]; }
     let sc = 1; if (hours > MAX_ORDER_H) { sc = MAX_ORDER_H / hours; hours = MAX_ORDER_H; }
@@ -1414,7 +1420,7 @@ function combat(s) {
         const defender = !isSea && !road && friendly(s, e, po);
         const dm = defender ? defMod(s, node) : (isSea && nd.terr === 'reef' ? 1.2 : 1);
         const escort = isSea && list.some(b => b.o === e && b.navy);
-        for (const [u, a] of ul) { const T = UT[u.t], transport = isSea && !a.navy; const df = transport ? 2.5 : T.def * dm; dmg.push([u, per * T.hp / tot * 6 / (6 + df) * (defender ? DEF_BASE : 1) * dmgTaken(genOf(s, a), defender) * (transport && escort ? 0.5 : 1) * (T.sub && !oDD ? 0.5 : 1)]); }
+        for (const [u, a] of ul) { const T = UT[u.t], transport = isSea && !a.navy; const df = transport ? 2.5 : T.def * dm; dmg.push([u, per * T.hp / tot * 6 / (6 + df) * (defender ? (nd.terr === 'plains' ? PLAIN_DEF_BASE : DEF_BASE) : 1) * dmgTaken(genOf(s, a), defender) * (transport && escort ? 0.5 : 1) * (T.sub && !oDD ? 0.5 : 1)]); }
       }
     }
     if (fought) {
@@ -2065,7 +2071,7 @@ function load(str) {
   for (const n of s.nations) { if (n.party === undefined) { n.party = -1; n.league = -1; n.trust = 0; n.left = {}; } } s.toasts = []; s.battle = {}; s.cover = {}; supply(s); return s;
 }
 
-return { W, H, DAY, YEAR, year, END_DAY, MAX_ORDER_H, TER, UT, BLD, POL, PERS, PRESET, FEAT, SEA, SEASONS, TRAITS, RANKS, LVL_XP, HIRE_COST,
+return { W, H, DAY, YEAR, year, END_DAY, BOARD_H, LAND_H, coastKind, boardHours, landHours, MAX_ORDER_H, TER, UT, BLD, POL, PERS, PRESET, FEAT, SEA, SEASONS, TRAITS, RANKS, LVL_XP, HIRE_COST,
   season, genOf, hasTr, settled, unitDays, SETTLE_H, GARRISON_MOR, inBattle, atNode, onRoad, cmdStop, armyName, widthAt, defMod, gensOf, genCap, hireGeneral, assignGeneral, unassignGeneral,
   genMap, newGame, step, order, etaHours, dijkstra, pathTo, segHours, canStep,
   declareWar, makePeace, proposePeace, proposeAlly, resolveCapit, queueBuild, cancelBuild, buildCheck,
@@ -2077,7 +2083,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
 
 </script>
 <script>
-const GAME_VER = {"v": "1.21", "date": "2026/12/14", "notes": ["遊戲結束後播放戰局回顧動畫", "一局延長為 750 天（約 5 小時）", "新增教學關"]};
+const GAME_VER = {"v": "1.22", "date": "2026/12/14", "notes": ["平原守軍優勢降低", "陸軍可從任何自己的海岸下海（較慢）", "戰局回顧動畫"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2', K = 9;
@@ -2602,7 +2608,7 @@ function paneSel() {
     ${own && !a.navy ? `<div class="ev"><span class="sub" style="margin:0">路上遇敵</span><div class="seg sm"><button data-act="ev" data-t="0" class="${a.ev ? '' : 'on'}">迎戰</button><button data-act="ev" data-t="1" class="${a.ev ? 'on' : ''}">避戰</button></div></div><p class="hint" style="font-size:12.5px;margin-top:0">${a.ev ? '避戰：在路上遇到敵軍會擦身而過；但對方帶著偵查兵就會被攔下來打。' : '迎戰：在路上遇到敵軍就開打（對方設避戰而且你沒有偵查兵時，會擦身而過）。'}</p>` : ''}
 
     ${own ? `<div class="btns"><button class="btn pri" data-act="move" ${a.road ? 'disabled' : ''}>移動</button><button class="btn" data-act="split" ${a.u.length < 2 || a.path.length ? 'disabled' : ''}>拆成兩支</button><button class="btn" data-act="merge" ${others ? '' : 'disabled'}>合併同地部隊${others ? '（' + others + '）' : ''}</button><button class="btn ${a.road ? 'red' : ''}" data-act="stop" ${a.path.length ? '' : 'disabled'}>${a.road ? '撤退' : '停止'}</button></div>
-    <p class="hint" style="font-size:12.5px">${a.navy ? '艦隊可在海上移動並停靠友方港口；戰艦、炮艦能砲擊相鄰沿岸的戰鬥，航母提供附近的制空權並空襲陸地戰場。全由炮艦和驅逐艦組成的艦隊可以沿著河開進內陸（地圖上的藍色河流，山區河段除外）。' : '陸軍可從己方港口上船渡海，抵達敵方省份會自動進攻。單次移動最長 10 分鐘（1× 速度）。'}</p>` : `<p class="hint">${E.atWar(S, S.player, a.o) ? '敵軍' : '他國部隊'}</p>`}
+    <p class="hint" style="font-size:12.5px">${a.navy ? '艦隊可在海上移動並停靠友方港口；戰艦、炮艦能砲擊相鄰沿岸的戰鬥，航母提供附近的制空權並空襲陸地戰場。全由炮艦和驅逐艦組成的艦隊可以沿著河開進內陸（地圖上的藍色河流，山區河段除外）。' : '陸軍可以從自己的海岸下海渡海：在港口上下船各 10 小時；沒有港口的海岸要準備比較久（下海 30 小時、登陸 24 小時，海灘 20／14 小時），陸戰隊任何海岸都只要 4～6 小時。抵達敵方省份會自動進攻。單次移動最長 10 分鐘（1× 速度）。'}</p>` : `<p class="hint">${E.atWar(S, S.player, a.o) ? '敵軍' : '他國部隊'}</p>`}
     ${E.genOf(S, a) ? genCard(E.genOf(S, a), own, true) : own ? `<div class="gempty"><span>沒有將軍指揮</span><button class="btn" data-act="gpick">指派將軍</button></div>` : ''}`;
   }
   if (sel.kind === 'air') {
@@ -2723,6 +2729,7 @@ function paneNat() {
   <li>打下的省份是佔領區：產量打折，有抵抗度與順從度。順從到 80 會同化成核心領土。</li>
   <li>攻下敵國首都，你所有省份滿意度 +10；對方戰爭支持度太低就會投降，可以吞併或扶植傀儡。</li>
   <li>穩定度低於 20 可能爆發內戰，國家分裂。</li>
+  <li>渡海：陸軍可以從任何自己的海岸下海。港口上下船各 10 小時；沒有港口要準備很久：下海 30 小時、登陸 24 小時（登陸海灘 20／14 小時）。陸戰隊到哪裡都只要 4～6 小時。在海上的陸軍很脆弱，最好有艦隊護航。</li>
   <li>補給：離己方城市或港口超過 5 格的部隊會補給中斷；己方港口附近兩片海域內的海岸也能靠海運補給。坦克、艦艇、飛機每天消耗石油。</li>
   <li>補給中斷、凍傷、疫病、酷熱會讓部隊每天損失兵力，但最低只會降到 25%，不會因此全滅。部隊方塊右上角出現橘色驚嘆號就是正在損耗。</li>
   <li>地圖圖示：省份名稱旁的小圖示代表工廠、招募站、要塞、港口、機場、宣傳站、油田與隘口，右下角數字是等級；縮小地圖時只顯示前幾個，放大後顯示全部。</li>
