@@ -42,7 +42,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     if (document.getElementById('swUpd')) return;
     var b = document.createElement('div'); b.id = 'swUpd'; b.textContent = '有新版本，點這裡更新';
     b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 10px);z-index:99999;background:#ff9a2e;color:#1a1206;font:700 15px system-ui,sans-serif;padding:11px 18px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.45);cursor:pointer;white-space:nowrap';
-    b.onclick = function () { try { var g = window.__game; if (g && g.S && !g.S.over && !g.S.tut) localStorage.setItem('tieji-save-v2', ENG.save(g.S)); } catch (e) {} location.reload(); };
+    b.onclick = function () { try { var g = window.__game; if (g && g.saveNow) g.saveNow(); } catch (e) {} location.reload(); };
     document.body.appendChild(b);
   });
 }
@@ -168,6 +168,10 @@ body.max #hud .r2,body.max #hud .r3{display:none}
 #rpBars{padding:6px 14px 0}.rb{display:grid;grid-template-columns:7.5em 1fr 2.6em;align-items:center;gap:8px;font-size:12.5px;margin:3px 0}.rb span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rb i{height:8px;background:#22302a;border-radius:4px;overflow:hidden;display:block}.rb b{display:block;height:100%}.rb em{font-style:normal;text-align:right;color:var(--mute)}
 .rp-prog{height:4px;background:#22302a;margin:8px 14px 0;border-radius:2px;overflow:hidden}#rpProg{height:100%;background:#ff9a2e;width:0}
 .rp-ctl{display:flex;gap:8px;justify-content:center;padding:10px 12px 12px}
+.slotrow{display:flex;gap:8px;align-items:stretch;margin:6px 0}.slotrow .slot{flex:1;margin:0}.slotrow .btn.sm{flex:none}
+.slot{display:block;width:100%;text-align:left;background:#1d2a24;border:1px solid var(--line);border-radius:12px;padding:9px 12px;color:var(--ink);font:inherit;cursor:pointer;margin:6px 0}
+.slot b{display:block;font-size:14.5px}.slot small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
+.btn.wide{display:block;width:100%;margin:8px 0}.btn.sm{padding:6px 12px;font-size:13px}
 .ver{font-size:12px;color:var(--mute);text-align:center;margin:12px 0 2px;line-height:1.5}.note{font-size:12.5px;color:var(--mute);border:1px dashed rgba(239,233,220,.28);border-radius:10px;padding:8px 10px;margin:8px 0;line-height:1.45}
 .ptag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:6px;padding:0 6px;margin-left:4px;color:#fff;vertical-align:1px}
 .seg.sm button{min-height:38px;font-size:13px;padding:0 2px}
@@ -2083,7 +2087,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
 
 </script>
 <script>
-const GAME_VER = {"v": "1.22", "date": "2026/12/14", "notes": ["平原守軍優勢降低", "陸軍可從任何自己的海岸下海（較慢）", "戰局回顧動畫"]};
+const GAME_VER = {"v": "1.23", "date": "2026/12/14", "notes": ["最多 3 個存檔，開新局前會先問要開新存檔還是覆蓋", "平原守軍優勢降低", "陸軍可從任何自己的海岸下海"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2', K = 9;
@@ -2097,7 +2101,39 @@ const cv = $('map'), ctx = cv.getContext('2d');
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = v => (Math.round(v)).toLocaleString('zh-Hant');
 const pct = v => Math.round(v) + '%';
-const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+/* ---------- save slots: up to 3 games side by side; a new game never overwrites one without asking ---------- */
+const SLOTS = 3, slotKey = i => i === 0 ? SAVE_KEY : `${SAVE_KEY}-${i + 1}`, metaKey = i => slotKey(i) + '-meta';
+let curSlot = 0, saveWarnT = 0;
+function slotMeta(i) {
+  const raw = store.get(slotKey(i)); if (!raw) return null;
+  let m = null; try { m = JSON.parse(store.get(metaKey(i)) || 'null'); } catch (e) {}
+  if (!m) { try { const s2 = E.load(raw); m = { name: s2.nations[s2.player].name, day: E.day(s2), yr: E.year(s2), diff: s2.diff, at: 0 }; store.set(metaKey(i), JSON.stringify(m)); } catch (e) { m = { name: '無法讀取的存檔', day: 0, bad: 1 }; } }
+  return m;
+}
+function slotLabel(i, m) { const dt = m.at ? new Date(m.at) : null; return `存檔 ${i + 1}：${esc(m.name)}`; }
+function slotSub(m) { const dt = m.at ? new Date(m.at) : null; return m.bad ? '' : `第 ${m.yr || 1} 年・第 ${m.day} 天・${['簡單', '普通', '困難'][m.diff] || ''}${dt ? `・${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')} 存` : ''}`; }
+function saveNow() {
+  if (!S || S.over || S.tut) return;
+  const ok = store.set(slotKey(curSlot), E.save(S));
+  store.set(metaKey(curSlot), JSON.stringify({ name: me().name, day: E.day(S), yr: E.year(S), diff: S.diff, at: Date.now() }));
+  if (!ok && performance.now() - saveWarnT > 60000) { saveWarnT = performance.now(); toast('手機的存檔空間不足，這局沒存到。請回開始畫面刪除用不到的存檔。'); }
+}
+function delSlot(i) { store.del(slotKey(i)); store.del(metaKey(i)); }
+// ask where a new game goes: a fresh slot (keeping the old ones) or over an existing one
+function pickSlot(title, onPick, onCancel) {
+  const used = [], free = [];
+  for (let i = 0; i < SLOTS; i++) { const m = slotMeta(i); if (m) used.push([i, m]); else free.push(i); }
+  if (!used.length) { onPick(free[0]); return; }
+  showModal(`<div class="mbox"><h2>${title}</h2><p>你已經有 ${used.length} 個存檔。要開一個新的存檔，還是覆蓋舊的？</p>
+    ${free.length ? `<button class="btn pri wide" data-m="new">開新存檔（舊的都保留）</button>` : `<p class="note">存檔已滿（最多 ${SLOTS} 個），請選一個覆蓋，或回開始畫面刪掉一個。</p>`}
+    <div class="sec">或覆蓋其中一個</div>${used.map(([i, m]) => `<button class="slot" data-m="over" data-i="${i}"><b>覆蓋 ${slotLabel(i, m)}</b><small>${slotSub(m)}</small></button>`).join('')}
+    <div class="btns"><button class="btn" data-m="no">取消</button></div></div>`, (k, b) => {
+    if (k === 'new') onPick(free[0]);
+    else if (k === 'over') { const i = +b.dataset.i; delSlot(i); onPick(i); }
+    else if (k === 'no') onCancel();
+  });
+}
 
 /* ---------- helpers ---------- */
 const me = () => S.nations[S.player];
@@ -2911,7 +2947,7 @@ function handlePending() {
   } else S.pending.shift();
 }
 function showOver() {
-  speed = 0; store.del(SAVE_KEY);
+  speed = 0; delSlot(curSlot);
   const o = S.over, r = (o.ranking || E.alive(S).map(n => ({ id: n.id, name: n.name, vp: E.vpOf(S, n.id) })).sort((a, b) => b.vp - a.vp)).slice(0, 8);
   showModal(`<div class="mbox"><h2>${o.win ? '勝利！' : '戰敗'}</h2><p>${esc(o.reason)}</p><table class="t num">${r.map((x, i) => { const grp = typeof x.id === 'string', col = grp ? (x.id[0] === 'p' ? E.PARTIES[+x.id.slice(1)].color : x.id[0] === 'n' ? S.nations[+x.id.slice(1)].color : '#7a6f64') : S.nations[x.id].color, mine = grp ? x.id === E.groupOf(S, S.player) : x.id === S.player; return `<tr><td>${i + 1}. <span class="dot" style="background:${col}"></span> ${esc(x.name)}${mine ? '（你）' : ''}</td><td class="r">${x.vp} 點</td></tr>`; }).join('')}</table><p>這局發生了 ${S.stats.rebellions} 次叛亂、${S.stats.independence} 個新國家獨立、${S.stats.civil} 場內戰、${S.stats.capit} 次投降。</p><div class="btns"><button class="btn pri" data-m="again">再玩一局</button><button class="btn" data-m="look">看地圖</button>${S.rec && S.rec.d.length > 1 ? '<button class="btn" data-m="replay">觀看回顧</button>' : ''}</div></div>`, k => { closeModal(); if (k === 'again') startScreen(); else if (k === 'replay') startReplay(showOver); });
 }
@@ -2923,7 +2959,8 @@ function getMap(id) { return mapCache[id] || (mapCache[id] = E.genMap(20261211))
 function startScreen() {
   const map = getMap(pickM), names = map.start.names, mInfo = MAPS.find(m => m.id === pickM);
   if (pickN >= names.length) pickN = 0;
-  const saved = store.get(SAVE_KEY);
+  const slots = []; for (let i = 0; i < SLOTS; i++) { const m = slotMeta(i); if (m) slots.push([i, m]); }
+  const saved = slots.length > 0;
   const st = map.start, pm = !!st.party, cnt = pm ? st.owner.reduce((o, k) => (o[k] = (o[k] || 0) + 1, o), {}) : null;
   const groups = pm ? [...E.PARTIES.map((P, i) => ({ i, name: P.name, color: P.color })), { i: -1, name: '無黨籍', color: '#7a6f64' }] : null;
   if (pm && st.party[pickN] !== groups[pickP === groups.length - 1 ? groups.length - 1 : pickP].i) { const want = groups[pickP].i; const f = st.party.findIndex(x => x === want); if (f >= 0) pickN = f; }
@@ -2934,7 +2971,8 @@ function startScreen() {
   showModal(`<div id="start" style="width:100%;display:flex;justify-content:center"><div class="mbox"><h1 class="title">臺灣內戰<small>${esc(mInfo.sub)}</small></h1>
   ${howPm}${pm ? `<div class="tutin"><div><b>第一次玩？</b><small>跟著教學一步步操作，大約 5 分鐘。</small></div><button class="btn pri" data-m="tut">教學關</button></div>` : ''}<div class="sec">選擇你的勢力</div>${pseg}<div class="ncards ${pm ? 'sm' : ''}">${cards}</div>
   <div class="sec">難度</div><div class="seg">${['簡單', '普通', '困難'].map((t, i) => `<button data-m="d" data-i="${i}" class="${i === pickD ? 'on' : ''}">${t}</button>`).join('')}</div>
-  <div class="btns"><button class="btn pri" data-m="go">開始新局</button>${saved ? '<button class="btn" data-m="cont">繼續上一局</button>' : ''}</div>
+  <div class="btns"><button class="btn pri" data-m="go">開始新局</button></div>
+  ${saved ? `<div class="sec">繼續遊戲</div>${slots.map(([i, m]) => `<div class="slotrow"><button class="slot" data-m="cont" data-i="${i}"><b>${slotLabel(i, m)}</b><small>${slotSub(m)}</small></button><button class="btn sm" data-m="del" data-i="${i}">刪除</button></div>`).join('')}` : ''}
   <div class="ver">版本 ${GAME_VER.v}・${GAME_VER.date} 更新<br>最近更新：${GAME_VER.notes.map(esc).join('、')}</div>
   <ul class="how"><li>即時進行，可隨時暫停或切換 1×、2×、4× 速度。一局 ${E.END_DAY} 天（${E.END_DAY / E.YEAR} 年，四季輪替），1× 約 5 小時，2× 約 2.5 小時，4× 約 75 分鐘。</li>${pm ? '<li>一黨的勝利點數超過 50% 時，其他黨會聯手對抗它，而且它打下的土地更難治理、容易叛亂。電腦國家投降時只會割讓被佔領的土地。</li>' : ''}<li>點省份可生產部隊與建造；點部隊方塊再按「移動」，然後點目的地。單次移動最長 10 分鐘。白色方塊是你的部隊，淺藍色是行軍中，橘色是正在下令的部隊。右下角「全螢幕」可以把地圖放到最大。</li><li>開局各國維持和平約一週，趁機擴軍、蓋工廠。注意各省滿意度，太低會叛亂獨立。</li><li>地形有 11 種，四季會輪替：冬天別把部隊留在雪山，夏天小心叢林疫病。每支部隊可以配一位將軍。</li>${pm ? '<li>同黨國家組成同盟：可以互相通過領土、不能互打；被攻擊時同黨會收到求援。每季一次黨大會，黨中央依信任度分配物資。無黨籍沒有物資，但部隊攻擊 +15%，可以組互助會。</li>' : ''}</ul></div></div>`, (k, b) => {
     if (k === 'n') { pickN = +b.dataset.i; startScreen(); }
@@ -2942,8 +2980,9 @@ function startScreen() {
     else if (k === 'pp') { pickP = +b.dataset.i; startScreen(); }
     else if (k === 'd') { pickD = +b.dataset.i; startScreen(); }
     else if (k === 'tut') tutStart();
-    else if (k === 'go') { closeModal(); begin(E.newGame({ seed: 20261211, mapId: pickM, player: pickN, diff: pickD })); }
-    else if (k === 'cont') { try { const s2 = E.load(saved); closeModal(); begin(s2); } catch (err) { store.del(SAVE_KEY); toast('存檔無法讀取，請開新局'); startScreen(); } }
+    else if (k === 'go') pickSlot('開始新局', i => { curSlot = i; closeModal(); begin(E.newGame({ seed: 20261211, mapId: pickM, player: pickN, diff: pickD })); saveNow(); }, startScreen);
+    else if (k === 'cont') { const i = +b.dataset.i; try { const s2 = E.load(store.get(slotKey(i))); curSlot = i; closeModal(); begin(s2); } catch (err) { toast('這個存檔無法讀取，可以把它刪掉'); startScreen(); } }
+    else if (k === 'del') { const i = +b.dataset.i, m = slotMeta(i); showModal(`<div class="mbox"><h2>刪除存檔？</h2><p>${slotLabel(i, m)}<br><small class="sub">${slotSub(m)}</small></p><p>刪除後就無法復原。</p><div class="btns"><button class="btn red" data-m="ok">刪除</button><button class="btn" data-m="no">取消</button></div></div>`, k2 => { if (k2 === 'ok') { delSlot(i); toast('已刪除存檔'); } startScreen(); }); }
   });
 }
 function begin(s2, quiet) {
@@ -2965,7 +3004,7 @@ function loop(now) {
     while (acc >= 1 && n < 10) { E.step(S); acc -= 1; n++; changed = true; if (S.pending.length || S.over) break; }
     if (changed) {
       computeVis(); renderHud(); renderPane(false);
-      const d = E.day(S); if (d !== lastDayN) { lastDayN = d; if (!S.over && !S.tut) store.set(SAVE_KEY, E.save(S)); }
+      const d = E.day(S); if (d !== lastDayN) { lastDayN = d; saveNow(); }
     }
   } else acc = 0;
   if (S) { while (S.toasts.length) { const t = S.toasts.shift(); if (!S.pm || t.includes(me().name) || t.includes('你') || t.includes('黨中央') || t.includes('黨大會') || /^(各黨|.*控制)/.test(t)) toast(t); } handlePending(); if (S.over && !modalOpen && !S.overShown) { S.overShown = true; speed = 0; renderHud(); startReplay(showOver); } }
@@ -3048,7 +3087,7 @@ function tutFinish() {
   <li><b style="color:var(--ink)">海空軍</b>：艦隊從港口出發，可以護航、砲擊沿岸，炮艦還能開進河裡；戰鬥機巡邏能取得制空權。</li>
   <li><b style="color:var(--ink)">求援</b>：被攻擊時同黨會收到求援；你也可以在「外交」分頁請同黨派兵或參戰。</li>
   <li><b style="color:var(--ink)">滿意度</b>：太低會叛亂獨立，駐軍可以壓制。</li></ul>
-  <div class="btns"><button class="btn pri" data-m="new">開始正式的一局</button><button class="btn" data-m="stay">繼續玩這局</button></div></div>`, k => { closeModal(); if (k === 'new') { S = null; startScreen(); } else { renderPane(true); toast('這局已經變成一般遊戲，電腦會正常行動。'); } });
+  <div class="btns"><button class="btn pri" data-m="new">開始正式的一局</button><button class="btn" data-m="stay">繼續玩這局</button></div></div>`, k => { closeModal(); if (k === 'new') { S = null; startScreen(); } else pickSlot('保留這局', i => { curSlot = i; closeModal(); saveNow(); renderPane(true); toast('這局已經變成一般遊戲，電腦會正常行動。'); }, () => { closeModal(); S = null; startScreen(); }); });
 }
 
 /* ---------- end-of-game review: territory, main armies and the biggest battles, fast-forwarded ---------- */
@@ -3162,10 +3201,10 @@ $('replay').onclick = e => {
   rpCtl();
 };
 window.addEventListener('resize', () => { posZoom(); tutPlace(); rpSize(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && S && !S.over && !S.tut) store.set(SAVE_KEY, E.save(S)); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 buildIcons(); posZoom(); startScreen(); requestAnimationFrame(loop);
-{ const lastV = store.get('tw-ver'); if (lastV !== GAME_VER.v) { if (lastV || store.get(SAVE_KEY)) toast(`已更新到版本 ${GAME_VER.v}：${GAME_VER.notes.join('、')}`); store.set('tw-ver', GAME_VER.v); } }
-window.__game = { get S() { return S; }, set speed(v) { speed = v; }, select, centerOn, renderPane, openSheet, nodeXY: n => [sx(S.map.nodes[n].lx), sy(S.map.nodes[n].ly)], get z() { return z; } };
+{ const lastV = store.get('tw-ver'); if (lastV !== GAME_VER.v) { if (lastV || slotMeta(0)) toast(`已更新到版本 ${GAME_VER.v}：${GAME_VER.notes.join('、')}`); store.set('tw-ver', GAME_VER.v); } }
+window.__game = { get S() { return S; }, set speed(v) { speed = v; }, select, centerOn, renderPane, openSheet, nodeXY: n => [sx(S.map.nodes[n].lx), sy(S.map.nodes[n].ly)], get z() { return z; }, saveNow, get slot() { return curSlot; } };
 }
 
 </script>
