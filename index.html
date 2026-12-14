@@ -85,6 +85,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
 </style>
 <div id="toasts"></div>
 <div id="tut" hidden></div>
+<div id="replay" hidden><div class="rp-top"><b>戰局回顧</b><span id="rpDate"></span><button data-r="end" aria-label="關閉">略過</button></div><div class="rp-stage"><canvas id="rpC"></canvas><div id="rpCap" hidden></div><div id="rpTick"></div><div id="rpEnd" hidden></div></div><div id="rpBars"></div><div class="rp-prog"><div id="rpProg"></div></div><div class="rp-ctl"><button data-r="play">暫停</button><button data-r="1">1×</button><button data-r="2">2×</button><button data-r="4">4×</button><button data-r="again">重播</button></div></div>
 <div id="zoom"><button id="zIn" aria-label="放大">＋</button><button id="zOut" aria-label="縮小">－</button><button id="zFit" aria-label="全圖" style="font-size:12px">全圖</button><button id="zCap" aria-label="回首都" style="font-size:12px">首都</button><button id="zMax" aria-label="全螢幕" style="font-size:11px;line-height:1.1">全螢幕</button></div>
 <div id="movebar" hidden><span id="moveTxt">點選目的地</span><button id="moveCancel">取消</button></div>
 
@@ -154,6 +155,19 @@ body.max #hud .r2,body.max #hud .r3{display:none}
 @keyframes tutP{0%,100%{box-shadow:0 0 0 0 rgba(255,154,46,.75)}50%{box-shadow:0 0 0 9px rgba(255,154,46,0)}}
 .tutin{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid rgba(255,154,46,.55);background:rgba(255,154,46,.09);border-radius:12px;padding:10px 12px;margin:10px 0 4px}
 .tutin small{display:block;color:var(--mute);font-size:12.5px}.tutin .btn{flex:none}
+#replay{position:fixed;inset:0;z-index:30;background:#0e1714;display:flex;flex-direction:column;color:var(--ink);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#replay[hidden]{display:none}
+.rp-top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}.rp-top b{font-size:16px}.rp-top span{flex:1;color:#ffb366;font-weight:700;font-size:14px}
+.rp-top button,.rp-ctl button{background:#22302a;border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:7px 12px;font:inherit;font-size:14px;cursor:pointer}
+.rp-ctl button.on{background:#efe9dc;color:#16201b}
+.rp-stage{position:relative;flex:1;min-height:0;overflow:hidden}.rp-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#rpCap{position:absolute;left:12px;right:12px;bottom:10px;background:rgba(22,32,27,.95);border:1px solid rgba(255,154,46,.6);border-left:5px solid #ff9a2e;border-radius:12px;padding:9px 12px;font-size:14px;line-height:1.5}#rpCap small{color:var(--mute)}
+#rpTick{position:absolute;left:12px;right:12px;top:8px;text-align:center;font-size:13px;color:#f0e6d0;text-shadow:0 1px 3px #000;min-height:18px}
+#rpEnd{position:absolute;inset:8px;background:rgba(14,23,20,.96);border:1px solid var(--line);border-radius:14px;padding:14px 16px;overflow:auto}#rpEnd h2{margin:0 0 6px}
+.rbat{padding:7px 0;border-bottom:1px solid var(--line)}.rbat small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
+#rpBars{padding:6px 14px 0}.rb{display:grid;grid-template-columns:7.5em 1fr 2.6em;align-items:center;gap:8px;font-size:12.5px;margin:3px 0}.rb span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rb i{height:8px;background:#22302a;border-radius:4px;overflow:hidden;display:block}.rb b{display:block;height:100%}.rb em{font-style:normal;text-align:right;color:var(--mute)}
+.rp-prog{height:4px;background:#22302a;margin:8px 14px 0;border-radius:2px;overflow:hidden}#rpProg{height:100%;background:#ff9a2e;width:0}
+.rp-ctl{display:flex;gap:8px;justify-content:center;padding:10px 12px 12px}
 .ver{font-size:12px;color:var(--mute);text-align:center;margin:12px 0 2px;line-height:1.5}.note{font-size:12.5px;color:var(--mute);border:1px dashed rgba(239,233,220,.28);border-radius:10px;padding:8px 10px;margin:8px 0;line-height:1.45}
 .ptag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:6px;padding:0 6px;margin-left:4px;color:#fff;vertical-align:1px}
 .seg.sm button{min-height:38px;font-size:13px;padding:0 2px}
@@ -858,7 +872,8 @@ function rebase(s, w) {
   if (best < 0) { w.dead = true; if (w.o === s.player) log(s, `基地失守，一個${UT[w.t].name}中隊無處可降落而損失`, true); } else { w.b = best; w.m = null; if (w.o === s.player) log(s, `${UT[w.t].name}中隊轉場至 ${s.map.nodes[best].name}`, false); }
 }
 function capitalLost(s, old, by) {
-  const O = s.nations[old], B = s.nations[by];
+  const O = s.nations[old], B = s.nations[by], p0 = O.cap;
+  recEvent(s, { k: 'cap', n: p0, a: by, b: old, an: B.name, bn: O.name });
   for (let p = 0; p < s.prov.length; p++) if (s.prov[p].o === by) s.prov[p].m = Math.min(100, s.prov[p].m + 10);
   const mine = provsOf(s, old);
   if (!mine.length) { eliminate(s, old, by); return; }
@@ -870,6 +885,7 @@ function capitalLost(s, old, by) {
 }
 function capitulate(s, loser, winner) {
   const L = s.nations[loser], Wn = s.nations[winner]; s.stats.capit++;
+  recEvent(s, { k: 'sur', n: L.cap, a: winner, b: loser, an: Wn.name, bn: L.name });
   log(s, `${L.name} 向 ${Wn.name} 投降！`, true);
   if (loser === s.player) { s.over = { win: false, reason: `${L.name} 已向 ${Wn.name} 投降` }; return; }
   if (winner === s.player) { s.pending.push({ type: 'capit', loser, winner }); L.capitPending = 1; return; }
@@ -1319,6 +1335,48 @@ function unitAtk(s, a, u, nd, g, isSea, po, o) {
   return v;
 }
 function dmgTaken(g, defending) { if (!g) return 1; let f = 1 - 0.05 * g.def; if (defending && hasTr(g, 'fort')) f -= 0.15; if (hasTr(g, 'careful')) f -= 0.1; if (hasTr(g, 'bold')) f += 0.1; return Math.max(0.4, f); }
+
+/* ---------------- replay recording (for the end-of-game review) ---------------- */
+const REC_K = 3, ch = v => String.fromCharCode(48 + v);
+function recInit(s) { return s.rec || (s.rec = { k: REC_K, d: [], own: [], arm: [], sh: [], g: {}, bat: [], ev: [], bt: {} }); }
+function recSnap(s) {
+  if (s.tut) return; const R = recInit(s), d = day(s);
+  if (R.d.length && R.d[R.d.length - 1] === d) return;
+  R.d.push(d);
+  R.own.push(s.prov.map(P => ch(P.o)).join(''));
+  let a = '';
+  for (const x of s.armies) {
+    if (x.navy || !(x.u.length >= 3 || x.o === s.player)) continue;
+    const nx = x.path && x.path.length && x.sd ? x.path[0] : x.node, f = x.path && x.path.length && x.sd ? Math.min(9, Math.floor(x.st / x.sd * 10)) : 0;
+    a += ch(x.id >> 7) + ch(x.id & 127) + ch(x.o) + ch(x.node) + ch(nx) + ch(f) + ch(Math.min(150, x.u.length));
+  }
+  R.arm.push(a);
+  if (s.pm) {
+    const tv = totalVP(s), g = {}; for (const n of alive(s)) { const k = groupOf(s, n.id); g[k] = (g[k] || 0) + vpOf(s, n.id); }
+    R.sh.push(Object.keys(g).sort((x, y) => g[y] - g[x]).slice(0, 4).map(k => { if (!R.g[k]) R.g[k] = [groupName(s, k), k[0] === 'p' ? PARTIES[+k.slice(1)].color : k[0] === 'n' ? s.nations[+k.slice(1)].color : '#9a8f84']; return k + ':' + Math.round(g[k] / tv * 1000); }).join(','));
+  }
+}
+function recBattle(s, node, list) {
+  if (s.tut) return; const R = recInit(s);
+  const b = R.bt[node] || (R.bt[node] = { d: day(s), n: node, def: node < s.map.P ? s.prov[node].o : -1, own: {}, lost: 0, last: 0 });
+  for (const a of list) b.own[a.o] = Math.max(b.own[a.o] || 0, a.u.length);
+  b.last = s.t;
+}
+function recLoss(s, node, lost) { const b = s.rec && s.rec.bt[node]; if (b) b.lost += lost; }
+function recEndBattles(s, all) {
+  const R = s.rec; if (!R) return;
+  for (const k in R.bt) {
+    const b = R.bt[k]; if (!all && s.t - b.last < 12) continue; delete R.bt[k];
+    if (b.lost < 3) continue;
+    const ids = Object.keys(b.own).map(Number), land = b.n < s.map.P, holder = land ? s.prov[b.n].o : -1;
+    const def = b.def >= 0 && ids.includes(b.def) ? b.def : ids.sort((x, y) => b.own[y] - b.own[x])[0];
+    const att = ids.filter(x => x !== def).sort((x, y) => b.own[y] - b.own[x])[0];
+    if (att === undefined) continue;
+    R.bat.push({ d: b.d, e: day(s), n: b.n, a: att, b: def, an: s.nations[att].name, bn: s.nations[def].name, lost: b.lost, cap: land && holder !== b.def && holder === att });
+  }
+  if (R.bat.length > 80) { R.bat.sort((x, y) => y.lost - x.lost); R.bat.length = 60; }
+}
+function recEvent(s, e) { if (s.tut) return; const R = recInit(s); e.d = day(s); R.ev.push(e); if (R.ev.length > 300) R.ev.shift(); }
 function combat(s) {
   const M = s.map, by = new Map(); s.battle = {}; s.rbat = [];
   for (const a of s.armies) { let key; if (a.road) key = 'e' + ekey(a.node, a.path[0]); else if (a.path.length && isEvasive(a)) continue; else if (atNode(a)) key = a.node; else continue; let l = by.get(key); if (!l) by.set(key, l = []); l.push(a); }
@@ -1360,13 +1418,13 @@ function combat(s) {
       }
     }
     if (fought) {
-      if (road) s.rbat.push({ u: a0.node, v: a0.path[0], f: a0.st / a0.sd }); else s.battle[node] = 1;
+      if (road) s.rbat.push({ u: a0.node, v: a0.path[0], f: a0.st / a0.sd }); else { s.battle[node] = 1; recBattle(s, node, list.filter(fight)); }
       for (const a of list) if (fight(a)) { const g = genOf(s, a); if (g) gainXp(s, g, 1); }
     }
   });
   for (const [u, d] of dmg) u.hp -= d;
   for (const a of s.armies) {
-    const before = a.u.length; a.u = a.u.filter(u => u.hp > 0); const lost = before - a.u.length; if (lost) s.nations[a.o].rl += lost;
+    const before = a.u.length; a.u = a.u.filter(u => u.hp > 0); const lost = before - a.u.length; if (lost) { s.nations[a.o].rl += lost; if (!a.road) recLoss(s, a.node, lost); }
     if (!a.u.length) {
       a.dead = true;
       const key = a.road ? 'e' + ekey(a.node, a.path[0]) : a.node, foe = (by.get(key) || []).find(b => atWar(s, a.o, b.o));
@@ -1377,6 +1435,7 @@ function combat(s) {
   s.armies = s.armies.filter(a => !a.dead);
   for (const a of s.armies) if (a.road) { const k = ekey(a.node, a.path[0]); if (!s.armies.some(b => b !== a && b.road && b.path.length && ekey(b.node, b.path[0]) === k && atWar(s, a.o, b.o))) a.road = 0; }
   for (const k in s.battle) { const node = +k; if (node < M.P) checkCapture(s, node); }
+  if (s.rec && s.t % 6 === 0) recEndBattles(s, false);
 }
 function checkCapture(s, p) {
   const o = s.prov[p].o; const here = s.armies.filter(a => a.node === p && !a.navy && atNode(a));
@@ -1974,6 +2033,7 @@ function step(s) {
   if (s.t % DAY === 0) {
     supply(s); provinceDaily(s); economy(s); production(s); heal(s); nationDaily(s); aiDaily(s); syncGenerals(s);
     if (s.nap) for (const k in s.nap) if (s.nap[k] < day(s)) { const [x, y] = k.split('|').map(Number); delete s.nap[k]; if (involves(s, x, y)) log(s, `與 ${nm(s, x === s.player ? y : x)} 的互不侵犯條約到期`, true); }
+    if ((day(s) - 1) % REC_K === 0) recSnap(s);
     if (s.pm) { const L = leadInfo(s), on = L.sh > COAL; if (on !== !!s.coal) { s.coal = on ? L.g : 0; log(s, on ? `${groupName(s, L.g)}控制了全臺 ${Math.round(L.sh * 100)}% 的勝利點數，其他黨派開始聯手對抗` : `各黨勢力重新拉近，反${groupName(s, L.g)}聯盟解散`, true); } }
     if (s.pm) { const ci = CONGRESS_DAYS.indexOf(day(s)); if (ci >= 0 && (s.cong || 0) <= ci) congress(s); s.aidReq = s.aidReq.filter(r => day(s) - r.d <= 6 && s.nations[r.from].alive && s.nations[r.vs].alive && !atWar(s, s.player, r.vs)); s.passed = {}; }
     for (const n of s.nations) if (n.alive && !provsOf(s, n.id).length) eliminate(s, n.id, -1);
@@ -2010,14 +2070,14 @@ return { W, H, DAY, YEAR, year, END_DAY, MAX_ORDER_H, TER, UT, BLD, POL, PERS, P
   genMap, newGame, step, order, etaHours, dijkstra, pathTo, segHours, canStep,
   declareWar, makePeace, proposePeace, proposeAlly, resolveCapit, queueBuild, cancelBuild, buildCheck,
   cmdSplit, cmdMerge, cmdWing, cmdRebase, cmdEvade, save, load,
-  PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
+  PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
   rel, atWar, friendly, warsOf, alive, day, provsOf, armyStr, power, vpOf, totalVP, garrison, airSup, dst, log, rnd };
 })();
 if (typeof module !== 'undefined') module.exports = ENG;
 
 </script>
 <script>
-const GAME_VER = {"v": "1.20", "date": "2026/12/13", "notes": ["一局延長為 750 天（約 5 小時）", "一黨獨大時其他黨會聯手對抗", "新增教學關"]};
+const GAME_VER = {"v": "1.21", "date": "2026/12/14", "notes": ["遊戲結束後播放戰局回顧動畫", "一局延長為 750 天（約 5 小時）", "新增教學關"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2', K = 9;
@@ -2846,7 +2906,7 @@ function handlePending() {
 function showOver() {
   speed = 0; store.del(SAVE_KEY);
   const o = S.over, r = (o.ranking || E.alive(S).map(n => ({ id: n.id, name: n.name, vp: E.vpOf(S, n.id) })).sort((a, b) => b.vp - a.vp)).slice(0, 8);
-  showModal(`<div class="mbox"><h2>${o.win ? '勝利！' : '戰敗'}</h2><p>${esc(o.reason)}</p><table class="t num">${r.map((x, i) => { const grp = typeof x.id === 'string', col = grp ? (x.id[0] === 'p' ? E.PARTIES[+x.id.slice(1)].color : x.id[0] === 'n' ? S.nations[+x.id.slice(1)].color : '#7a6f64') : S.nations[x.id].color, mine = grp ? x.id === E.groupOf(S, S.player) : x.id === S.player; return `<tr><td>${i + 1}. <span class="dot" style="background:${col}"></span> ${esc(x.name)}${mine ? '（你）' : ''}</td><td class="r">${x.vp} 點</td></tr>`; }).join('')}</table><p>這局發生了 ${S.stats.rebellions} 次叛亂、${S.stats.independence} 個新國家獨立、${S.stats.civil} 場內戰、${S.stats.capit} 次投降。</p><div class="btns"><button class="btn pri" data-m="again">再玩一局</button><button class="btn" data-m="look">看地圖</button></div></div>`, k => { closeModal(); if (k === 'again') startScreen(); });
+  showModal(`<div class="mbox"><h2>${o.win ? '勝利！' : '戰敗'}</h2><p>${esc(o.reason)}</p><table class="t num">${r.map((x, i) => { const grp = typeof x.id === 'string', col = grp ? (x.id[0] === 'p' ? E.PARTIES[+x.id.slice(1)].color : x.id[0] === 'n' ? S.nations[+x.id.slice(1)].color : '#7a6f64') : S.nations[x.id].color, mine = grp ? x.id === E.groupOf(S, S.player) : x.id === S.player; return `<tr><td>${i + 1}. <span class="dot" style="background:${col}"></span> ${esc(x.name)}${mine ? '（你）' : ''}</td><td class="r">${x.vp} 點</td></tr>`; }).join('')}</table><p>這局發生了 ${S.stats.rebellions} 次叛亂、${S.stats.independence} 個新國家獨立、${S.stats.civil} 場內戰、${S.stats.capit} 次投降。</p><div class="btns"><button class="btn pri" data-m="again">再玩一局</button><button class="btn" data-m="look">看地圖</button>${S.rec && S.rec.d.length > 1 ? '<button class="btn" data-m="replay">觀看回顧</button>' : ''}</div></div>`, k => { closeModal(); if (k === 'again') startScreen(); else if (k === 'replay') startReplay(showOver); });
 }
 let pickN = 0, pickD = 1, pickM = 'taiwan', pickP = 0;
 const MAPS = [
@@ -2901,7 +2961,7 @@ function loop(now) {
       const d = E.day(S); if (d !== lastDayN) { lastDayN = d; if (!S.over && !S.tut) store.set(SAVE_KEY, E.save(S)); }
     }
   } else acc = 0;
-  if (S) { while (S.toasts.length) { const t = S.toasts.shift(); if (!S.pm || t.includes(me().name) || t.includes('你') || t.includes('黨中央') || t.includes('黨大會') || /^(各黨|.*控制)/.test(t)) toast(t); } handlePending(); if (S.over && !modalOpen && !S.overShown) { S.overShown = true; showOver(); } }
+  if (S) { while (S.toasts.length) { const t = S.toasts.shift(); if (!S.pm || t.includes(me().name) || t.includes('你') || t.includes('黨中央') || t.includes('黨大會') || /^(各黨|.*控制)/.test(t)) toast(t); } handlePending(); if (S.over && !modalOpen && !S.overShown) { S.overShown = true; speed = 0; renderHud(); startReplay(showOver); } }
   draw(now); tutTick(now);
   requestAnimationFrame(loop);
 }
@@ -2983,7 +3043,118 @@ function tutFinish() {
   <li><b style="color:var(--ink)">滿意度</b>：太低會叛亂獨立，駐軍可以壓制。</li></ul>
   <div class="btns"><button class="btn pri" data-m="new">開始正式的一局</button><button class="btn" data-m="stay">繼續玩這局</button></div></div>`, k => { closeModal(); if (k === 'new') { S = null; startScreen(); } else { renderPane(true); toast('這局已經變成一般遊戲，電腦會正常行動。'); } });
 }
-window.addEventListener('resize', () => { posZoom(); tutPlace(); });
+
+/* ---------- end-of-game review: territory, main armies and the biggest battles, fast-forwarded ---------- */
+let RP = null;
+const CROP = { x: 60, w: 143, h: 200 }, KIN = { sx: 3, sy: 52, w: 29, h: 17, dx: 3, dy: 62 };
+function startReplay(done) {
+  const R = S && S.rec;
+  if (!R || R.d.length < 2) { done(); return; }
+  E.recEndBattles(S, true); E.recSnap(S);
+  const M = S.map, box = $('replay'), cv = $('rpC'), cx = cv.getContext('2d');
+  const src = new Int32Array(CROP.w * CROP.h).fill(-1);
+  for (let y = 0; y < CROP.h; y++) for (let x = 0; x < CROP.w; x++) {
+    let gx = x + CROP.x, gy = y;
+    if (x >= KIN.dx && x < KIN.dx + KIN.w && y >= KIN.dy && y < KIN.dy + KIN.h) { gx = KIN.sx + x - KIN.dx; gy = KIN.sy + y - KIN.dy; }
+    if (gx >= 0 && gx < M.W && gy >= 0 && gy < M.H) src[y * CROP.w + x] = gy * M.W + gx;
+  }
+  const norm = document.createElement('canvas').getContext('2d');
+  const rgb = S.nations.map(n => { norm.fillStyle = '#888'; norm.fillStyle = n.color; const h = norm.fillStyle; return h[0] === '#' ? [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)) : [136, 136, 136]; });
+  const oc = document.createElement('canvas'); oc.width = CROP.w; oc.height = CROP.h; const og = oc.getContext('2d'), img = og.createImageData(CROP.w, CROP.h);
+  const pos = n => { const nd = M.nodes[n]; return nd.lx < 40 ? [nd.lx - KIN.sx + KIN.dx, nd.ly - KIN.sy + KIN.dy] : [nd.lx - CROP.x, nd.ly]; };
+  const major = R.bat.slice().sort((a, b) => b.lost - a.lost).slice(0, 6).sort((a, b) => a.d - b.d);
+  const ticks = R.ev.filter(e => e.k === 'sur' || e.a === S.player || e.b === S.player);
+  const parsed = new Map();
+  const armies = i => {
+    if (parsed.has(i)) return parsed.get(i); const m = new Map(), a = R.arm[i] || '';
+    for (let j = 0; j + 6 < a.length; j += 7) {
+      const c = k => a.charCodeAt(j + k) - 48, id = (c(0) << 7) | c(1), [x0, y0] = pos(c(3)), [x1, y1] = pos(c(4)), f = c(5) / 10;
+      m.set(id, { o: c(2), x: x0 + (x1 - x0) * f, y: y0 + (y1 - y0) * f, n: c(6) });
+    }
+    parsed.set(i, m); return m;
+  };
+  const paint = own => {
+    const d = img.data;
+    for (let p = 0; p < src.length; p++) {
+      const i = src[p], q = p * 4; let r = 22, g = 46, b = 66;
+      if (i >= 0) { const nd = M.cellNode[i];
+        if (nd >= 0 && nd < M.P) { const o = own.charCodeAt(nd) - 48; [r, g, b] = rgb[o] || [120, 120, 120];
+          const x = i % M.W, nb = [i + 1, i + M.W, i - 1, i - M.W]; let edge = false;
+          for (const k of nb) { if (k < 0 || k >= M.cellNode.length) continue; const n2 = M.cellNode[k]; if (n2 >= 0 && n2 < M.P && own.charCodeAt(n2) - 48 !== o) { edge = true; break; } }
+          const sh = edge ? 0.55 : M.wall[i] ? 0.8 : 1; r *= sh; g *= sh; b *= sh;
+        } }
+      d[q] = r; d[q + 1] = g; d[q + 2] = b; d[q + 3] = 255;
+    }
+    og.putImageData(img, 0, 0);
+  };
+  const d0 = R.d[0], d1 = R.d[R.d.length - 1], secs = Math.max(20, Math.min(48, (d1 - d0) * 0.064));
+  RP = { R, D: d0, d0, d1, dps: (d1 - d0) / secs / 1000, mult: 1, play: true, hold: 0, last: 0, si: -1, cap: null, capT: 0, tick: null, tickT: 0, ti: 0, mi: 0, done, cv, cx, oc, pos, major, ticks, armies, paint };
+  box.hidden = false; $('rpEnd').hidden = true; $('rpCap').hidden = true; $('rpTick').textContent = '';
+  rpCtl(); rpSize(); requestAnimationFrame(rpFrame);
+}
+function rpSize() { if (!RP) return; const cv = RP.cv, dp = devicePixelRatio || 1, w = Math.round(cv.clientWidth * dp), h = Math.round(cv.clientHeight * dp); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
+function rpCtl() { for (const b of document.querySelectorAll('#replay [data-r]')) { const r = b.dataset.r; b.classList.toggle('on', r === String(RP.mult)); if (r === 'play') b.textContent = RP.play ? '暫停' : '播放'; } }
+function rpBattleName(b) { const nd = S.map.nodes[b.n]; return nd.sea ? `${nd.name}海戰` : `${nd.name}之戰`; }
+function rpFrame(now) {
+  if (!RP || $('replay').hidden) return;
+  const P = RP, R = P.R, dt = P.last ? Math.min(100, now - P.last) : 0; P.last = now;
+  if (P.play && now >= P.hold && P.D < P.d1) {
+    P.D = Math.min(P.d1, P.D + dt * P.dps * P.mult);
+    const m = P.major[P.mi];
+    if (m && P.D >= m.d) { P.mi++; P.D = m.d; P.hold = now + 2000 / Math.sqrt(P.mult); P.cap = m; P.capT = now + 2600 / Math.sqrt(P.mult);
+      const nd = S.map.nodes[m.n];
+      $('rpCap').innerHTML = `<b>第 ${m.d} 天・${esc(rpBattleName(m))}</b><br>${esc(m.an)} 進攻 ${esc(m.bn)}，${m.cap ? `攻下了${esc(nd.name)}` : nd.sea ? '雙方艦隊激戰' : `${esc(m.bn)} 守住了`}<br><small>雙方共損失 ${m.lost} 個單位</small>`;
+      $('rpCap').hidden = false; }
+    while (P.ti < P.ticks.length && P.ticks[P.ti].d <= P.D) { const e = P.ticks[P.ti++]; if (now - P.tickT > 700) { P.tickT = now; $('rpTick').textContent = e.k === 'sur' ? `第 ${e.d} 天：${e.bn} 向 ${e.an} 投降` : `第 ${e.d} 天：${e.an} 攻陷 ${e.bn} 的首都`; } }
+    if (P.D >= P.d1) { P.play = false; rpCtl(); setTimeout(rpEnd, 600); }
+  }
+  if (P.cap && now > P.capT) { P.cap = null; $('rpCap').hidden = true; }
+  if (now - P.tickT > 2200) $('rpTick').textContent = '';
+  let i = 0; while (i + 1 < R.d.length && R.d[i + 1] <= P.D) i++;
+  if (i !== P.si) { P.si = i; P.paint(R.own[i]); }
+  rpSize();
+  const j = Math.min(R.d.length - 1, i + 1), f = j > i ? (P.D - R.d[i]) / (R.d[j] - R.d[i]) : 0;
+  const cv = P.cv, cx = P.cx, W = cv.width, H = cv.height, sc = Math.min(W / CROP.w, H / CROP.h), ox = (W - CROP.w * sc) / 2, oy = (H - CROP.h * sc) / 2, dp = devicePixelRatio || 1;
+  const X = x => ox + x * sc, Y = y => oy + y * sc;
+  cx.fillStyle = '#16303f'; cx.fillRect(0, 0, W, H); cx.imageSmoothingEnabled = false; cx.drawImage(P.oc, ox, oy, CROP.w * sc, CROP.h * sc);
+  cx.strokeStyle = 'rgba(255,255,255,.35)'; cx.lineWidth = dp; cx.font = `${11 * dp}px "Noto Sans TC",sans-serif`; cx.fillStyle = 'rgba(255,255,255,.6)'; cx.textAlign = 'left'; cx.textBaseline = 'top';
+  for (const [x, y, w, h, t] of [[KIN.dx, KIN.dy, KIN.w, KIN.h, '金門'], ...(S.map.insets || []).map(r => [r.x - CROP.x, r.y, r.w, r.h, '馬祖'])]) { cx.strokeRect(X(x), Y(y), w * sc, h * sc); cx.fillText(t, X(x) + 3 * dp, Y(y) + 2 * dp); }
+  const A = P.armies(i), B = P.armies(j);
+  for (const [id, a] of A) {
+    const b = B.get(id), x = b ? a.x + (b.x - a.x) * f : a.x, y = b ? a.y + (b.y - a.y) * f : a.y, n = b ? a.n + (b.n - a.n) * f : a.n, al = b ? 1 : 1 - f;
+    if (al <= 0.05) continue; const r = (1.1 + Math.sqrt(n) * 0.5) * sc * 0.75;
+    if (b && (b.x !== a.x || b.y !== a.y)) { cx.strokeStyle = `rgba(255,255,255,${0.25 * al})`; cx.lineWidth = 1.5 * dp; cx.beginPath(); cx.moveTo(X(a.x), Y(a.y)); cx.lineTo(X(x), Y(y)); cx.stroke(); }
+    cx.globalAlpha = al; cx.beginPath(); cx.arc(X(x), Y(y), r, 0, 7); cx.fillStyle = S.nations[a.o] ? S.nations[a.o].color : '#999'; cx.fill();
+    cx.lineWidth = (a.o === S.player ? 2.2 : 1) * dp; cx.strokeStyle = a.o === S.player ? '#fff' : 'rgba(0,0,0,.7)'; cx.stroke(); cx.globalAlpha = 1;
+  }
+  for (const [id, b] of B) if (!A.has(id) && f > 0.1) { const r = (1.1 + Math.sqrt(b.n) * 0.5) * sc * 0.75; cx.globalAlpha = f; cx.beginPath(); cx.arc(X(b.x), Y(b.y), r, 0, 7); cx.fillStyle = S.nations[b.o] ? S.nations[b.o].color : '#999'; cx.fill(); cx.lineWidth = dp; cx.strokeStyle = b.o === S.player ? '#fff' : 'rgba(0,0,0,.7)'; cx.stroke(); cx.globalAlpha = 1; }
+  const pulse = 0.5 + 0.5 * Math.sin(now / 140);
+  for (const b of R.bat) if (b.d <= P.D && P.D <= b.e + 1) {
+    const [x, y] = P.pos(b.n), big = P.cap === b, r = (big ? 14 + pulse * 8 : 5 + pulse * 3) * dp;
+    cx.beginPath(); cx.arc(X(x), Y(y), r, 0, 7); cx.fillStyle = `rgba(255,120,40,${big ? 0.28 : 0.35})`; cx.fill(); cx.lineWidth = (big ? 3 : 1.5) * dp; cx.strokeStyle = `rgba(255,170,60,${0.6 + pulse * 0.4})`; cx.stroke();
+    if (big) { const t = rpBattleName(b); cx.font = `700 ${13 * dp}px "Noto Sans TC",sans-serif`; const tw = cx.measureText(t).width + 14 * dp, ly = Y(y) - r - 14 * dp; cx.fillStyle = '#ff9a2e'; rr(cx, X(x) - tw / 2, ly - 11 * dp, tw, 22 * dp, 11 * dp); cx.fill(); cx.fillStyle = '#1a1206'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(t, X(x), ly); }
+  }
+  const day = Math.min(E.END_DAY, Math.max(1, Math.round(P.D))), yr = Math.floor((day - 1) / E.YEAR) + 1, se = E.SEASONS[Math.min(3, Math.floor(((day - 1) % E.YEAR) / 37.5))].name;
+  $('rpDate').textContent = `第 ${yr} 年${se}・第 ${day} 天`;
+  $('rpProg').style.width = ((P.D - P.d0) / Math.max(1, P.d1 - P.d0) * 100).toFixed(1) + '%';
+  const sh = R.sh[i];
+  if (sh && sh !== P.shLast) { P.shLast = sh; $('rpBars').innerHTML = sh.split(',').slice(0, 3).map(t => { const [k, v] = t.split(':'), g = R.g[k] || ['?', '#999'], mine = k === E.groupOf(S, S.player); return `<div class="rb"><span>${esc(g[0])}${mine ? '（你）' : ''}</span><i><b style="width:${v / 10}%;background:${g[1]}"></b></i><em>${(v / 10).toFixed(0)}%</em></div>`; }).join(''); }
+  requestAnimationFrame(rpFrame);
+}
+function rpEnd() {
+  if (!RP) return; const o = S.over || {}, top = RP.R.bat.slice().sort((a, b) => b.lost - a.lost).slice(0, 5);
+  $('rpEnd').innerHTML = `<h2>${o.win ? '勝利！' : o.reason ? '戰局結束' : '回顧結束'}</h2>${o.reason ? `<p>${esc(o.reason)}</p>` : ''}<div class="sec">本局最大的戰役</div>${top.map(b => `<div class="rbat"><b>${esc(rpBattleName(b))}</b><small>第 ${b.d} 天・${esc(b.an)} 進攻 ${esc(b.bn)}・${b.cap ? '攻下' : S.map.nodes[b.n].sea ? '海戰' : '守住'}・損失 ${b.lost}</small></div>`).join('') || '<p class="sub">這局沒有大規模戰役。</p>'}<div class="btns"><button class="btn" data-r="again">重播</button><button class="btn pri" data-r="end">查看結果</button></div>`;
+  $('rpEnd').hidden = false;
+}
+$('replay').onclick = e => {
+  const b = e.target.closest('[data-r]'); if (!b || !RP) return; const r = b.dataset.r;
+  if (r === 'play') { RP.play = !RP.play; RP.last = 0; }
+  else if (r === '1' || r === '2' || r === '4') RP.mult = +r;
+  else if (r === 'again') { Object.assign(RP, { D: RP.d0, play: true, hold: 0, mi: 0, ti: 0, si: -1, cap: null, shLast: '' }); $('rpEnd').hidden = true; $('rpCap').hidden = true; requestAnimationFrame(rpFrame); }
+  else if (r === 'end') { $('replay').hidden = true; const d = RP.done; RP = null; d(); return; }
+  rpCtl();
+};
+window.addEventListener('resize', () => { posZoom(); tutPlace(); rpSize(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && S && !S.over && !S.tut) store.set(SAVE_KEY, E.save(S)); });
 buildIcons(); posZoom(); startScreen(); requestAnimationFrame(loop);
 { const lastV = store.get('tw-ver'); if (lastV !== GAME_VER.v) { if (lastV || store.get(SAVE_KEY)) toast(`已更新到版本 ${GAME_VER.v}：${GAME_VER.notes.join('、')}`); store.set('tw-ver', GAME_VER.v); } }
