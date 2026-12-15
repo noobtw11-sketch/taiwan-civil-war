@@ -7,7 +7,7 @@
 <meta name="claude:search" content="即時戰略網頁遊戲：在自創的鐵脊島與周圍列島上，選一個國家對抗電腦國家。玩法參考鋼鐵雄心與 Call of War，有省份地圖、地形、部隊移動與交戰、生產建設、滿意度、叛亂獨立與內戰。可暫停與調整速度，一局約 30 到 60 分鐘。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
 <style>
 /* VOICE: a tense war-room table at night, terse orders, clear numbers.
    IDEA: a commander's campaign map with coloured territory and unit counters.
@@ -85,7 +85,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
 </style>
 <div id="toasts"></div>
 <div id="tut" hidden></div>
-<div id="replay" hidden><div class="rp-top"><b>戰局回顧</b><span id="rpDate"></span><button data-r="end" aria-label="關閉">略過</button></div><div class="rp-stage"><canvas id="rpC"></canvas><div id="rpCap" hidden></div><div id="rpTick"></div><div id="rpEnd" hidden></div></div><div id="rpBars"></div><div class="rp-prog"><div id="rpProg"></div></div><div class="rp-ctl"><button data-r="play">暫停</button><button data-r="1">1×</button><button data-r="2">2×</button><button data-r="4">4×</button><button data-r="again">重播</button></div></div>
+<div id="replay" hidden><div class="rp-stage"><canvas id="rpC"></canvas><div id="rpHud"></div><div id="rpStat"></div><div id="rpTick"></div><div id="rpBig" hidden></div><div id="rpCap" hidden></div><div id="rpSiege" hidden></div><div id="rpCard" hidden></div><canvas id="rpMini" width="128" height="178"></canvas><div class="rp-note">戰局回顧・依本局紀錄重現</div><div id="rpFin" hidden></div><div id="rpEnd" hidden></div></div><div class="rp-prog"><div id="rpProg"></div></div><div class="rp-ctl"><button data-r="play">暫停</button><button data-r="1">1×</button><button data-r="2">2×</button><button data-r="4">4×</button><button data-r="again">重播</button><button data-r="end">略過</button></div></div>
 <div id="zoom"><button id="zIn" aria-label="放大">＋</button><button id="zOut" aria-label="縮小">－</button><button id="zFit" aria-label="全圖" style="font-size:12px">全圖</button><button id="zCap" aria-label="回首都" style="font-size:12px">首都</button><button id="zMax" aria-label="全螢幕" style="font-size:11px;line-height:1.1">全螢幕</button></div>
 <div id="movebar" hidden><span id="moveTxt">點選目的地</span><button id="moveCancel">取消</button></div>
 
@@ -155,19 +155,40 @@ body.max #hud .r2,body.max #hud .r3{display:none}
 @keyframes tutP{0%,100%{box-shadow:0 0 0 0 rgba(255,154,46,.75)}50%{box-shadow:0 0 0 9px rgba(255,154,46,0)}}
 .tutin{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid rgba(255,154,46,.55);background:rgba(255,154,46,.09);border-radius:12px;padding:10px 12px;margin:10px 0 4px}
 .tutin small{display:block;color:var(--mute);font-size:12.5px}.tutin .btn{flex:none}
-#replay{position:fixed;inset:0;z-index:30;background:#0e1714;display:flex;flex-direction:column;color:var(--ink);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#replay{position:fixed;inset:0;z-index:30;background:#05090f;display:flex;flex-direction:column;color:#efe9dc;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 #replay[hidden]{display:none}
-.rp-top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}.rp-top b{font-size:16px}.rp-top span{flex:1;color:#ffb366;font-weight:700;font-size:14px}
-.rp-top button,.rp-ctl button{background:#22302a;border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:7px 12px;font:inherit;font-size:14px;cursor:pointer}
-.rp-ctl button.on{background:#efe9dc;color:#16201b}
-.rp-stage{position:relative;flex:1;min-height:0;overflow:hidden}.rp-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-#rpCap{position:absolute;left:12px;right:12px;bottom:10px;background:rgba(22,32,27,.95);border:1px solid rgba(255,154,46,.6);border-left:5px solid #ff9a2e;border-radius:12px;padding:9px 12px;font-size:14px;line-height:1.5}#rpCap small{color:var(--mute)}
-#rpTick{position:absolute;left:12px;right:12px;top:8px;text-align:center;font-size:13px;color:#f0e6d0;text-shadow:0 1px 3px #000;min-height:18px}
+.rp-stage{position:relative;flex:1;min-height:0;overflow:hidden}#rpC{position:absolute;inset:0;width:100%;height:100%;display:block}
+#rpHud{position:absolute;left:14px;top:12px;border-left:3px solid #c8323a;padding-left:9px;line-height:1.15;text-shadow:0 1px 4px #000;pointer-events:none}
+#rpHud small{display:block;font-size:10.5px;letter-spacing:.14em;color:#b9b2a4}#rpHud b{display:block;font:700 27px/1.15 "Noto Sans TC",sans-serif;margin:3px 0 2px}#rpHud span{font-size:11.5px;color:#cfc7b8;letter-spacing:.1em}
+#rpStat{position:absolute;right:12px;top:12px;width:122px;font-size:11px;text-shadow:0 1px 3px #000;pointer-events:none}
+.rs{display:grid;grid-template-columns:1fr auto;align-items:baseline;margin-bottom:5px}.rs span{color:#cfc7b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rs b{font:700 15px "Noto Sans TC",sans-serif;margin-left:4px}.rs b small{font-size:10px;color:#b9b2a4}
+.rs i{grid-column:1/3;display:block;height:3px;background:rgba(255,255,255,.14);margin-top:2px}.rs i em{display:block;height:100%}.rs.me span{color:#fff;font-weight:700}.rs-n{font-size:9.5px;color:#9b9486;text-align:right;letter-spacing:.08em}
+#rpTick{position:absolute;left:0;right:0;top:124px;text-align:center;font-size:12.5px;color:#f3e7cf;text-shadow:0 1px 4px #000;letter-spacing:.06em;pointer-events:none}
+#rpBig{position:absolute;left:7%;top:27%;font:900 96px/1 "Noto Serif TC","Noto Serif CJK TC","Source Han Serif TC",serif;color:#f6efe2;text-shadow:0 0 22px rgba(0,0,0,.85),0 0 3px #000;pointer-events:none;opacity:0}
+#rpBig.in{animation:rpBig 4.3s ease-out forwards}
+@keyframes rpBig{0%{opacity:0;transform:scale(1.3);filter:blur(8px)}14%{opacity:1;transform:scale(1);filter:blur(0)}78%{opacity:1}100%{opacity:0;transform:scale(.97)}}
+#rpCap{position:absolute;left:14px;bottom:22px;max-width:70%;border-left:2px solid rgba(255,255,255,.75);padding-left:11px;text-shadow:0 1px 6px #000;opacity:0;pointer-events:none}
+#rpCap.in{animation:rpFade 4.3s ease forwards}
+#rpCap small{display:block;font-size:11px;letter-spacing:.22em;color:#d9cdb5}#rpCap b{display:block;font:900 38px/1.2 "Noto Serif TC","Noto Serif CJK TC","Source Han Serif TC",serif;letter-spacing:.08em}
+#rpCap span{display:block;font-size:13px;color:#efe6d4;margin-top:2px}#rpCap em{display:block;font-style:normal;font-size:11.5px;color:#b9b2a4;margin-top:3px}
+@keyframes rpFade{0%{opacity:0;transform:translateY(10px)}14%{opacity:1;transform:none}84%{opacity:1}100%{opacity:0}}
+#rpSiege{position:absolute;right:16px;bottom:120px;text-align:right;font-size:13px;color:#e9dfcc;text-shadow:0 1px 5px #000;pointer-events:none}
+#rpSiege b{font:900 52px/1 "Noto Serif TC","Noto Serif CJK TC","Source Han Serif TC",serif;margin:0 3px}#rpSiege small{display:block;font-size:10.5px;color:#b9b2a4;border-top:1px solid rgba(255,190,120,.6);padding-top:3px;margin-top:4px;letter-spacing:.1em}
+#rpCard{position:absolute;left:5%;right:5%;top:33%;display:flex;gap:16px;align-items:center;background:linear-gradient(120deg,rgba(52,38,24,.95),rgba(22,18,14,.95));border:1px solid rgba(210,170,110,.55);border-radius:4px;padding:18px 16px;opacity:0;box-shadow:0 12px 40px rgba(0,0,0,.65);pointer-events:none}
+#rpCard.in{animation:rpFade 2.8s ease forwards}
+.rc-ch{flex:none;width:80px;height:80px;display:grid;place-items:center;font:900 54px "Noto Serif TC","Noto Serif CJK TC","Source Han Serif TC",serif;color:#f6e8ca;background:radial-gradient(circle at 40% 35%,#8a6538,#3a2816);border:1px solid rgba(240,200,140,.65);outline:1px solid rgba(240,200,140,.25);outline-offset:6px}
+.rc-t small{display:block;font-size:11px;letter-spacing:.24em;color:#c9b08a}.rc-t b{display:block;font:900 23px/1.35 "Noto Serif TC","Noto Serif CJK TC","Source Han Serif TC",serif;color:#f6ecd8}.rc-t span{display:block;font:700 17px "Noto Serif TC","Noto Serif CJK TC","Source Han Serif TC",serif;color:#e8d6b4;margin-top:2px}
+#rpMini{position:absolute;right:12px;bottom:16px;width:64px;height:89px;opacity:.9;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.3)}
+.rp-note{position:absolute;left:14px;bottom:4px;font-size:9.5px;color:rgba(255,255,255,.32);letter-spacing:.08em;pointer-events:none}
+#rpFin{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(4,8,12,.55),rgba(3,6,10,.88));opacity:0;text-align:center;padding:0 24px}
+#rpFin.in{animation:rpFin 1.8s ease forwards}@keyframes rpFin{0%{opacity:0}100%{opacity:1}}
+.rf-a{font:900 128px/1 "Noto Serif TC","Noto Serif CJK TC","Source Han Serif TC",serif;color:#efe6d4;text-shadow:0 0 26px rgba(0,0,0,.8)}.rf-a.win{color:#f3d58a;text-shadow:0 0 34px rgba(255,200,90,.55)}
+.rf-b{font:700 21px/1.5 "Noto Serif TC","Noto Serif CJK TC","Source Han Serif TC",serif;margin-top:16px;letter-spacing:.06em}.rf-c{font-size:13px;color:#b9b2a4;margin-top:10px;line-height:1.6}.rf-d{font-size:12px;letter-spacing:.18em;color:#9b9486;margin-top:16px}
 #rpEnd{position:absolute;inset:8px;background:rgba(14,23,20,.96);border:1px solid var(--line);border-radius:14px;padding:14px 16px;overflow:auto}#rpEnd h2{margin:0 0 6px}
 .rbat{padding:7px 0;border-bottom:1px solid var(--line)}.rbat small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
-#rpBars{padding:6px 14px 0}.rb{display:grid;grid-template-columns:7.5em 1fr 2.6em;align-items:center;gap:8px;font-size:12.5px;margin:3px 0}.rb span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rb i{height:8px;background:#22302a;border-radius:4px;overflow:hidden;display:block}.rb b{display:block;height:100%}.rb em{font-style:normal;text-align:right;color:var(--mute)}
-.rp-prog{height:4px;background:#22302a;margin:8px 14px 0;border-radius:2px;overflow:hidden}#rpProg{height:100%;background:#ff9a2e;width:0}
-.rp-ctl{display:flex;gap:8px;justify-content:center;padding:10px 12px 12px}
+.rp-prog{height:3px;background:#1b2420;border-radius:2px;overflow:hidden}#rpProg{height:100%;background:#c8323a;width:0}
+.rp-ctl{display:flex;gap:6px;justify-content:center;padding:9px 10px 11px;background:#05090f}
+.rp-ctl button{background:#18221e;border:1px solid #2b3833;color:#efe9dc;border-radius:8px;padding:7px 10px;font:inherit;font-size:13.5px;cursor:pointer}.rp-ctl button.on{background:#efe9dc;color:#16201b}
 .slotrow{display:flex;gap:8px;align-items:stretch;margin:6px 0}.slotrow .slot{flex:1;margin:0}.slotrow .btn.sm{flex:none}
 .slot{display:block;width:100%;text-align:left;background:#1d2a24;border:1px solid var(--line);border-radius:12px;padding:9px 12px;color:var(--ink);font:inherit;cursor:pointer;margin:6px 0}
 .slot b{display:block;font-size:14.5px}.slot small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
@@ -2092,7 +2113,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
 
 </script>
 <script>
-const GAME_VER = {"v": "1.24", "date": "2026/12/15", "notes": ["平叛變容易：收復叛軍土地直接變回核心領土", "修正長局可能卡死的問題", "三個存檔欄位"]};
+const GAME_VER = {"v": "1.25", "date": "2026/12/15", "notes": ["結束回顧改成電影風格：暗色地形、勢力光暈、鏡頭推進大戰", "平叛變容易", "修正長局可能卡死"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2', K = 9;
@@ -3095,116 +3116,233 @@ function tutFinish() {
   <div class="btns"><button class="btn pri" data-m="new">開始正式的一局</button><button class="btn" data-m="stay">繼續玩這局</button></div></div>`, k => { closeModal(); if (k === 'new') { S = null; startScreen(); } else pickSlot('保留這局', i => { curSlot = i; closeModal(); saveNow(); renderPane(true); toast('這局已經變成一般遊戲，電腦會正常行動。'); }, () => { closeModal(); S = null; startScreen(); }); });
 }
 
-/* ---------- end-of-game review: territory, main armies and the biggest battles, fast-forwarded ---------- */
+/* ---------- end-of-game review, cinematic: dark relief, glowing territories, camera pushes in on the big battles ---------- */
 let RP = null;
-const CROP = { x: 60, w: 143, h: 200 }, KIN = { sx: 3, sy: 52, w: 29, h: 17, dx: 3, dy: 62 };
+const CROP = { x: 60, w: 143, h: 200 }, KIN = { sx: 3, sy: 52, w: 29, h: 17, dx: 3, dy: 62 }, RK = 5;
+const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+function rpGrid(cx, cy) { return cx >= KIN.dx && cx < KIN.dx + KIN.w && cy >= KIN.dy && cy < KIN.dy + KIN.h ? [KIN.sx + cx - KIN.dx, KIN.sy + cy - KIN.dy] : [cx + CROP.x, cy]; }
+function rpRelief(M) {
+  const W = CROP.w * RK, H = CROP.h * RK, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), img = g.createImageData(W, H), d = img.data;
+  const bil = (arr, x, y) => { x = Math.max(0, Math.min(M.W - 1.001, x - 0.5)); y = Math.max(0, Math.min(M.H - 1.001, y - 0.5)); const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i = y0 * M.W + x0;
+    return (arr[i] * (1 - fx) + arr[i + 1] * fx) * (1 - fy) + (arr[i + M.W] * (1 - fx) + arr[i + M.W + 1] * fx) * fy; };
+  const sd = seaDist || new Float32Array(M.W * M.H).fill(5), land = new Float32Array(M.W * M.H);
+  for (let i = 0; i < land.length; i++) land[i] = !M.nodes[M.cellNode[i]].sea && !M.lakeCell[i] ? 1 : 0;
+  for (let pass = 0; pass < 2; pass++) { const t2 = land.slice(); for (let y = 1; y < M.H - 1; y++) for (let x = 1; x < M.W - 1; x++) { const i = y * M.W + x; land[i] = (t2[i] * 4 + t2[i - 1] + t2[i + 1] + t2[i - M.W] + t2[i + M.W]) / 8; } }
+  for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+    const [gx, gy] = rpGrid((px + 0.5) / RK, (py + 0.5) / RK), o = (py * W + px) * 4;
+    if (gx < 0 || gy < 0 || gx >= M.W || gy >= M.H) { d[o] = 8; d[o + 1] = 14; d[o + 2] = 22; d[o + 3] = 255; continue; }
+    const n = (hash(px >> 1, py >> 1) - 0.5) * 6, lf = bil(land, gx, gy), a = Math.max(0, Math.min(1, (lf - 0.4) / 0.2));
+    const t = Math.min(1, bil(sd, gx, gy) / 7), glow = Math.max(0, 1 - Math.abs(lf - 0.45) / 0.3) * 0.9;
+    const sr = 9 + (1 - t) * 12 + glow * 30 + n, sg = 16 + (1 - t) * 18 + glow * 42 + n, sb = 27 + (1 - t) * 22 + glow * 52 + n;
+    let L = 0;
+    if (a > 0) { const e = bil(M.elev, gx, gy), sh = (bil(M.elev, gx - 0.45, gy - 0.45) - bil(M.elev, gx + 0.45, gy + 0.45)) * 4.2;
+      const grain = (hash(px >> 2, py >> 2) - 0.5) * 0.08 + (hash(px >> 4, py >> 4) - 0.5) * 0.1;
+      L = Math.max(0.22, Math.min(1, 0.5 + e * 0.3 + Math.max(-0.28, Math.min(0.28, sh * 0.9)) + grain)) * 200 + n; }
+    d[o] = sr + (L - sr) * a; d[o + 1] = sg + (L - sg) * a; d[o + 2] = sb + (L - sb) * a; d[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  g.lineCap = g.lineJoin = 'round'; g.strokeStyle = 'rgba(150,200,235,.45)'; g.lineWidth = 1.3;
+  for (const r of M.rivers) { if (r[0][0] < 40) continue; g.beginPath(); r.forEach(([x, y], j) => j ? g.lineTo((x - CROP.x) * RK, y * RK) : g.moveTo((x - CROP.x) * RK, y * RK)); g.stroke(); }
+  return c;
+}
+function rpLights(M) { // warm dots for towns and cities, drawn with additive blending
+  const c = document.createElement('canvas'); c.width = CROP.w * RK; c.height = CROP.h * RK; const g = c.getContext('2d');
+  const dot = (x, y, r, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(255,236,200,${a})`); gr.addColorStop(1, 'rgba(255,200,140,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); };
+  for (let p = 0; p < M.P; p++) {
+    const nd = M.nodes[p], [x0, y0] = nd.lx < 40 ? [nd.lx - KIN.sx + KIN.dx, nd.ly - KIN.sy + KIN.dy] : [nd.lx - CROP.x, nd.ly];
+    const k = nd.city ? 22 : nd.vp >= 2 ? 9 : 4, sp = nd.city ? 2.4 : 3.2;
+    for (let j = 0; j < k; j++) { const a = hash(p * 31 + j, j * 7 + 3) * 6.283, r = Math.pow(hash(j * 13 + p, p + 5), 1.6) * sp, x = x0 + Math.cos(a) * r, y = y0 + Math.sin(a) * r;
+      const gi = rpGrid(x, y), ci = (gi[1] | 0) * M.W + (gi[0] | 0); if (ci < 0 || ci >= M.cellNode.length || M.nodes[M.cellNode[ci]].sea) continue;
+      dot(x * RK, y * RK, (j === 0 && nd.city ? 2.6 : 0.9 + hash(j, p) * 1.1), j === 0 && nd.city ? 0.9 : 0.5); }
+  }
+  return c;
+}
 function startReplay(done) {
   const R = S && S.rec;
   if (!R || R.d.length < 2) { done(); return; }
   E.recEndBattles(S, true); E.recSnap(S);
-  const M = S.map, box = $('replay'), cv = $('rpC'), cx = cv.getContext('2d');
-  const src = new Int32Array(CROP.w * CROP.h).fill(-1);
-  for (let y = 0; y < CROP.h; y++) for (let x = 0; x < CROP.w; x++) {
-    let gx = x + CROP.x, gy = y;
-    if (x >= KIN.dx && x < KIN.dx + KIN.w && y >= KIN.dy && y < KIN.dy + KIN.h) { gx = KIN.sx + x - KIN.dx; gy = KIN.sy + y - KIN.dy; }
-    if (gx >= 0 && gx < M.W && gy >= 0 && gy < M.H) src[y * CROP.w + x] = gy * M.W + gx;
-  }
+  const M = S.map, cv = $('rpC'), cx = cv.getContext('2d');
+  const cells = new Int32Array(CROP.w * CROP.h).fill(-1), area = new Float32Array(M.P), cen = [];
+  for (let y = 0; y < CROP.h; y++) for (let x = 0; x < CROP.w; x++) { const [gx, gy] = rpGrid(x, y); if (gx >= M.W || gy >= M.H) continue; const nd = M.cellNode[gy * M.W + gx]; if (nd >= 0 && nd < M.P && !M.lakeCell[gy * M.W + gx]) { cells[y * CROP.w + x] = nd; area[nd]++; } }
+  const near = new Int32Array(CROP.w * CROP.h).fill(-1);
+  for (let y = 0; y < CROP.h; y++) for (let x = 0; x < CROP.w; x++) { if (cells[y * CROP.w + x] >= 0) continue; let best = -1, bd = 9;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x2 = x + dx, y2 = y + dy; if (x2 < 0 || y2 < 0 || x2 >= CROP.w || y2 >= CROP.h) continue; const dd = dx * dx + dy * dy; if (cells[y2 * CROP.w + x2] >= 0 && dd < bd) { bd = dd; best = y2 * CROP.w + x2; } }
+    near[y * CROP.w + x] = best; }
   const norm = document.createElement('canvas').getContext('2d');
   const rgb = S.nations.map(n => { norm.fillStyle = '#888'; norm.fillStyle = n.color; const h = norm.fillStyle; return h[0] === '#' ? [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)) : [136, 136, 136]; });
-  const oc = document.createElement('canvas'); oc.width = CROP.w; oc.height = CROP.h; const og = oc.getContext('2d'), img = og.createImageData(CROP.w, CROP.h);
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const terr = mk(CROP.w, CROP.h), tg = terr.getContext('2d'), timg = tg.createImageData(CROP.w, CROP.h);
+  const edge = mk(CROP.w * 2, CROP.h * 2), eg = edge.getContext('2d'), eimg = eg.createImageData(CROP.w * 2, CROP.h * 2);
+  const glow = mk(CROP.w * 2, CROP.h * 2), gg2 = glow.getContext('2d'), terrHi = mk(CROP.w * 4, CROP.h * 4), hg = terrHi.getContext('2d');
   const pos = n => { const nd = M.nodes[n]; return nd.lx < 40 ? [nd.lx - KIN.sx + KIN.dx, nd.ly - KIN.sy + KIN.dy] : [nd.lx - CROP.x, nd.ly]; };
-  const major = R.bat.slice().sort((a, b) => b.lost - a.lost).slice(0, 6).sort((a, b) => a.d - b.d);
-  const ticks = R.ev.filter(e => e.k === 'sur' || e.a === S.player || e.b === S.player);
-  const parsed = new Map();
-  const armies = i => {
-    if (parsed.has(i)) return parsed.get(i); const m = new Map(), a = R.arm[i] || '';
-    for (let j = 0; j + 6 < a.length; j += 7) {
-      const c = k => a.charCodeAt(j + k) - 48, id = (c(0) << 7) | c(1), [x0, y0] = pos(c(3)), [x1, y1] = pos(c(4)), f = c(5) / 10;
-      m.set(id, { o: c(2), x: x0 + (x1 - x0) * f, y: y0 + (y1 - y0) * f, n: c(6) });
-    }
-    parsed.set(i, m); return m;
-  };
   const paint = own => {
-    const d = img.data;
-    for (let p = 0; p < src.length; p++) {
-      const i = src[p], q = p * 4; let r = 22, g = 46, b = 66;
-      if (i >= 0) { const nd = M.cellNode[i];
-        if (nd >= 0 && nd < M.P) { const o = own.charCodeAt(nd) - 48; [r, g, b] = rgb[o] || [120, 120, 120];
-          const x = i % M.W, nb = [i + 1, i + M.W, i - 1, i - M.W]; let edge = false;
-          for (const k of nb) { if (k < 0 || k >= M.cellNode.length) continue; const n2 = M.cellNode[k]; if (n2 >= 0 && n2 < M.P && own.charCodeAt(n2) - 48 !== o) { edge = true; break; } }
-          const sh = edge ? 0.55 : M.wall[i] ? 0.8 : 1; r *= sh; g *= sh; b *= sh;
-        } }
-      d[q] = r; d[q + 1] = g; d[q + 2] = b; d[q + 3] = 255;
+    const d = timg.data, e = eimg.data; e.fill(0);
+    for (let p = 0; p < cells.length; p++) {
+      const q = p * 4; let nd = cells[p]; const coastal = nd < 0 && near[p] >= 0;
+      if (nd < 0 && !coastal) { d[q] = d[q + 1] = d[q + 2] = 255; d[q + 3] = 255; continue; }
+      if (coastal) nd = cells[near[p]];
+      const o = own.charCodeAt(nd) - 48, c = rgb[o] || [130, 130, 130];
+      const lum = (c[0] + c[1] + c[2]) / 3; for (let k2 = 0; k2 < 3; k2++) d[q + k2] = Math.max(0, Math.min(255, (lum + (c[k2] - lum) * 1.05) * 0.86 + 14)); d[q + 3] = 255;
+      if (coastal) continue;
+      const x = p % CROP.w, y = (p / CROP.w) | 0;
+      for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+        const x2 = x + dx, y2 = y + dy; if (x2 < 0 || y2 < 0 || x2 >= CROP.w || y2 >= CROP.h) continue; const n2 = cells[y2 * CROP.w + x2];
+        if (n2 >= 0 && own.charCodeAt(n2) - 48 !== o) { for (let sy = 0; sy < 2; sy++) for (let sx = 0; sx < 2; sx++) { const ex = x * 2 + sx, ey = y * 2 + sy; if ((dx === 1 && sx === 0) || (dx === -1 && sx === 1) || (dy === 1 && sy === 0) || (dy === -1 && sy === 1)) continue; const k = (ey * CROP.w * 2 + ex) * 4; e[k] = Math.min(255, c[0] * 0.8 + 60); e[k + 1] = Math.min(255, c[1] * 0.8 + 60); e[k + 2] = Math.min(255, c[2] * 0.8 + 60); e[k + 3] = 255; } }
+      }
     }
-    og.putImageData(img, 0, 0);
+    tg.putImageData(timg, 0, 0); eg.putImageData(eimg, 0, 0);
+    hg.clearRect(0, 0, terrHi.width, terrHi.height); hg.imageSmoothingEnabled = true; hg.imageSmoothingQuality = 'high'; hg.filter = 'blur(2.2px)'; hg.drawImage(terr, -0.5, -0.5, terrHi.width + 1, terrHi.height + 1); hg.filter = 'none';
+    gg2.clearRect(0, 0, glow.width, glow.height); gg2.filter = 'blur(2.5px)'; gg2.drawImage(edge, 0, 0); gg2.drawImage(edge, 0, 0); gg2.filter = 'none';
   };
-  const d0 = R.d[0], d1 = R.d[R.d.length - 1], secs = Math.max(20, Math.min(48, (d1 - d0) * 0.064));
-  RP = { R, D: d0, d0, d1, dps: (d1 - d0) / secs / 1000, mult: 1, play: true, hold: 0, last: 0, si: -1, cap: null, capT: 0, tick: null, tickT: 0, ti: 0, mi: 0, done, cv, cx, oc, pos, major, ticks, armies, paint };
-  box.hidden = false; $('rpEnd').hidden = true; $('rpCap').hidden = true; $('rpTick').textContent = '';
-  rpCtl(); rpSize(); requestAnimationFrame(rpFrame);
+  // the story beats: the six costliest battles, plus a few surrenders as cards
+  const bat = R.bat.slice().sort((a, b) => b.lost - a.lost).slice(0, 6);
+  const beats = bat.map(b => ({ t: b.d, k: 'battle', b, dur: Math.max(1, b.e - b.d), capFell: R.ev.some(e => e.k === 'cap' && e.n === b.n && Math.abs(e.d - b.e) <= 4) }));
+  const surs = R.ev.filter(e => e.k === 'sur'), mine = surs.filter(e => e.a === S.player || e.b === S.player);
+  const pickS = (mine.length ? mine : surs).filter((e, i, arr) => arr.length <= 3 || i === 0 || i === arr.length - 1 || i === Math.floor(arr.length / 2)).slice(0, 3);
+  for (const e of pickS) if (!beats.some(b => Math.abs(b.t - e.d) < 12)) beats.push({ t: e.d, k: 'card', e });
+  beats.sort((a, b) => a.t - b.t);
+  const d0 = R.d[0], d1 = R.d[R.d.length - 1], secs = Math.max(22, Math.min(46, (d1 - d0) * 0.06));
+  RP = { R, M, D: d0, d0, d1, dps: (d1 - d0) / secs / 1000, mult: 1, play: true, last: 0, si: -1, bi: 0, beat: null, cam: { x: CROP.w / 2, y: CROP.h / 2, z: 1 }, flashes: [], ti: 0, tickT: 0,
+    cv, cx, terr: terrHi, glow, relief: rpRelief(M), lights: rpLights(M), pos, paint, area, cells, beats, done, prevOwn: null, fin: false, outline: {} };
+  $('replay').hidden = false; for (const id of ['rpEnd', 'rpCard', 'rpCap', 'rpBig', 'rpSiege', 'rpFin']) $(id).hidden = true; $('rpTick').textContent = '';
+  rpCtl(); requestAnimationFrame(rpFrame);
 }
-function rpSize() { if (!RP) return; const cv = RP.cv, dp = devicePixelRatio || 1, w = Math.round(cv.clientWidth * dp), h = Math.round(cv.clientHeight * dp); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
-function rpCtl() { for (const b of document.querySelectorAll('#replay [data-r]')) { const r = b.dataset.r; b.classList.toggle('on', r === String(RP.mult)); if (r === 'play') b.textContent = RP.play ? '暫停' : '播放'; } }
-function rpBattleName(b) { const nd = S.map.nodes[b.n]; return nd.sea ? `${nd.name}海戰` : `${nd.name}之戰`; }
+function rpSize() { if (!RP) return; const cv = RP.cv, dp = Math.min(2.5, devicePixelRatio || 1), w = Math.round(cv.clientWidth * dp), h = Math.round(cv.clientHeight * dp); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
+function rpCtl() { if (!RP) return; for (const b of document.querySelectorAll('#replay [data-r]')) { const r = b.dataset.r; b.classList.toggle('on', r === String(RP.mult)); if (r === 'play') b.textContent = RP.play ? '暫停' : '播放'; } }
+function rpPlace(b) { const nd = S.map.nodes[b.n]; return nd.name; }
+function rpOutline(p) { // province border as a path in crop coordinates
+  if (RP.outline[p]) return RP.outline[p];
+  const P = new Path2D(), c = RP.cells, W = CROP.w;
+  for (let y = 0; y < CROP.h; y++) for (let x = 0; x < W; x++) { if (c[y * W + x] !== p) continue;
+    if (x + 1 >= W || c[y * W + x + 1] !== p) { P.moveTo(x + 1, y); P.lineTo(x + 1, y + 1); } if (x === 0 || c[y * W + x - 1] !== p) { P.moveTo(x, y); P.lineTo(x, y + 1); }
+    if (y + 1 >= CROP.h || c[(y + 1) * W + x] !== p) { P.moveTo(x, y + 1); P.lineTo(x + 1, y + 1); } if (y === 0 || c[(y - 1) * W + x] !== p) { P.moveTo(x, y); P.lineTo(x + 1, y); } }
+  return (RP.outline[p] = P);
+}
+function rpBeatStart(bt, now) {
+  const P = RP, sp = Math.sqrt(P.mult); bt.t0 = now; bt.len = (bt.k === 'battle' ? 4300 : 2800) / sp; P.beat = bt;
+  if (bt.k === 'battle') {
+    const b = bt.b, nd = S.map.nodes[b.n], sea = !!nd.sea, ch = sea ? '海' : bt.capFell || b.cap ? '破' : bt.dur >= 5 ? '圍' : '戰';
+    for (const id of ['rpBig', 'rpCap']) $(id).style.animationDuration = bt.len + 'ms';
+    $('rpBig').textContent = ch; $('rpBig').hidden = false; $('rpBig').classList.remove('in'); void $('rpBig').offsetWidth; $('rpBig').classList.add('in');
+    $('rpCap').innerHTML = `<small>${sea ? '海戰' : bt.dur >= 5 ? '圍城' : '攻防'}　第 ${b.d}${b.e > b.d ? `–${b.e}` : ''} 天</small><b>${esc(rpPlace(b))}</b><span>${esc(b.an)} 進攻 ${esc(b.bn)}</span><em>${b.cap ? '城破，換了主人' : sea ? '雙方艦隊激戰' : '守軍撐住了'}・雙方損失 ${b.lost} 個單位</em>`;
+    $('rpCap').hidden = false; $('rpCap').classList.remove('in'); void $('rpCap').offsetWidth; $('rpCap').classList.add('in');
+    $('rpSiege').hidden = bt.dur < 3;
+  } else {
+    const e = bt.e, ch = (e.bn || '?').replace(/^無黨籍・/, '')[0];
+    $('rpCard').innerHTML = `<div class="rc-ch">${esc(ch)}</div><div class="rc-t"><small>投降　第 ${e.d} 天</small><b>${esc(e.bn)}</b><span>向 ${esc(e.an)} 投降</span></div>`;
+    $('rpCard').style.animationDuration = bt.len + 'ms'; $('rpCard').hidden = false; $('rpCard').classList.remove('in'); void $('rpCard').offsetWidth; $('rpCard').classList.add('in');
+  }
+}
+function rpBeatEnd() { const P = RP; P.beat = null; for (const id of ['rpBig', 'rpCap', 'rpSiege', 'rpCard']) $(id).hidden = true; }
 function rpFrame(now) {
   if (!RP || $('replay').hidden) return;
   const P = RP, R = P.R, dt = P.last ? Math.min(100, now - P.last) : 0; P.last = now;
-  if (P.play && now >= P.hold && P.D < P.d1) {
-    P.D = Math.min(P.d1, P.D + dt * P.dps * P.mult);
-    const m = P.major[P.mi];
-    if (m && P.D >= m.d) { P.mi++; P.D = m.d; P.hold = now + 2000 / Math.sqrt(P.mult); P.cap = m; P.capT = now + 2600 / Math.sqrt(P.mult);
-      const nd = S.map.nodes[m.n];
-      $('rpCap').innerHTML = `<b>第 ${m.d} 天・${esc(rpBattleName(m))}</b><br>${esc(m.an)} 進攻 ${esc(m.bn)}，${m.cap ? `攻下了${esc(nd.name)}` : nd.sea ? '雙方艦隊激戰' : `${esc(m.bn)} 守住了`}<br><small>雙方共損失 ${m.lost} 個單位</small>`;
-      $('rpCap').hidden = false; }
-    while (P.ti < P.ticks.length && P.ticks[P.ti].d <= P.D) { const e = P.ticks[P.ti++]; if (now - P.tickT > 700) { P.tickT = now; $('rpTick').textContent = e.k === 'sur' ? `第 ${e.d} 天：${e.bn} 向 ${e.an} 投降` : `第 ${e.d} 天：${e.an} 攻陷 ${e.bn} 的首都`; } }
-    if (P.D >= P.d1) { P.play = false; rpCtl(); setTimeout(rpEnd, 600); }
-  }
-  if (P.cap && now > P.capT) { P.cap = null; $('rpCap').hidden = true; }
-  if (now - P.tickT > 2200) $('rpTick').textContent = '';
-  let i = 0; while (i + 1 < R.d.length && R.d[i + 1] <= P.D) i++;
-  if (i !== P.si) { P.si = i; P.paint(R.own[i]); }
   rpSize();
-  const j = Math.min(R.d.length - 1, i + 1), f = j > i ? (P.D - R.d[i]) / (R.d[j] - R.d[i]) : 0;
-  const cv = P.cv, cx = P.cx, W = cv.width, H = cv.height, sc = Math.min(W / CROP.w, H / CROP.h), ox = (W - CROP.w * sc) / 2, oy = (H - CROP.h * sc) / 2, dp = devicePixelRatio || 1;
-  const X = x => ox + x * sc, Y = y => oy + y * sc;
-  cx.fillStyle = '#16303f'; cx.fillRect(0, 0, W, H); cx.imageSmoothingEnabled = false; cx.drawImage(P.oc, ox, oy, CROP.w * sc, CROP.h * sc);
-  cx.strokeStyle = 'rgba(255,255,255,.35)'; cx.lineWidth = dp; cx.font = `${11 * dp}px "Noto Sans TC",sans-serif`; cx.fillStyle = 'rgba(255,255,255,.6)'; cx.textAlign = 'left'; cx.textBaseline = 'top';
-  for (const [x, y, w, h, t] of [[KIN.dx, KIN.dy, KIN.w, KIN.h, '金門'], ...(S.map.insets || []).map(r => [r.x - CROP.x, r.y, r.w, r.h, '馬祖'])]) { cx.strokeRect(X(x), Y(y), w * sc, h * sc); cx.fillText(t, X(x) + 3 * dp, Y(y) + 2 * dp); }
-  const A = P.armies(i), B = P.armies(j);
+  // time
+  if (P.play) {
+    if (P.beat) { if (now - P.beat.t0 > P.beat.len) rpBeatEnd(); else P.D = Math.min(P.d1, P.D + dt * P.dps * P.mult * 0.04); }
+    else if (P.D < P.d1) {
+      P.D = Math.min(P.d1, P.D + dt * P.dps * P.mult);
+      const nb = P.beats[P.bi]; if (nb && P.D >= nb.t) { P.bi++; P.D = nb.t; rpBeatStart(nb, now); }
+      if (P.D >= P.d1 && !P.fin) { P.fin = true; rpFinale(); }
+    }
+  }
+  // snapshot, capture flashes
+  let i = 0; while (i + 1 < R.d.length && R.d[i + 1] <= P.D) i++;
+  if (i !== P.si) { const prev = P.si >= 0 ? R.own[P.si] : null; P.si = i; P.paint(R.own[i]);
+    if (prev && Math.abs(i - (P.siPrev ?? i)) <= 2) for (let p = 0; p < P.M.P; p++) if (prev.charCodeAt(p) !== R.own[i].charCodeAt(p) && P.area[p] > 0) P.flashes.push({ p, t: now });
+    P.siPrev = i; }
+  P.flashes = P.flashes.filter(f => now - f.t < 1100);
+  // camera
+  const cv = P.cv, cx = P.cx, W = cv.width, H = cv.height, dp = W / Math.max(1, cv.clientWidth);
+  const z0 = Math.min(W / CROP.w, (H * 0.92) / CROP.h), home = { x: CROP.w / 2 + 6, y: CROP.h / 2 + 4, z: z0 * 1.04 };
+  let tgt = home;
+  if (P.beat && P.beat.k === 'battle') { const [bx, by] = P.pos(P.beat.b.n); tgt = { x: bx, y: by + 6, z: z0 * 2.7 }; }
+  const k = 1 - Math.exp(-dt / (tgt === home ? 420 : 300));
+  if (!P.cam.z || P.cam.z === 1) P.cam = { ...home };
+  P.cam.x += (tgt.x - P.cam.x) * k; P.cam.y += (tgt.y - P.cam.y) * k; P.cam.z += (tgt.z - P.cam.z) * k;
+  const z = P.cam.z, ox = W / 2 - P.cam.x * z, oy = H * 0.5 - P.cam.y * z, X = x => ox + x * z, Y = y => oy + y * z;
+  // map: relief × territory colour, glowing borders, city lights
+  cx.globalCompositeOperation = 'source-over'; cx.fillStyle = '#070d15'; cx.fillRect(0, 0, W, H);
+  cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high';
+  cx.drawImage(P.relief, ox, oy, CROP.w * z, CROP.h * z);
+  cx.globalCompositeOperation = 'multiply'; cx.drawImage(P.terr, ox, oy, CROP.w * z, CROP.h * z);
+  cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = 0.42; cx.drawImage(P.glow, ox, oy, CROP.w * z, CROP.h * z); cx.globalAlpha = 0.38; cx.drawImage(P.lights, ox, oy, CROP.w * z, CROP.h * z); cx.globalAlpha = 1;
+  // captured land flashes white
+  for (const f of P.flashes) { const [x, y] = P.pos(f.p), a = 1 - (now - f.t) / 1100, r = (Math.sqrt(P.area[f.p]) * 0.75 + 2) * z; const gr = cx.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), r); gr.addColorStop(0, `rgba(255,250,235,${0.85 * a})`); gr.addColorStop(0.55, `rgba(255,240,210,${0.4 * a})`); gr.addColorStop(1, 'rgba(255,230,200,0)'); cx.fillStyle = gr; cx.fillRect(X(x) - r, Y(y) - r, r * 2, r * 2); }
+  // armies: moving ones leave light trails
+  const j = Math.min(R.d.length - 1, i + 1), f = j > i ? Math.max(0, Math.min(1, (P.D - R.d[i]) / (R.d[j] - R.d[i]))) : 0;
+  const A = rpArmies(i), B = rpArmies(j);
   for (const [id, a] of A) {
-    const b = B.get(id), x = b ? a.x + (b.x - a.x) * f : a.x, y = b ? a.y + (b.y - a.y) * f : a.y, n = b ? a.n + (b.n - a.n) * f : a.n, al = b ? 1 : 1 - f;
-    if (al <= 0.05) continue; const r = (1.1 + Math.sqrt(n) * 0.5) * sc * 0.75;
-    if (b && (b.x !== a.x || b.y !== a.y)) { cx.strokeStyle = `rgba(255,255,255,${0.25 * al})`; cx.lineWidth = 1.5 * dp; cx.beginPath(); cx.moveTo(X(a.x), Y(a.y)); cx.lineTo(X(x), Y(y)); cx.stroke(); }
-    cx.globalAlpha = al; cx.beginPath(); cx.arc(X(x), Y(y), r, 0, 7); cx.fillStyle = S.nations[a.o] ? S.nations[a.o].color : '#999'; cx.fill();
-    cx.lineWidth = (a.o === S.player ? 2.2 : 1) * dp; cx.strokeStyle = a.o === S.player ? '#fff' : 'rgba(0,0,0,.7)'; cx.stroke(); cx.globalAlpha = 1;
+    const b = B.get(id), x = b ? a.x + (b.x - a.x) * f : a.x, y = b ? a.y + (b.y - a.y) * f : a.y, al = b ? 1 : 1 - f, n = a.n; if (al < 0.05) continue;
+    const c = rgb2(a.o), mov = b && Math.hypot(b.x - a.x, b.y - a.y) > 0.8, r = (0.55 + Math.sqrt(n) * 0.28) * z * 0.62;
+    if (mov) { const dl = Math.hypot(b.x - a.x, b.y - a.y), tl = Math.min(4.5, dl * 0.35) / dl, tx = X(x - (b.x - a.x) * tl), ty = Y(y - (b.y - a.y) * tl), lg = cx.createLinearGradient(tx, ty, X(x), Y(y)); lg.addColorStop(0, `rgba(${c},0)`); lg.addColorStop(1, `rgba(255,252,240,${0.75 * al})`); cx.strokeStyle = lg; cx.lineWidth = r * 1.1; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(tx, ty); cx.lineTo(X(x), Y(y)); cx.stroke(); }
+    const gr = cx.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), r * 1.9); gr.addColorStop(0, `rgba(255,255,250,${(mov ? 0.9 : 0.45) * al})`); gr.addColorStop(0.3, `rgba(${c},${0.38 * al})`); gr.addColorStop(1, `rgba(${c},0)`); cx.fillStyle = gr; cx.fillRect(X(x) - r * 1.9, Y(y) - r * 1.9, r * 3.8, r * 3.8);
+    if (a.o === S.player) { cx.globalCompositeOperation = 'source-over'; cx.strokeStyle = `rgba(255,255,255,${0.85 * al})`; cx.lineWidth = 1.4 * dp; cx.beginPath(); cx.arc(X(x), Y(y), r * 1.25, 0, 7); cx.stroke(); cx.globalCompositeOperation = 'lighter'; }
   }
-  for (const [id, b] of B) if (!A.has(id) && f > 0.1) { const r = (1.1 + Math.sqrt(b.n) * 0.5) * sc * 0.75; cx.globalAlpha = f; cx.beginPath(); cx.arc(X(b.x), Y(b.y), r, 0, 7); cx.fillStyle = S.nations[b.o] ? S.nations[b.o].color : '#999'; cx.fill(); cx.lineWidth = dp; cx.strokeStyle = b.o === S.player ? '#fff' : 'rgba(0,0,0,.7)'; cx.stroke(); cx.globalAlpha = 1; }
-  const pulse = 0.5 + 0.5 * Math.sin(now / 140);
-  for (const b of R.bat) if (b.d <= P.D && P.D <= b.e + 1) {
-    const [x, y] = P.pos(b.n), big = P.cap === b, r = (big ? 14 + pulse * 8 : 5 + pulse * 3) * dp;
-    cx.beginPath(); cx.arc(X(x), Y(y), r, 0, 7); cx.fillStyle = `rgba(255,120,40,${big ? 0.28 : 0.35})`; cx.fill(); cx.lineWidth = (big ? 3 : 1.5) * dp; cx.strokeStyle = `rgba(255,170,60,${0.6 + pulse * 0.4})`; cx.stroke();
-    if (big) { const t = rpBattleName(b); cx.font = `700 ${13 * dp}px "Noto Sans TC",sans-serif`; const tw = cx.measureText(t).width + 14 * dp, ly = Y(y) - r - 14 * dp; cx.fillStyle = '#ff9a2e'; rr(cx, X(x) - tw / 2, ly - 11 * dp, tw, 22 * dp, 11 * dp); cx.fill(); cx.fillStyle = '#1a1206'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(t, X(x), ly); }
+  // battles flicker
+  const pulse = 0.5 + 0.5 * Math.sin(now / 120);
+  for (const b of R.bat) if (b.d <= P.D && P.D <= b.e + 1) { const [x, y] = P.pos(b.n), r = (2.2 + pulse * 1.2) * z * 0.5; const gr = cx.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), r); gr.addColorStop(0, 'rgba(255,245,220,.9)'); gr.addColorStop(0.4, 'rgba(255,150,60,.45)'); gr.addColorStop(1, 'rgba(255,90,30,0)'); cx.fillStyle = gr; cx.fillRect(X(x) - r, Y(y) - r, r * 2, r * 2); }
+  cx.globalCompositeOperation = 'source-over';
+  // the battle in focus: dotted glowing outline, slow ring, siege day count
+  if (P.beat && P.beat.k === 'battle') {
+    const b = P.beat.b, [x, y] = P.pos(b.n), age = (now - P.beat.t0) / P.beat.len, inA = Math.min(1, age * 4) * Math.min(1, (1 - age) * 5);
+    if (b.n < P.M.P && P.area[b.n] > 0) { cx.save(); cx.translate(ox, oy); cx.scale(z, z); const path = rpOutline(b.n);
+      cx.fillStyle = `rgba(150,20,30,${0.28 * inA})`; cx.strokeStyle = `rgba(255,120,110,${0.5 * inA})`; cx.lineWidth = 0.9; cx.stroke(path);
+      cx.setLineDash([0.35, 0.55]); cx.lineCap = 'round'; cx.strokeStyle = `rgba(255,255,255,${0.95 * inA})`; cx.lineWidth = 0.32; cx.stroke(path); cx.setLineDash([]); cx.restore(); }
+    const rad = (Math.sqrt(P.area[b.n] || 30) * 0.9 + 6) * z;
+    cx.save(); cx.translate(X(x), Y(y)); cx.rotate(now / 6000); cx.setLineDash([6 * dp, 7 * dp]); cx.strokeStyle = `rgba(235,235,225,${0.55 * inA})`; cx.lineWidth = 1.3 * dp; cx.beginPath(); cx.arc(0, 0, rad, 0, 7); cx.stroke(); cx.restore();
+    if (P.beat.dur >= 3) $('rpSiege').innerHTML = `第 <b>${Math.max(1, Math.min(P.beat.dur, Math.ceil(P.beat.dur * Math.min(1, age * 1.4))))}</b> 天<small>${b.cap ? '城破' : '仍在堅守'}</small>`;
   }
+  // vignette
+  const vg = cx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.6)'); cx.fillStyle = vg; cx.fillRect(0, 0, W, H);
+  // mini map with the camera box
+  const mm = $('rpMini'), mg = mm.getContext('2d'), mw = mm.width, mh = mm.height, ms = Math.min(mw / CROP.w, mh / CROP.h);
+  mg.clearRect(0, 0, mw, mh); mg.globalAlpha = 0.85; mg.drawImage(P.relief, 0, 0, CROP.w * ms, CROP.h * ms); mg.globalCompositeOperation = 'multiply'; mg.drawImage(P.terr, 0, 0, CROP.w * ms, CROP.h * ms); mg.globalCompositeOperation = 'source-over'; mg.globalAlpha = 1;
+  mg.strokeStyle = '#fff'; mg.lineWidth = 1.5; mg.strokeRect((P.cam.x - W / 2 / z) * ms, (P.cam.y - H / 2 / z) * ms, W / z * ms, H / z * ms);
+  // text overlays
   const day = Math.min(E.END_DAY, Math.max(1, Math.round(P.D))), yr = Math.floor((day - 1) / E.YEAR) + 1, se = E.SEASONS[Math.min(3, Math.floor(((day - 1) % E.YEAR) / 37.5))].name;
-  $('rpDate').textContent = `第 ${yr} 年${se}・第 ${day} 天`;
-  $('rpProg').style.width = ((P.D - P.d0) / Math.max(1, P.d1 - P.d0) * 100).toFixed(1) + '%';
+  const hud = `<small>臺灣內戰　第 1–${Math.ceil(Math.min(E.END_DAY, P.d1) / E.YEAR)} 年</small><b>第 ${day} 天</b><span>第${'一二三四五六'[yr - 1] || yr}年・${se}</span>`;
+  if (hud !== P.hudLast) { P.hudLast = hud; $('rpHud').innerHTML = hud; }
   const sh = R.sh[i];
-  if (sh && sh !== P.shLast) { P.shLast = sh; $('rpBars').innerHTML = sh.split(',').slice(0, 3).map(t => { const [k, v] = t.split(':'), g = R.g[k] || ['?', '#999'], mine = k === E.groupOf(S, S.player); return `<div class="rb"><span>${esc(g[0])}${mine ? '（你）' : ''}</span><i><b style="width:${v / 10}%;background:${g[1]}"></b></i><em>${(v / 10).toFixed(0)}%</em></div>`; }).join(''); }
+  if (sh && sh !== P.shLast) { P.shLast = sh; const myG = E.groupOf(S, S.player);
+    $('rpStat').innerHTML = sh.split(',').slice(0, 3).map(t => { const [k2, v] = t.split(':'), g = R.g[k2] || ['?', '#999']; return `<div class="rs${k2 === myG ? ' me' : ''}"><span>${esc(g[0])}</span><b>${(v / 10).toFixed(0)}<small>%</small></b><i><em style="width:${Math.min(100, v / 10 / 0.65)}%;background:${g[1]}"></em></i></div>`; }).join('') + `<div class="rs-n">勝利線 ${Math.round(E.WIN_SHARE * 100)}%</div>`; }
+  while (P.ti < R.ev.length && R.ev[P.ti].d <= P.D) { const e = R.ev[P.ti++]; if ((e.k === 'sur' || e.a === S.player || e.b === S.player) && now - P.tickT > 900 && !P.beat) { P.tickT = now; $('rpTick').textContent = e.k === 'sur' ? `${e.bn} 向 ${e.an} 投降` : `${e.an} 攻陷 ${e.bn} 的首都`; } }
+  if (now - P.tickT > 2400) $('rpTick').textContent = '';
+  $('rpProg').style.width = ((P.D - P.d0) / Math.max(1, P.d1 - P.d0) * 100).toFixed(1) + '%';
   requestAnimationFrame(rpFrame);
+}
+const rgbCache = {};
+function rgb2(o) { if (rgbCache[o]) return rgbCache[o]; const c = document.createElement('canvas').getContext('2d'); c.fillStyle = '#999'; c.fillStyle = (S.nations[o] || {}).color || '#999'; const h = c.fillStyle; return (rgbCache[o] = h[0] === '#' ? [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',') : '160,160,160'); }
+function rpArmies(i) {
+  const P = RP; P.parsed = P.parsed || new Map(); if (P.parsed.has(i)) return P.parsed.get(i);
+  const m = new Map(), a = P.R.arm[i] || '';
+  for (let j = 0; j + 6 < a.length; j += 7) { const c = k => a.charCodeAt(j + k) - 48, id = (c(0) << 7) | c(1), [x0, y0] = P.pos(c(3)), [x1, y1] = P.pos(c(4)), f = c(5) / 10; m.set(id, { o: c(2), x: x0 + (x1 - x0) * f, y: y0 + (y1 - y0) * f, n: c(6) }); }
+  P.parsed.set(i, m); return m;
+}
+function rpFinale() {
+  const o = S.over || {}, R = RP.R, myName = E.groupName(S, E.groupOf(S, S.player));
+  const nSur = R.ev.filter(e => e.k === 'sur').length, nBat = R.bat.length;
+  $('rpFin').innerHTML = `<div class="rf-a ${o.win ? 'win' : ''}">${o.win ? '勝' : o.reason ? '敗' : '終'}</div><div class="rf-b">${o.win ? `${esc(myName)}，贏下了這座島。` : o.reason ? '這一局，旗沒有插到最後。' : '回顧結束。'}</div><div class="rf-c">${o.reason ? esc(o.reason) : ''}</div><div class="rf-d">${Math.min(E.END_DAY, RP.d1)} 天・${nBat} 場大戰・${nSur} 國投降</div>`;
+  $('rpFin').hidden = false; $('rpFin').classList.remove('in'); void $('rpFin').offsetWidth; $('rpFin').classList.add('in');
+  RP.play = false; rpCtl(); setTimeout(() => { if (RP) rpEnd(); }, 3600 / Math.sqrt(RP.mult));
 }
 function rpEnd() {
   if (!RP) return; const o = S.over || {}, top = RP.R.bat.slice().sort((a, b) => b.lost - a.lost).slice(0, 5);
-  $('rpEnd').innerHTML = `<h2>${o.win ? '勝利！' : o.reason ? '戰局結束' : '回顧結束'}</h2>${o.reason ? `<p>${esc(o.reason)}</p>` : ''}<div class="sec">本局最大的戰役</div>${top.map(b => `<div class="rbat"><b>${esc(rpBattleName(b))}</b><small>第 ${b.d} 天・${esc(b.an)} 進攻 ${esc(b.bn)}・${b.cap ? '攻下' : S.map.nodes[b.n].sea ? '海戰' : '守住'}・損失 ${b.lost}</small></div>`).join('') || '<p class="sub">這局沒有大規模戰役。</p>'}<div class="btns"><button class="btn" data-r="again">重播</button><button class="btn pri" data-r="end">查看結果</button></div>`;
+  $('rpFin').hidden = true;
+  $('rpEnd').innerHTML = `<h2>${o.win ? '勝利！' : o.reason ? '戰局結束' : '回顧結束'}</h2>${o.reason ? `<p>${esc(o.reason)}</p>` : ''}<div class="sec">本局最大的戰役</div>${top.map(b => `<div class="rbat"><b>${esc(rpPlace(b))}${S.map.nodes[b.n].sea ? '海戰' : '之戰'}</b><small>第 ${b.d} 天・${esc(b.an)} 進攻 ${esc(b.bn)}・${b.cap ? '攻下' : S.map.nodes[b.n].sea ? '海戰' : '守住'}・損失 ${b.lost}</small></div>`).join('') || '<p class="sub">這局沒有大規模戰役。</p>'}<div class="btns"><button class="btn" data-r="again">重播</button><button class="btn pri" data-r="end">查看結果</button></div>`;
   $('rpEnd').hidden = false;
 }
 $('replay').onclick = e => {
   const b = e.target.closest('[data-r]'); if (!b || !RP) return; const r = b.dataset.r;
   if (r === 'play') { RP.play = !RP.play; RP.last = 0; }
   else if (r === '1' || r === '2' || r === '4') RP.mult = +r;
-  else if (r === 'again') { Object.assign(RP, { D: RP.d0, play: true, hold: 0, mi: 0, ti: 0, si: -1, cap: null, shLast: '' }); $('rpEnd').hidden = true; $('rpCap').hidden = true; requestAnimationFrame(rpFrame); }
-  else if (r === 'end') { $('replay').hidden = true; const d = RP.done; RP = null; d(); return; }
+  else if (r === 'again') { rpBeatEnd(); Object.assign(RP, { D: RP.d0, play: true, bi: 0, ti: 0, si: -1, siPrev: undefined, fin: false, flashes: [], shLast: '', hudLast: '', last: 0 }); for (const id of ['rpEnd', 'rpFin']) $(id).hidden = true; requestAnimationFrame(rpFrame); }
+  else if (r === 'end') { $('replay').hidden = true; rpBeatEnd(); const d = RP.done; RP = null; d(); return; }
   rpCtl();
 };
+
 window.addEventListener('resize', () => { posZoom(); tutPlace(); rpSize(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 buildIcons(); posZoom(); startScreen(); requestAnimationFrame(loop);
