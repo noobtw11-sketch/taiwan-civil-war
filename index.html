@@ -1324,6 +1324,7 @@ function proposeAlly(s, a, b) {
 
 /* ---------------- parties, leagues and congresses ---------------- */
 const HOLD_DAYS = +(globalThis.__HOLD || 30); // the 65% share must be held this long
+const IND_SHARE = 0.35; // party mode: an independent (or a 互助會 of independents) wins by holding 35% for HOLD_DAYS
 const CONGRESS_DAYS = Array.from({ length: Math.ceil(END_DAY / 37.5) }, (_, k) => 30 + Math.floor(37.5 * k)).filter(d => d <= END_DAY), WIN_SHARE = 0.65; // once a season, every year
 function splitBloc(s, n, others) { for (const m of others) { sendHome(s, n, m); sendHome(s, m, n); } }
 // name and colour follow party membership: 「無黨籍・臺北（原民進黨）」 keeps a record of the party a nation came from
@@ -1745,6 +1746,7 @@ function eruption(s, p) {
   P.m = Math.max(0, P.m - 15); s.stats.erupt = (s.stats.erupt || 0) + 1;
   log(s, `${M.nodes[p].name} 火山爆發！駐軍與建築受損`, hit || P.o === s.player);
 }
+function domK(s, n) { const L = leadInfo(s); return L && L.sh > 0.55 && groupOf(s, n) === L.g ? clamp((L.sh - 0.55) / 0.1, 0, 1) * 2 : 0; } // home-front weariness only once a side is clearly dominant
 function overK(s, n) { const L = leadInfo(s); return L && L.sh > COAL && groupOf(s, n) === L.g ? clamp((L.sh - COAL) / 0.15, 0, 1) * (+(globalThis.__OVER || 2)) : 0; }
 const GARRISON_CP = 27; // compliance per stationed unit per day: one unit holding a place for ~3 days wins it over
 function provinceDaily(s) {
@@ -1767,7 +1769,7 @@ function provinceDaily(s) {
     t += (Nn.stab - 50) * 0.2;
     if (!(n in ovk)) ovk[n] = overK(s, n);
     if (P.c !== n) t += -8 + POL[Nn.policy].mor - 14 * ovk[n]; // overextension: a dominant party struggles to hold what it took
-    else t -= 7 * ovk[n]; // and even its home ground grows weary of endless war
+    else t -= 7 * domK(s, n); // and even its home ground grows weary of endless war
     let en = 0; for (const j of M.nodes[p].adj) if (j < M.P && atWar(s, n, s.prov[j].o)) en++; t -= Math.min(12, en * 3);
     if (Nn.broke) t -= 10; if (P.bomb > 0) t -= 8;
     t = clamp(t, 0, 100);
@@ -1919,7 +1921,7 @@ function nationDaily(s) {
     const mine = provsOf(s, n.id);
     if (!mine.length) { eliminate(s, n.id, -1); continue; }
     if (n.cap < 0 || s.prov[n.cap].o !== n.id) { n.cap = mine.reduce((a, b) => s.map.nodes[a].vp >= s.map.nodes[b].vp ? a : b); }
-    const ok3 = overK(s, n.id); if (ok3 > 0) n.stab -= 0.35 * ok3;
+    const ok3 = domK(s, n.id); if (ok3 > 0) n.stab -= 0.35 * ok3;
     const wc = warsOf(s, n.id).length;
     const avgM = mine.reduce((v, p) => v + s.prov[p].m, 0) / mine.length;
     let t = 55 + (wc ? 0 : 10) - 6 * Math.min(3, wc) + (avgM - 50) * 0.4 - (n.capLost > 0 ? 15 : 0) - (n.broke ? 15 : 0) + Math.min(10, n.rc * 1.5) + (n.pers === 'aggressive' && wc ? 5 : 0);
@@ -1941,7 +1943,8 @@ function leadInfo(s) {
   let top = null; for (const k in g) if (!top || g[k] > g[top]) top = k;
   s._lead = { d: day(s), g: top, sh: top ? g[top] / tv : 0 }; return s._lead;
 }
-function coalitionVs(s, x) { const L = leadInfo(s); return !!L && L.sh > COAL && groupOf(s, x) === L.g; }
+function coalitionVs(s, x) { const L = leadInfo(s); return !!L && ((L.sh > COAL && groupOf(s, x) === L.g) || (!!s.indDom && groupOf(s, x) === s.indDom.g)); }
+const isIndGroup = (s, g) => !noParty(s) && (g[0] === 'l' || (g[0] === 'n' && s.nations[+g.slice(1)] && s.nations[+g.slice(1)].party < 0));
 function victory(s) {
   if (s.over) return;
   const tv = totalVP(s), pv = vpOf(s, s.player);
@@ -1954,6 +1957,13 @@ function victory(s) {
     const mine = myG[0] === 'n' ? '' : `；你在${groupName(s, myG)}內排名第 ${inRank}`;
     if (top.vp / tv >= WIN_SHARE && (!s.dom || s.dom.g !== top.id)) { s.dom = { g: top.id, since: day(s) }; log(s, `${top.name}控制了全臺 ${Math.round(WIN_SHARE * 100)}% 的${VPW}，再維持 ${HOLD_DAYS} 天就獲勝`, true); }
     if (top.vp / tv < WIN_SHARE && s.dom) { log(s, `${groupName(s, s.dom.g)}跌破 ${Math.round(WIN_SHARE * 100)}%，勝利倒數中止`, true); s.dom = null; }
+    // independents have their own road to victory: 35% held for 30 days
+    if (!noParty(s)) {
+      const ind = list.filter(x => isIndGroup(s, x.id))[0];
+      if (ind && ind.vp / tv >= IND_SHARE && (!s.indDom || s.indDom.g !== ind.id)) { s.indDom = { g: ind.id, since: day(s) }; log(s, `${/^無黨籍/.test(ind.name) ? '' : '無黨籍的'}${ind.name}控制了全臺 ${Math.round(IND_SHARE * 100)}% 的勝利點數，再維持 ${HOLD_DAYS} 天就獲勝；各黨開始聯手對付它`, true); }
+      if (s.indDom && (!ind || ind.id !== s.indDom.g || ind.vp / tv < IND_SHARE)) { log(s, `${groupName(s, s.indDom.g)}跌破 ${Math.round(IND_SHARE * 100)}%，無黨籍的勝利倒數中止`, true); s.indDom = null; }
+      if (s.indDom && day(s) - s.indDom.since >= HOLD_DAYS) { const win = s.indDom.g === myG; s.over = { win, reason: win ? `無黨籍崛起！${ind.name}控制全臺 ${Math.round(IND_SHARE * 100)}% 以上的勝利點數達 ${HOLD_DAYS} 天，${lab}${mine}` : `${/^無黨籍/.test(ind.name) ? '' : '無黨籍的'}${ind.name}控制全臺 ${Math.round(IND_SHARE * 100)}% 以上的勝利點數達 ${HOLD_DAYS} 天，贏得這一局${mine}`, ranking: list }; return; }
+    }
     if (s.dom && day(s) - s.dom.since >= HOLD_DAYS) { const win = top.id === myG; s.over = { win, reason: win ? `${top.name}控制全臺 ${Math.round(WIN_SHARE * 100)}% 以上的${VPW}，${lab}${mine}` : `${top.name}控制了全臺 ${Math.round(WIN_SHARE * 100)}% 以上的${VPW}${mine}`, ranking: list }; return; }
     if (day(s) > END_DAY) { const win = top.id === myG; s.over = { win, reason: win ? `時間到！${top.name}${MOST}，${lab}${mine}` : `時間到，${MOST}的是${top.name}${mine}`, ranking: list }; }
     return;
@@ -2276,14 +2286,14 @@ return { W, H, DAY, YEAR, year, END_DAY, MODES, TW_COUNTY, TW_REGION, LEAGUE_MAX
   genMap, newGame, step, order, etaHours, dijkstra, pathTo, segHours, canStep,
   declareWar, makePeace, proposePeace, proposeAlly, resolveCapit, queueBuild, cancelBuild, buildCheck,
   cmdSplit, cmdMerge, cmdWing, cmdRebase, cmdEvade, save, load,
-  demolish, bridgesOf, bridgeOut, BLOWN_DAYS, BLOWN_H, PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
+  demolish, bridgesOf, bridgeOut, BLOWN_DAYS, BLOWN_H, PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, IND_SHARE, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
   rel, atWar, friendly, warsOf, alive, day, provsOf, armyStr, power, vpOf, totalVP, garrison, airSup, dst, log, rnd };
 })();
 if (typeof module !== 'undefined') module.exports = ENG;
 
 </script>
 <script>
-const GAME_VER = {"v": "1.26", "date": "2026/12/15", "notes": ["新模式：縣市對戰、生活圈對戰", "砲兵與炮艦遠程砲擊、飛機飛行動畫、可炸橋炸港", "取消石油、佔領駐軍 3 天即順從、基隆河與河港"]};
+const GAME_VER = {"v": "1.27", "date": "2026/12/15", "notes": ["無黨籍新勝利條件：控制 35% 並維持 30 天", "兩大黨平衡調整", "縣市對戰、生活圈對戰"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2', K = 9;
@@ -2981,7 +2991,7 @@ function paneNat() {
   const vp = E.vpOf(S, S.player), tv = E.totalVP(S);
   const land = S.armies.filter(a => a.o === S.player && !a.navy).reduce((v, a) => v + a.u.length, 0), navy = S.armies.filter(a => a.o === S.player && a.navy).reduce((v, a) => v + a.u.length, 0), air = S.wings.filter(w => w.o === S.player).length;
   const risky = mine.filter(p => S.prov[p].m < 35 || (S.prov[p].c !== S.player && S.prov[p].rs > 45));
-  return `<h3><span class="dot" style="background:${N.color}"></span>${esc(N.name)}</h3><p class="sub">${E.noParty(S) ? `首領 ${esc(N.leader)}（虛構）· ${esc(N.desc)}<br>控制人口 ${vp} 萬 / ${Math.round(tv)} 萬（${pct(vp / tv * 100)}）· 同盟合計達 ${Math.round(E.WIN_SHARE * 100)}% 並維持 ${E.HOLD_DAYS} 天即獲勝，否則第 ${E.END_DAY} 天比人口最多的同盟` : S.pm ? `${ptag(S.player)} 首領 ${esc(N.leader)}（虛構）· ${esc(N.desc)}<br>勝利點數 ${vp} / ${tv}（${pct(vp / tv * 100)}）· 同一黨或互助會合計達 ${Math.round(E.WIN_SHARE * 100)}% 並維持 ${E.HOLD_DAYS} 天即全體勝利，否則第 ${E.END_DAY} 天比點數最多的黨` : `勝利點數 ${vp} / ${tv}（${pct(vp / tv * 100)}）· 達到 50% 立即獲勝，否則第 ${E.END_DAY} 天比排名`}</p>
+  return `<h3><span class="dot" style="background:${N.color}"></span>${esc(N.name)}</h3><p class="sub">${E.noParty(S) ? `首領 ${esc(N.leader)}（虛構）· ${esc(N.desc)}<br>控制人口 ${vp} 萬 / ${Math.round(tv)} 萬（${pct(vp / tv * 100)}）· 同盟合計達 ${Math.round(E.WIN_SHARE * 100)}% 並維持 ${E.HOLD_DAYS} 天即獲勝，否則第 ${E.END_DAY} 天比人口最多的同盟` : S.pm ? `${ptag(S.player)} 首領 ${esc(N.leader)}（虛構）· ${esc(N.desc)}<br>勝利點數 ${vp} / ${tv}（${pct(vp / tv * 100)}）· 同一黨合計達 ${Math.round(E.WIN_SHARE * 100)}%（無黨籍或互助會只要 ${Math.round(E.IND_SHARE * 100)}%）並維持 ${E.HOLD_DAYS} 天即全體勝利，否則第 ${E.END_DAY} 天比點數最多的黨` : `勝利點數 ${vp} / ${tv}（${pct(vp / tv * 100)}）· 達到 50% 立即獲勝，否則第 ${E.END_DAY} 天比排名`}</p>
   ${meter('國家穩定度', N.stab, mCol(N.stab), N.stab < 20 ? '可能爆發內戰' : '')}<p class="sub">影響全國產量。開戰、首都失守、破產會降低；和平與勝利會提高。</p>
   ${meter('戰爭支持度', N.ws, '#c9a14a')}<p class="sub">影響徵兵與戰力。太低時首都失守就會投降。被侵略時會上升，被轟炸、損失部隊會下降。</p>
   ${meter('平均滿意度', avgM, mCol(avgM))}
@@ -3062,7 +3072,7 @@ function paneParty() {
   const aid = S.aidReq.map((r, i) => `<div class="row"><div class="gr"><b>${nlink(r.from)}</b> 遭到 <b>${nlink(r.vs)}</b> 攻擊<small>第 ${r.d} 天求援，6 天內有效${E.sameCamp(S, S.player, r.vs) ? ' · 對方是同派政黨，參戰會違反黨規' : ''}</small><div class="btns" style="margin:6px 0 0"><button class="btn red" data-act="aidy" data-i="${i}">參戰</button><button class="btn" data-act="aidn" data-i="${i}">婉拒</button></div></div></div>`).join('');
   const mem = (pred) => E.alive(S).filter(pred).sort((a, b) => E.vpOf(S, b.id) - E.vpOf(S, a.id)).map(n => `<div class="row"><span class="dot" style="background:${n.color}"></span><div class="gr">${nlink(n.id)}${n.id === S.player ? '（你）' : ''}<small>${E.noParty(S) ? `人口 ${E.vpOf(S, n.id)} 萬` : `勝利點數 ${E.vpOf(S, n.id)}`} · 交戰 ${E.warsOf(S, n.id).length} 國${n.party >= 0 ? ' · 信任 ' + Math.round(n.trust) : ''}</small></div><button class="btn" data-act="gocap" data-id="${n.id}">看首都</button></div>`).join('');
   if (E.noParty(S)) return paneAlliance(N, board, aid, mem);
-  let h = `<div class="sec">各陣營勝利點數（${Math.round(E.WIN_SHARE * 100)}% 並維持 ${E.HOLD_DAYS} 天即全體勝利）</div>${board}${S.dom ? `<p class="note"><b>${esc(E.groupName(S, S.dom.g))}</b> 已控制 ${Math.round(E.WIN_SHARE * 100)}%，第 ${S.dom.since + E.HOLD_DAYS} 天仍維持就獲勝。</p>` : ''}${S.coal ? `<p class="note">${esc(E.groupName(S, S.coal))}超過 50%：其他黨正聯手對抗它，它的佔領區更容易叛亂。</p>` : ''}`;
+  let h = `<div class="sec">各陣營勝利點數（政黨 ${Math.round(E.WIN_SHARE * 100)}%、無黨籍 ${Math.round(E.IND_SHARE * 100)}%，維持 ${E.HOLD_DAYS} 天即勝利）</div>${board}${S.indDom ? `<p class="note"><b>${esc(E.groupName(S, S.indDom.g))}</b>（無黨籍）已控制 ${Math.round(E.IND_SHARE * 100)}%，第 ${S.indDom.since + E.HOLD_DAYS} 天仍維持就獲勝；各黨正聯手對付它。</p>` : ''}${S.dom ? `<p class="note"><b>${esc(E.groupName(S, S.dom.g))}</b> 已控制 ${Math.round(E.WIN_SHARE * 100)}%，第 ${S.dom.since + E.HOLD_DAYS} 天仍維持就獲勝。</p>` : ''}${S.coal ? `<p class="note">${esc(E.groupName(S, S.coal))}超過 50%：其他黨正聯手對抗它，它的佔領區更容易叛亂。</p>` : ''}`;
   if (aid) h += `<div class="sec">別國向你求援</div>${aid}`;
   h += helpSection();
   if (N.party >= 0) {
@@ -3074,7 +3084,7 @@ function paneParty() {
     <div class="btns"><button class="btn red" data-act="leave">退黨，改當無黨籍</button></div><p class="hint" style="font-size:12.5px">退黨後不再分到物資，同黨國家的領土也不能再通過；退黨 30 天內不能回鍋${pend ? '' : ''}。</p>`;
   } else {
     const pend = S.apps.find(x => x.n === S.player);
-    h += `<div class="sec">無黨籍</div><div class="note">無黨籍沒有黨大會物資，但部隊攻擊力 +15%、人力 +20%。可以成立或加入「互助會」：成員之間可以通過領土、被攻擊時互相求援，也不能互相宣戰。</div>`;
+    h += `<div class="sec">無黨籍</div><div class="note">無黨籍沒有黨大會物資，但部隊攻擊力 +15%、人力 +20%。可以成立或加入「互助會」：成員之間可以通過領土、被攻擊時互相求援，也不能互相宣戰。<br><b>無黨籍的勝利</b>：你（或你的互助會合計）控制全臺 ${Math.round(E.IND_SHARE * 100)}% 的勝利點數並維持 ${E.HOLD_DAYS} 天就獲勝，不用打到 ${Math.round(E.WIN_SHARE * 100)}%。但一旦達到 ${Math.round(E.IND_SHARE * 100)}%，各黨會聯手對付你。</div>`;
     if (N.league >= 0) h += `<div class="sec">${esc(S.leagues[N.league].name)}</div>${mem(n => n.league === N.league)}<div class="btns"><button class="btn" data-act="lleave">退出互助會</button></div>`;
     else {
       const ls = S.leagues.filter(L => E.alive(S).some(o => o.league === L.id));
@@ -3239,7 +3249,7 @@ function startScreen() {
   <div class="btns"><button class="btn pri" data-m="go">開始新局</button></div>
   ${saved ? `<div class="sec">繼續遊戲</div>${slots.map(([i, m]) => `<div class="slotrow"><button class="slot" data-m="cont" data-i="${i}"><b>${slotLabel(i, m)}</b><small>${slotSub(m)}</small></button><button class="btn sm" data-m="del" data-i="${i}">刪除</button></div>`).join('')}` : ''}
   <div class="ver">版本 ${GAME_VER.v}・${GAME_VER.date} 更新<br>最近更新：${GAME_VER.notes.map(esc).join('、')}</div>
-  <ul class="how"><li>即時進行，可隨時暫停或切換 1×、2×、4× 速度。一局 ${E.END_DAY} 天（${E.END_DAY / E.YEAR} 年，四季輪替），1× 約 5 小時，2× 約 2.5 小時，4× 約 75 分鐘。</li>${pm ? '<li>一黨的勝利點數超過 50% 時，其他黨會聯手對抗它，而且它打下的土地更難治理、容易叛亂。電腦國家投降時只會割讓被佔領的土地。</li>' : '<li>一個同盟（或單一國家）的人口超過 50% 時，其他國家會聯手對抗它，而且它打下的土地更難治理。電腦國家投降時只會割讓被佔領的土地。</li>'}<li>點省份可生產部隊與建造；點部隊方塊再按「移動」，然後點目的地。單次移動最長 10 分鐘。白色方塊是你的部隊，淺藍色是行軍中，橘色是正在下令的部隊。右下角「全螢幕」可以把地圖放到最大。</li><li>開局各國維持和平約一週，趁機擴軍、蓋工廠。注意各省滿意度，太低會叛亂獨立。</li><li>地形有 11 種，四季會輪替：冬天別把部隊留在雪山，夏天小心叢林疫病。每支部隊可以配一位將軍。</li>${pm ? '<li>同黨國家組成同盟：可以互相通過領土、不能互打；被攻擊時同黨會收到求援。每季一次黨大會，黨中央依信任度分配物資。無黨籍沒有物資，但部隊攻擊 +15%，可以組互助會。</li>' : ''}</ul></div></div>`, (k, b) => {
+  <ul class="how"><li>即時進行，可隨時暫停或切換 1×、2×、4× 速度。一局 ${E.END_DAY} 天（${E.END_DAY / E.YEAR} 年，四季輪替），1× 約 5 小時，2× 約 2.5 小時，4× 約 75 分鐘。</li>${pm ? `<li>勝利：同一黨控制全臺 ${Math.round(E.WIN_SHARE * 100)}% 勝利點數並維持 ${E.HOLD_DAYS} 天；無黨籍（含互助會）只要 ${Math.round(E.IND_SHARE * 100)}% 並維持 ${E.HOLD_DAYS} 天；時間到則點數最多的黨獲勝。</li><li>一黨的勝利點數超過 50% 時，其他黨會聯手對抗它，而且它打下的土地更難治理、容易叛亂。電腦國家投降時只會割讓被佔領的土地。</li>` : '<li>一個同盟（或單一國家）的人口超過 50% 時，其他國家會聯手對抗它，而且它打下的土地更難治理。電腦國家投降時只會割讓被佔領的土地。</li>'}<li>點省份可生產部隊與建造；點部隊方塊再按「移動」，然後點目的地。單次移動最長 10 分鐘。白色方塊是你的部隊，淺藍色是行軍中，橘色是正在下令的部隊。右下角「全螢幕」可以把地圖放到最大。</li><li>開局各國維持和平約一週，趁機擴軍、蓋工廠。注意各省滿意度，太低會叛亂獨立。</li><li>地形有 11 種，四季會輪替：冬天別把部隊留在雪山，夏天小心叢林疫病。每支部隊可以配一位將軍。</li>${pm ? '<li>同黨國家組成同盟：可以互相通過領土、不能互打；被攻擊時同黨會收到求援。每季一次黨大會，黨中央依信任度分配物資。無黨籍沒有物資，但部隊攻擊 +15%，可以組互助會。</li>' : ''}</ul></div></div>`, (k, b) => {
     if (k === 'n') { pickN = +b.dataset.i; startScreen(); }
     else if (k === 'map') { if (pickM !== b.dataset.id) { pickM = b.dataset.id; pickN = 0; pickP = 0; } startScreen(); }
     else if (k === 'pp') { pickP = +b.dataset.i; startScreen(); }
@@ -3347,7 +3357,7 @@ $('tut').onclick = e => {
 function tutFinish() {
   S.tut = false; delete S.tutStep; speed = 0; renderHud();
   showModal(`<div class="mbox"><h2>教學完成！</h2><p>你已經會生產部隊、宣戰、行軍、佔領、停戰和簽互不侵犯條約了。正式遊戲還有這些：</p><ul class="how">
-  <li><b style="color:var(--ink)">勝利條件</b>：你的黨控制全臺 65% 以上的勝利點數並維持 ${E.HOLD_DAYS} 天就獲勝；第 ${E.END_DAY} 天（約 5 小時）時間到，則由點數最多的黨獲勝，再看你在黨內的排名。</li>
+  <li><b style="color:var(--ink)">勝利條件</b>：你的黨控制全臺 65% 以上的勝利點數並維持 ${E.HOLD_DAYS} 天就獲勝（無黨籍或互助會只要 ${Math.round(E.IND_SHARE * 100)}%）；第 ${E.END_DAY} 天（約 5 小時）時間到，則由點數最多的黨獲勝，再看你在黨內的排名。</li>
   <li><b style="color:var(--ink)">將領</b>：在「將領」分頁把將軍派給部隊，可以提高戰力。</li>
   <li><b style="color:var(--ink)">建造</b>：工廠增加產量、要塞加強防守、招募站增加人力，靠海或靠河的城市都能蓋港口。</li>
   <li><b style="color:var(--ink)">海空軍</b>：艦隊從港口出發，可以護航、砲擊沿岸，炮艦還能開進河裡；戰鬥機巡邏能取得制空權。</li>
