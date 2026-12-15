@@ -293,8 +293,8 @@ const UT = {
   gue:  { name: '游擊隊', g: '游', atk: 2, def: 3, hp: 14, spd: 0.30, cost: [0, 0, 0, 0], days: 0, upk: 0.2, oil: 0, nobuild: 1, ev: 1 },
   dd:   { name: '驅逐艦', g: '驅', atk: 4, def: 4, hp: 24, spd: 1.1, sea: 1, cost: [70, 30, 4, 4], days: 6, upk: 0.6, oil: 0.12, river: 1 },
   bb:   { name: '戰艦', g: '戰', atk: 11, def: 10, hp: 60, spd: 0.8, sea: 1, cost: [160, 80, 10, 8], days: 12, upk: 1.4, oil: 0.3 },
-  ftr:  { name: '戰鬥機', g: '戰', atk: 5, def: 4, hp: 16, air: 1, cost: [60, 20, 5, 2], days: 5, upk: 0.6, oil: 0.12, range: 40 },
-  bmb:  { name: '轟炸機', g: '轟', atk: 7, def: 2, hp: 16, air: 1, cost: [80, 30, 6, 3], days: 6, upk: 0.7, oil: 0.18, range: 46 },
+  ftr:  { name: '戰鬥機', g: '戰', atk: 5, aat: 5, def: 4, hp: 16, air: 1, cost: [60, 20, 5, 2], days: 5, upk: 0.6, oil: 0.12, range: 40 },
+  bmb:  { name: '轟炸機', g: '轟', atk: 7, aat: 3.5, def: 2, hp: 16, air: 1, cost: [80, 30, 6, 3], days: 6, upk: 0.7, oil: 0.18, range: 46 },
   mar:  { name: '陸戰隊', g: '陸', atk: 4, def: 5, hp: 20, spd: 0.30, cost: [55, 5, 0, 10], days: 4, upk: 0.45, oil: 0, amph: 1, desc: '搶灘登陸不減戰力，上下船只要 4～6 小時，任何海岸都一樣' },
   aa:   { name: '防空飛彈', g: '防', atk: 5, def: 3, hp: 14, spd: 0.25, cost: [70, 25, 2, 5], days: 5, upk: 0.6, oil: 0.05, aa: 1, desc: '打擊附近的敵機；鄰省開戰時遠程射擊支援' },
   heli: { name: '直升機', g: '直', atk: 6, def: 3, hp: 14, spd: 0.70, cost: [80, 20, 6, 4], days: 5, upk: 0.8, oil: 0.18, heli: 1, needAir: 1, desc: '無視地形與河流；整支都是直升機時可直接飛越海面（空降）', ev: 1 },
@@ -303,13 +303,15 @@ const UT = {
   cv:   { name: '航空母艦', g: '航', atk: 8, def: 4, hp: 48, spd: 0.8, sea: 1, cost: [180, 70, 10, 8], days: 12, upk: 1.2, oil: 0.25, carrier: 1, desc: '艦載機讓附近海域與海岸取得制空權，並空襲鄰近的陸地戰場' },
   scout: { name: '偵查兵', g: '偵', atk: 1, def: 2, hp: 8, spd: 0.55, cost: [30, 0, 0, 4], days: 2, upk: 0.2, oil: 0, scout: 1, desc: '看得更遠；能攔截設定「不打」想擦身而過的敵軍；全軍攻擊 +5%', ev: 1 }
 };
+// oil was removed from the game: nothing costs or burns oil any more
+for (const k in UT) { UT[k].cost[2] = 0; UT[k].oil = 0; }
 const BLD = {
   fac:  { name: '工廠', cost: [80, 30, 0, 0], days: 6, max: 1, desc: '每天 +3 金錢、+2 鋼鐵' },
   fort: { name: '要塞', cost: [40, 20, 0, 0], days: 4, max: 3, desc: '每級防禦 +25%' },
   port: { name: '港口', cost: [60, 20, 0, 0], days: 5, max: 1, desc: '可造船、上下船，減少離首都的距離懲罰' },
   air:  { name: '機場', cost: [50, 15, 0, 0], days: 4, max: 1, desc: '可生產與停放飛機' },
   prop: { name: '宣傳站', cost: [50, 0, 0, 0], days: 4, max: 1, desc: '當地滿意度 +12' },
-  ref:  { name: '煉油廠', cost: [90, 40, 0, 0], days: 6, max: 1, desc: '每天 +3 石油（要蓋在城市或港口）' },
+  ref:  { name: '煉油廠', cost: [90, 40, 0, 0], days: 6, max: 1, hidden: 1, desc: '（已停用）' },
   rec:  { name: '招募站', cost: [70, 20, 0, 0], days: 4, max: 2, desc: '陸軍訓練時間 −30%（Lv2 −50%），每級每天人力 +2；佔領區也能徵兵；Lv2 可同時進行兩項生產' }
 };
 const POL = {
@@ -479,7 +481,9 @@ const TW_RIVERS = [
   [[120.85, 23.15], [120.68, 22.92], [120.52, 22.72], [120.45, 22.55], [120.42, 22.47]],
   [[121.30, 24.42], [121.48, 24.55], [121.65, 24.66], [121.84, 24.71]],
   [[121.22, 23.25], [121.32, 23.38], [121.45, 23.47], [121.53, 23.47]],
-  [[121.15, 23.18], [121.13, 22.98], [121.17, 22.78], [121.20, 22.74]]];
+  [[121.15, 23.18], [121.13, 22.98], [121.17, 22.78], [121.20, 22.74]],
+  // 基隆河: 平溪 → 瑞芳 → 暖暖 → 七堵 → 汐止 → 南港・內湖 → 大直 → 士林 → 關渡 (meets the 淡水河)
+  [[121.74, 25.02], [121.79, 25.055], [121.825, 25.09], [121.78, 25.10], [121.735, 25.10], [121.70, 25.09], [121.655, 25.068], [121.61, 25.055], [121.575, 25.07], [121.545, 25.083], [121.51, 25.095], [121.47, 25.115]]];
 const TW_LAKES = [[120.91, 23.86, 1.5], [121.24, 24.81, 1.3], [120.55, 23.25, 1.4]];
 const TW_SEAS = [['臺灣海峽北口', 120.6, 25.3], ['臺灣海峽', 119.9, 24.3], ['澎湖水道', 119.95, 23.4], ['臺灣海峽南口', 119.7, 22.6], ['金門海域', 118.6, 24.2], ['馬祖海域', 119.3, 25.3],
   ['東北角海域', 122.1, 25.25], ['龜山島海域', 122.1, 24.7], ['花蓮外海', 122.0, 23.8], ['太平洋', 122.6, 23.0], ['綠島海域', 121.75, 22.5], ['巴士海峽', 120.9, 21.6], ['小琉球海域', 120.15, 22.3],
@@ -622,6 +626,70 @@ function genTaiwan(seed) {
       party: TW_NAT.map(r => pIdx[r[0][0]]), island: caps.map(c => nodes[c].isl !== 1), navy: TW_NAT.map(r => TW_NAVY.includes(r[0]) ? 1 : 0) } };
 }
 
+
+/* ---------------- county & living-circle modes: no parties, alliances of up to 4, victory by population ---------------- */
+// 2026 resident population (萬人, DGBAS 115年常住人口) and 2024 average household income (萬元, DGBAS 113年家庭收支調查; 金門、連江未調查，估計值)
+const TW_COUNTY = [
+  ['臺北市', '臺北', 244.1, 180.3, ['臺北', '文山', '內湖', '松山', '士林', '大同']],
+  ['新北市', '板橋', 436.2, 147.3, ['板橋', '永和', '土城', '新店', '汐止', '三重', '新莊', '淡水', '金山', '瑞芳', '林口']],
+  ['基隆市', '基隆', 36.1, 108.4, ['基隆', '七堵']],
+  ['桃園市', '桃園', 256.5, 151.4, ['桃園', '龜山', '大溪', '復興', '中壢', '大園', '楊梅']],
+  ['新竹市', '新竹', 50.9, 185.8, ['新竹', '香山', '南寮']],
+  ['新竹縣', '竹北', 67.5, 186.9, ['竹北', '湖口', '竹東', '尖石', '寶山']],
+  ['苗栗縣', '苗栗', 52.2, 139.3, ['苗栗', '大湖', '雪山', '頭份', '通霄']],
+  ['臺中市', '臺中', 307.6, 142.7, ['臺中', '大里', '豐原', '清水', '西屯', '北屯', '東勢', '梨山', '南屯']],
+  ['彰化縣', '彰化', 114.7, 110.0, ['彰化', '員林', '鹿港', '北斗']],
+  ['南投縣', '南投', 42.5, 104.9, ['南投', '埔里', '合歡山', '竹山', '玉山']],
+  ['雲林縣', '斗六', 58.3, 110.4, ['斗六', '北港', '虎尾', '麥寮']],
+  ['嘉義市', '嘉義', 24.4, 145.6, ['嘉義', '嘉義西']],
+  ['嘉義縣', '太保', 45.9, 98.3, ['太保', '布袋', '民雄', '竹崎', '阿里山']],
+  ['臺南市', '臺南', 185.7, 122.5, ['臺南', '善化', '佳里', '新營', '永康', '關廟', '玉井']],
+  ['高雄市', '高雄', 269.2, 138.0, ['高雄', '鳳山', '林園', '桃源', '左營', '岡山', '旗山']],
+  ['屏東縣', '屏東', 73.7, 108.6, ['屏東', '潮州', '東港', '小琉球', '枋寮', '恆春', '三地門']],
+  ['宜蘭縣', '宜蘭', 42.6, 111.6, ['宜蘭', '頭城', '羅東', '蘇澳', '太平山']],
+  ['花蓮縣', '花蓮', 28.7, 107.0, ['花蓮', '秀林', '鳳林', '豐濱', '玉里']],
+  ['臺東縣', '臺東', 18.6, 91.7, ['臺東', '關山', '大武', '蘭嶼', '成功', '綠島']],
+  ['澎湖縣', '馬公', 7.9, 92.8, ['馬公', '望安', '白沙']],
+  ['金門縣', '金城', 6.8, 110, ['金城', '烈嶼', '金沙']],
+  ['連江縣', '南竿', 1.2, 110, ['南竿', '北竿']]];
+// living circles grouped by shared commuting, culture and history
+const TW_REGION = [
+  ['大臺北', '臺北', ['臺北市', '新北市', '基隆市'], '首都生活圈：捷運通勤、政經與媒體中心'],
+  ['桃竹竹苗', '桃園', ['桃園市', '新竹市', '新竹縣', '苗栗縣'], '客家庄與科技走廊：竹科、航空城與山城'],
+  ['中彰投', '臺中', ['臺中市', '彰化縣', '南投縣'], '中部生活圈：大臺中都會、彰化平原與南投山城'],
+  ['雲嘉嘉', '嘉義', ['雲林縣', '嘉義市', '嘉義縣'], '嘉南平原北段：農業大縣、阿里山與北港媽祖'],
+  ['府城臺南', '臺南', ['臺南市'], '府城古都：四百年歷史、廟宇與小吃'],
+  ['高屏', '高雄', ['高雄市', '屏東縣'], '港都與六堆：重工業港口、客家六堆與恆春半島'],
+  ['蘭陽', '宜蘭', ['宜蘭縣'], '蘭陽平原：雪隧連結臺北，噶瑪蘭與農村文化'],
+  ['花東', '花蓮', ['花蓮縣', '臺東縣'], '後山：縱谷與海岸，原住民族文化最濃厚'],
+  ['澎湖', '馬公', ['澎湖縣'], '海島漁村：玄武岩、菊島與廟口文化'],
+  ['金馬', '金城', ['金門縣', '連江縣'], '戰地前線：閩南與閩東文化、碉堡與高粱']];
+const MODES = { party: '政黨內戰', county: '縣市對戰', region: '生活圈對戰' };
+const noParty = s => s.mode === 'county' || s.mode === 'region';
+const LEAGUE_MAX = 4;
+function modeStart(map, mode) {
+  const nodes = map.nodes, P = map.P, byName = {}; for (let p = 0; p < P; p++) byName[nodes[p].name] = p;
+  const countyOf = {}; TW_COUNTY.forEach(c => c[4].forEach(n => { countyOf[n] = c[0]; }));
+  const groups = mode === 'county' ? TW_COUNTY.map(c => ({ name: c[0], cap: c[1], counties: [c[0]], desc: '' })) : TW_REGION.map(r => ({ name: r[0], cap: r[1], counties: r[2], desc: r[3] }));
+  const cIdx = {}; TW_COUNTY.forEach(c => { cIdx[c[0]] = c; });
+  const owner = new Array(P).fill(0), pop = new Array(P).fill(0), inc = new Array(P).fill(1);
+  groups.forEach((g, k) => g.counties.forEach(cn => { const c = cIdx[cn], ps = c[4].map(n => byName[n]), wsum = ps.reduce((t, p) => t + nodes[p].vp, 0);
+    ps.forEach(p => { owner[p] = k; pop[p] = Math.round(c[2] * nodes[p].vp / wsum * 100) / 100; inc[p] = c[3] / 140; }); }));
+  const gpop = groups.map((g, k) => Math.round(pop.reduce((t, v, p) => t + (owner[p] === k ? v : 0), 0) * 10) / 10);
+  const caps = groups.map(g => byName[g.cap]);
+  const colors = groups.map((g, k) => hsl2hex((k * 137.508 + 12) % 360, 46 + (k % 3) * 6, 40 + (k % 4) * 4));
+  const pers = groups.map((g, k) => gpop[k] >= 200 ? (k % 2 ? 'aggressive' : 'balanced') : gpop[k] >= 50 ? (k % 2 ? 'opportunist' : 'balanced') : 'defensive');
+  const desc = groups.map((g, k) => mode === 'county' ? `人口 ${gpop[k]} 萬・平均家戶所得 ${cIdx[g.name][3]} 萬${['金門縣', '連江縣'].includes(g.name) ? '（估計）' : ''}` : `${g.desc}（${g.counties.join('、')}，人口 ${gpop[k]} 萬）`);
+  const navy = groups.map((g, k) => gpop[k] >= 30 && owner.some((o, p) => o === k && nodes[p].port0) ? 1 : 0);
+  return { owner, caps, names: groups.map(g => g.name), colors, pers, desc, party: groups.map(() => -1), island: caps.map(c => nodes[c].isl !== 1), navy, pop, inc, gpop };
+}
+// per-province output in the new modes: half from the land itself, half from how many people live there and how well off they are
+function modeRes(s, st) {
+  const M = s.map, P = M.P; let mt = 0, pt = 0, wm = 0, wp = 0;
+  for (let p = 0; p < P; p++) { mt += M.nodes[p].res[0]; pt += M.nodes[p].res[3]; wm += st.pop[p] * st.inc[p]; wp += st.pop[p]; }
+  s.pres = []; for (let p = 0; p < P; p++) { const r = M.nodes[p].res; s.pres.push([r[0] * 0.45 + mt * 0.55 * st.pop[p] * st.inc[p] / wm, r[1], 0, r[3] * 0.45 + pt * 0.55 * st.pop[p] / wp]); }
+  s.pv = st.pop.slice();
+}
 /* ---------------- state helpers ---------------- */
 const rkey = (a, b) => a < b ? a + '|' + b : b + '|' + a;
 const ekey = (a, b) => a < b ? a * 1000 + b : b * 1000 + a;
@@ -667,8 +735,8 @@ function power(s, n, withAllies) {
   for (const w of s.wings) if (w.o === n || (withAllies && friendly(s, w.o, n))) v += 6 * w.hp / UT[w.t].hp;
   return v;
 }
-function vpOf(s, n) { let v = 0; for (let p = 0; p < s.prov.length; p++) if (s.prov[p].o === n) v += s.map.nodes[p].vp; return v; }
-function totalVP(s) { return s.map.nodes.slice(0, s.map.P).reduce((a, nd) => a + nd.vp, 0); }
+function vpOf(s, n) { if (s.pv) { let v = 0; for (let p = 0; p < s.prov.length; p++) if (s.prov[p].o === n) v += s.pv[p]; return Math.round(v * 10) / 10; } let v = 0; for (let p = 0; p < s.prov.length; p++) if (s.prov[p].o === n) v += s.map.nodes[p].vp; return v; }
+function totalVP(s) { return s.pv ? s.pv.reduce((a, v) => a + v, 0) : s.map.nodes.slice(0, s.map.P).reduce((a, nd) => a + nd.vp, 0); }
 function log(s, text, important) { s.log.unshift({ d: day(s), h: s.t % DAY, x: text }); if (s.log.length > 160) s.log.length = 160; if (important) s.toasts.push(text); }
 function involves(s, ...ids) { return ids.includes(s.player); }
 function nm(s, n) { return s.nations[n] ? s.nations[n].name : '?'; }
@@ -705,9 +773,11 @@ function newGame(opt) {
   const s = { v: 2, mv: MAP_VER, seed, mapId, map, t: 0, diff: opt.diff ?? 1, player: opt.player ?? 0, rs: (seed ^ 0x5bd1e995) >>> 0,
     nations: [], prov: [], armies: [], wings: [], gens: [], rel: {}, wars: {}, log: [], toasts: [], pending: [], nextId: 1, over: null,
     stats: { rebellions: 0, independence: 0, civil: 0, capit: 0 } };
-  const st = map.start;
+  const mode = MODES[opt.mode] ? opt.mode : 'party', st = mode === 'party' ? map.start : modeStart(map, mode);
+  s.mode = mode;
   st.names.forEach((name, k) => { const pr = PRESET[name] || {}; mkNation(s, { name, color: st.colors ? st.colors[k] : pr.color, pers: st.pers ? st.pers[k] : pr.pers, desc: st.desc ? st.desc[k] : pr.desc, cap: st.caps[k], island: st.island ? st.island[k] : k >= 5, party: st.party ? st.party[k] : -1 }); });
   if (st.party) { s.pm = 1; s.leagues = []; s.apps = []; s.aidReq = []; s.cong = 0; }
+  if (mode !== 'party') modeRes(s, st);
   for (let p = 0; p < map.P; p++) {
     const nd = map.nodes[p], o = st.owner[p];
     s.prov.push({ o, c: o, m: 62, cp: 100, rs: 0, b: { fac: nd.b0 ? nd.b0.fac : 0, fort: nd.b0 ? nd.b0.fort : 0, port: nd.port0 ? 1 : 0, air: 0, prop: 0, rec: 0, ref: nd.oil ? 1 : 0 }, q: [], bomb: 0, sab: 0 });
@@ -717,7 +787,13 @@ function newGame(opt) {
     n.startVP = vpOf(s, n.id);
     const mine = provsOf(s, n.id);
     if (s.pm) { n.leader = SURN[Math.floor(rnd(s) * SURN.length)] + GIVEN[Math.floor(rnd(s) * GIVEN.length)] + (rnd(s) < 0.6 ? GIVEN[Math.floor(rnd(s) * GIVEN.length)] : ''); if (n.party >= 0) n.trust = mine.length >= 3 ? 70 : 62; }
-    if (!n.island && s.pm) {
+    if (noParty(s)) {
+      const pop = st.gpop[n.id], big = Math.sqrt(pop);
+      newArmy(s, n.id, n.cap, [...mkUnits('inf', 2 + Math.round(big / 3)), ...mkUnits('art', pop >= 150 ? 2 : 1), ...(pop >= 200 || n.pers === 'aggressive' ? mkUnits('tank', 1) : [])]);
+      if (mine.length >= 3) { let border = -1, bc = -1; mine.forEach(p => { const c = map.nodes[p].adj.filter(j => j < map.P && s.prov[j].o !== n.id).length; if (p !== n.cap && c > bc) { bc = c; border = p; } }); if (border >= 0) newArmy(s, n.id, border, mkUnits('inf', 1 + Math.round(big / 5))); }
+      if (st.navy[n.id]) { const port = mine.find(p => s.prov[p].b.port); if (port !== undefined) newArmy(s, n.id, port, mkUnits('dd', pop >= 150 ? 2 : 1), true); }
+      n.money = Math.round(110 + pop * 0.45); n.steel = Math.round(40 + pop * 0.12); n.mp = Math.round(40 + pop * 0.22);
+    } else if (!n.island && s.pm) {
       newArmy(s, n.id, n.cap, [...mkUnits('inf', 2 + Math.min(3, mine.length)), ...mkUnits('art', 1), ...(n.pers === 'aggressive' ? mkUnits('tank', 1) : [])]);
       if (mine.length >= 3) { let border = -1, bc = -1; mine.forEach(p => { const c = map.nodes[p].adj.filter(j => j < map.P && s.prov[j].o !== n.id).length; if (p !== n.cap && c > bc) { bc = c; border = p; } }); if (border >= 0) newArmy(s, n.id, border, mkUnits('inf', 2)); }
       if (st.navy && st.navy[n.id]) { const port = mine.find(p => s.prov[p].b.port); if (port !== undefined) newArmy(s, n.id, port, mkUnits('dd', 2), true); }
@@ -777,7 +853,30 @@ function segHours(s, a, from, to) {
     let h = d / T.spd * mv * sm; if (T.rough && !open) h /= T.rough; if (h > worst) worst = h;
   }
   if (M.riverEdge.has(ekey(from, to)) && !hasTr(g, 'river') && !a.u.every(u => UT[u.t].heli)) worst *= 1.3;
+  if (bridgeOut(s, from, to) && !a.u.every(u => UT[u.t].heli)) worst += BLOWN_H; // the bridge is down: ford or build pontoons
   return worst * gf;
+}
+/* ---------------- scorched earth: blow the bridges or the port before the enemy arrives ---------------- */
+const BLOWN_DAYS = 25, BLOWN_H = 40;
+function bridgeOut(s, a, b) { const v = s.blown && s.blown[ekey(a, b)]; return !!v && v > day(s); }
+function bridgesOf(s, p) { const M = s.map; return M.nodes[p].adj.filter(j => j < M.P && M.riverEdge.has(ekey(p, j))); }
+function demolish(s, n, p, what) {
+  const M = s.map, P = s.prov[p], N = s.nations[n];
+  if (!P || P.o !== n) return '不是你的省份';
+  if (what === 'bridge') {
+    const br = bridgesOf(s, p).filter(j => !bridgeOut(s, p, j)); if (!br.length) return bridgesOf(s, p).length ? '橋已經炸了' : '這裡沒有跨河的橋';
+    s.blown = s.blown || {}; for (const j of br) s.blown[ekey(p, j)] = day(s) + BLOWN_DAYS;
+    P.m = Math.max(0, P.m - 4);
+    log(s, `${N.name} 炸毀了 ${M.nodes[p].name} 通往 ${br.map(j => M.nodes[j].name).join('、')} 的橋樑（${BLOWN_DAYS} 天內過河要多花 ${BLOWN_H} 小時）`, n === s.player || involves(s, n, n));
+    return null;
+  }
+  if (what === 'port') {
+    if (!P.b.port) return '這裡沒有港口';
+    P.b.port = 0; P.q = P.q.filter(q => !(q.k === 'u' && UT[q.t].sea)); P.m = Math.max(0, P.m - 6);
+    log(s, `${N.name} 炸毀了 ${M.nodes[p].name} 的港口，敵軍拿不到`, n === s.player);
+    return null;
+  }
+  return '無法執行';
 }
 function dijkstra(s, a, from) {
   const M = s.map, n = M.nodes.length, dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), h = new Heap();
@@ -890,7 +989,7 @@ function capture(s, p, nw) {
   const backFromRebels = (s.nations[P.c] && s.nations[P.c].rebelOf === nw) || (s.nations[old] && s.nations[old].rebelOf === nw);
   if (backFromRebels) P.c = nw;
   if (P.c === nw) { P.cp = 100; P.rs = 0; P.m = Math.max(P.m, backFromRebels ? 40 : 45); }
-  else { P.cp = 0; P.rs = 40; P.m = Math.min(P.m, 25); }
+  else { P.cp = 0; P.rs = 18; P.m = Math.min(P.m, 32); }
   const wk = s.wars[rkey(old, nw)]; if (wk) wk.sc[nw] = (wk.sc[nw] || 0) + 1;
   const N = s.nations[nw], O = s.nations[old]; N.rc += 1; if (O) { O.rl += 1.5; O.stab -= 0.5; if (opposed(s, nw, old)) trustAdd(s, nw, 1.5); }
   for (const a of s.armies) if (a.node === p && a.o === nw) { const g = genOf(s, a); if (g) gainXp(s, g, 6); }
@@ -1116,7 +1215,7 @@ function negotiatePeace(s, a, b, t) {
 /* ---------------- asking friends for help ---------------- */
 function askHelp(s, a, c, kind, vs) {
   const A = s.nations[a], C = s.nations[c];
-  if (!C || !C.alive || c === a || !friendly(s, a, c)) return { ok: false, msg: '只能向同黨、同互助會或盟友求援' };
+  if (!C || !C.alive || c === a || !friendly(s, a, c)) return { ok: false, msg: noParty(s) ? '只能向同盟求援' : '只能向同黨、同互助會或盟友求援' };
   if (C.master >= 0 && C.master !== a) return { ok: false, msg: `${C.name} 是別國的傀儡，無法自主決定` };
   C.helpAsk = C.helpAsk || {}; const key = kind + ':' + a, last = C.helpAsk[key];
   if (last !== undefined && day(s) - last < 10) return { ok: false, msg: `${C.name} 第 ${last} 天才回應過你，${10 - (day(s) - last)} 天後再問` };
@@ -1197,7 +1296,7 @@ function proposeNap(s, a, b) {
   const B = s.nations[b];
   if (!B || !B.alive) return { ok: false, msg: '對方已經不存在' };
   if (atWar(s, a, b)) return { ok: false, msg: '正在交戰中，要先停戰才能簽' };
-  if (friendly(s, a, b)) return { ok: false, msg: '同黨、同互助會或盟友本來就不會互打' };
+  if (friendly(s, a, b)) return { ok: false, msg: noParty(s) ? '同盟本來就不會互打' : '同黨、同互助會或盟友本來就不會互打' };
   if (hasNap(s, a, b)) return { ok: false, msg: `條約有效到第 ${napUntil(s, a, b)} 天` };
   if (B.master >= 0) return { ok: false, msg: `${B.name} 是傀儡國，無法自主簽約` };
   B.askNap = B.askNap || {}; const last = B.askNap[a];
@@ -1208,6 +1307,7 @@ function proposeNap(s, a, b) {
 }
 function proposeAlly(s, a, b) {
   const B = s.nations[b];
+  if (noParty(s)) return proposeAlliance(s, a, b);
   if (B.master >= 0) return { ok: false, msg: `${B.name} 是傀儡國，無法自主結盟` };
   if (atWar(s, a, b) || friendly(s, a, b)) return { ok: false, msg: '目前關係無法結盟' };
   const common = warsOf(s, a).some(e => atWar(s, b, e));
@@ -1267,26 +1367,60 @@ function reviewApp(s, ap) {
   if (ok) { if (N.league >= 0) leaveLeague(s, ap.n, true); const old = N.name; N.party = ap.p; N.trust = 50; N.expelled = false; restyle(s, ap.n); log(s, `${PARTIES[ap.p].name}中央批准 ${old} 入黨，改稱「${N.name}」`, true); }
   else if (ap.n === s.player) log(s, `${PARTIES[ap.p].name}中央駁回你的入黨申請${war ? '（你正和該黨黨員交戰）' : hostile ? '（你的盟友正和該黨黨員交戰）' : ''}`, true);
 }
+const LW = s => noParty(s) ? '同盟' : '互助會';
+function proposeAlliance(s, a, b, ai) {
+  const A = s.nations[a], B = s.nations[b];
+  if (B.master >= 0 || A.master >= 0) return { ok: false, msg: '傀儡國無法自主結盟' };
+  if (atWar(s, a, b)) return { ok: false, msg: '正在交戰中，要先停戰' };
+  if (A.league >= 0 && A.league === B.league) return { ok: false, msg: '你們已經是同盟' };
+  if (A.league >= 0 && B.league >= 0) return { ok: false, msg: `${B.name} 已經在「${s.leagues[B.league].name}」，要先退出才能另結同盟` };
+  const into = A.league >= 0 ? A.league : B.league;
+  if (into >= 0 && leagueSize(s, into) >= LEAGUE_MAX) return { ok: false, msg: `「${s.leagues[into].name}」已經有 ${LEAGUE_MAX} 國，滿了` };
+  const joiner = A.league >= 0 ? b : B.league >= 0 ? a : b;
+  const hostile = warsOf(s, joiner).some(e => (into >= 0 ? alive(s).filter(o => o.league === into).map(o => o.id) : [a === joiner ? b : a]).some(m => friendly(s, m, e) || m === e));
+  if (hostile) return { ok: false, msg: '對方正和你這邊的國家交戰' };
+  const now = day(s); B.askAlly = B.askAlly || {}; if (B.askAlly[a] && now - B.askAlly[a] < 10) return { ok: false, msg: `${B.name} 最近才拒絕過，過幾天再問` };
+  const members = new Set([a, b]); if (into >= 0) alive(s).forEach(o => { if (o.league === into) members.add(o.id); });
+  const share = [...members].reduce((t, m) => t + vpOf(s, m), 0) / totalVP(s);
+  if (share > COAL) return { ok: false, msg: `${B.name} 擔心同盟人口超過全臺一半，會引來各國圍攻（合計 ${Math.round(share * 100)}%）` };
+  B.askAlly[a] = now;
+  const common = warsOf(s, a).some(e => atWar(s, b, e)), weak = power(s, b, false) < power(s, a, false) * 0.9;
+  const ok = common || (rnd(s) < (weak ? 0.55 : 0.35) && B.pers !== 'aggressive') || (B.pers === 'aggressive' && rnd(s) < 0.15);
+  if (!ok) return { ok: false, msg: `${B.name} 婉拒了結盟` };
+  if (into < 0) { createLeague(s, a); joinLeague(s, b, A.league); } else joinLeague(s, joiner, into);
+  return { ok: true, msg: `${B.name} 同意結盟，加入「${s.leagues[A.league].name}」` };
+}
+function leagueSize(s, L) { return alive(s).filter(o => o.league === L).length; }
 function createLeague(s, n) {
   const N = s.nations[n]; if (!s.pm) return '這張地圖沒有互助會';
-  if (N.party >= 0) return '只有無黨籍才能成立互助會'; if (N.league >= 0) return '你已經在互助會裡'; if (N.master >= 0) return '傀儡國不能成立互助會';
-  const id = s.leagues.length; s.leagues.push({ id, name: s.map.nodes[N.cap].name + '互助會', f: n }); N.league = id;
-  log(s, `${N.name} 成立「${s.leagues[id].name}」，歡迎無黨籍勢力加入`, true); return null;
+  if (N.party >= 0) return '只有無黨籍才能成立互助會'; if (N.league >= 0) return `你已經在${LW(s)}裡`; if (N.master >= 0) return `傀儡國不能成立${LW(s)}`;
+  let nm0 = noParty(s) ? N.name.replace(/(市|縣)$/, '') + '同盟' : s.map.nodes[N.cap].name + '互助會'; let k = 2; while (s.leagues.some(L => L.name === nm0)) nm0 = nm0.replace(/同盟.*$|互助會.*$/, m => m.replace(/[二三四五六七八九十\d]*$/, '')) + numSuf(k++);
+  const id = s.leagues.length; s.leagues.push({ id, name: nm0, f: n }); N.league = id;
+  log(s, noParty(s) ? `${N.name} 成立「${nm0}」（最多 ${LEAGUE_MAX} 國）` : `${N.name} 成立「${nm0}」，歡迎無黨籍勢力加入`, true); return null;
 }
 function joinLeague(s, n, L) {
-  const N = s.nations[n]; if (!s.pm || N.party >= 0) return '只有無黨籍才能加入互助會'; if (N.league >= 0) return '你已經在互助會裡';
-  const mem = alive(s).filter(o => o.league === L); if (!mem.length) return '這個互助會已經解散';
-  if (mem.some(o => atWar(s, o.id, n))) return '你正在和互助會成員交戰';
-  if (mem.some(o => warsOf(s, o.id).some(e => friendly(s, e, n)))) return '你的盟友正和互助會成員交戰';
+  const N = s.nations[n]; if (!s.pm || N.party >= 0) return '只有無黨籍才能加入互助會'; if (N.league >= 0) return `你已經在${LW(s)}裡`;
+  const mem = alive(s).filter(o => o.league === L); if (!mem.length) return `這個${LW(s)}已經解散`;
+  if (noParty(s) && mem.length >= LEAGUE_MAX) return `「${s.leagues[L].name}」已經有 ${LEAGUE_MAX} 國，滿了`;
+  if (mem.some(o => atWar(s, o.id, n))) return `你正在和${LW(s)}成員交戰`;
+  if (mem.some(o => warsOf(s, o.id).some(e => friendly(s, e, n)))) return `你的盟友正和${LW(s)}成員交戰`;
   N.league = L; log(s, `${N.name} 加入「${s.leagues[L].name}」`, true); return null;
 }
 function leaveLeague(s, n, quiet) {
-  const N = s.nations[n]; if (N.league < 0) return '你不在互助會裡';
+  const N = s.nations[n]; if (N.league < 0) return `你不在${LW(s)}裡`;
   const L = N.league, mem = alive(s).filter(o => o.id !== n && o.league === L).map(o => o.id);
   N.league = -1; splitBloc(s, n, mem.filter(m => !friendly(s, n, m)));
   if (!quiet) log(s, `${N.name} 退出「${s.leagues[L].name}」`, true); return null;
 }
-function grantOf(t) { return [Math.round(30 + 1.3 * t), Math.round(8 + 0.35 * t), Math.round(4 + 0.35 * t), Math.round(8 + 0.2 * t)]; }
+function grantOf(t) { return [Math.round(34 + 1.4 * t), Math.round(8 + 0.35 * t), 0, Math.round(8 + 0.2 * t)]; }
+function aiAlliances(s) { // new modes: computer nations look for partners among their neighbours
+  for (const N of alive(s)) {
+    if (N.id === s.player || N.master >= 0 || rnd(s) > 0.05 || (N.league >= 0 && leagueSize(s, N.league) >= LEAGUE_MAX)) continue;
+    const nb = new Set(); for (const p of provsOf(s, N.id)) for (const j of s.map.nodes[p].adj) if (j < s.map.P) nb.add(s.prov[j].o);
+    const cands = [...nb].filter(o => o !== N.id && s.nations[o].alive && o !== s.player && !atWar(s, N.id, o) && !(N.league >= 0 && s.nations[o].league >= 0));
+    const o = cands[Math.floor(rnd(s) * cands.length)]; if (o !== undefined) proposeAlliance(s, N.id, o, true);
+  }
+}
 function congress(s) {
   s.cong = (s.cong || 0) + 1;
   log(s, `各黨召開第 ${s.cong} 次黨大會，黨中央依信任度分配物資`, false);
@@ -1295,13 +1429,14 @@ function congress(s) {
       if (N.trust < 20) { leaveParty(s, N.id, true); continue; }
       const g = grantOf(N.trust); N.money += g[0]; N.steel += g[1]; N.oil += g[2]; N.mp += g[3]; N.lastGrant = g;
       if (N.trust >= 80) N.stab = Math.min(100, N.stab + 3);
-      if (N.id === s.player) log(s, `${PARTIES[p].name}第 ${s.cong} 次黨大會：信任度 ${Math.round(N.trust)}，分到金錢 ${g[0]}、鋼鐵 ${g[1]}、石油 ${g[2]}、人力 ${g[3]}`, true);
+      if (N.id === s.player) log(s, `${PARTIES[p].name}第 ${s.cong} 次黨大會：信任度 ${Math.round(N.trust)}，分到金錢 ${g[0]}、鋼鐵 ${g[1]}、人力 ${g[3]}`, true);
     }
   }
   const apps = s.apps; s.apps = []; for (const ap of apps) reviewApp(s, ap);
   for (const N of alive(s)) {
     if (N.id === s.player || N.master >= 0) continue;
     if (N.party >= 0) { if (N.trust < 30 && N.pers === 'opportunist' && rnd(s) < 0.3) leaveParty(s, N.id, false); continue; }
+    if (noParty(s)) continue;
     if (rnd(s) < 0.15) {
       const cnt = {}; for (const p of provsOf(s, N.id)) for (const j of s.map.nodes[p].adj) if (j < s.map.P) { const o = s.nations[s.prov[j].o]; if (o.party >= 0 && !atWar(s, o.id, N.id)) cnt[o.party] = (cnt[o.party] || 0) + 1; }
       let bp = -1, bc = 0; for (const k in cnt) if (cnt[k] > bc) { bc = cnt[k]; bp = +k; } if (bp >= 0) applyParty(s, N.id, bp);
@@ -1323,7 +1458,8 @@ function airPhase(s) {
     if (!w.m) continue;
     const T = UT[w.t];
     if (dst(M, w.b, w.m.n) > T.range || s.prov[w.b].o !== w.o) { w.m = null; continue; }
-    if (w.m.k === 'patrol') { const str = T.atk * w.hp / T.hp; for (const n of [w.m.n, ...M.nodes[w.m.n].adj]) { const c = s.cover[n] || (s.cover[n] = {}); c[w.o] = (c[w.o] || 0) + str; } }
+    const str = (T.aat || T.atk) * w.hp / T.hp * (w.m.k === 'patrol' ? 1 : 0.35); // planes on strike missions still defend themselves
+    for (const n of [w.m.n, ...(w.m.k === 'patrol' ? M.nodes[w.m.n].adj : [])]) { const c = s.cover[n] || (s.cover[n] = {}); c[w.o] = (c[w.o] || 0) + str; }
   }
   const enemyCover = (o, n) => { const c = s.cover[n]; if (!c) return 0; let v = 0; for (const k in c) if (atWar(s, o, +k)) v += c[k]; return v; };
   for (const w of s.wings) {
@@ -1331,7 +1467,8 @@ function airPhase(s) {
     const ea = enemyAA(w.o, n); if (ea) w.hp -= ea * 0.035;
     if (w.m.k === 'patrol') { if (ec) w.hp -= ec * 0.02; }
     else {
-      if (ec) w.hp -= ec * 0.05;
+      if (ec) { w.hp -= ec * 0.05; // and they shoot back at the patrols that jump them
+        for (const w2 of s.wings) if (w2.m && w2.m.k === 'patrol' && atWar(s, w.o, w2.o) && (w2.m.n === n || M.nodes[w2.m.n].adj.includes(n))) w2.hp -= (T.aat || T.atk) * w.hp / T.hp * 0.025; }
       if (w.m.k === 'attack') {
         const foes = s.armies.filter(a => a.node === n && atWar(s, w.o, a.o) && !a.navy === !M.nodes[n].sea && atNode(a));
         const units = []; foes.forEach(a => a.u.forEach(u => units.push(u))); const tot = units.reduce((v, u) => v + UT[u.t].hp, 0);
@@ -1412,6 +1549,30 @@ function recEndBattles(s, all) {
   if (R.bat.length > 80) { R.bat.sort((x, y) => y.lost - x.lost); R.bat.length = 60; }
 }
 function recEvent(s, e) { if (s.tut) return; const R = recInit(s); e.d = day(s); R.ev.push(e); if (R.ev.length > 300) R.ev.shift(); }
+/* ---------------- long-range fire: artillery shells the next province, gunboats and battleships shell the shore ---------------- */
+const RANGED = { art: 0.6, gb: 0.75, bb: 0.6 }, K_RNG = 0.1;
+function rangedFire(s, dmg) {
+  const M = s.map; s.shots = [];
+  const land = new Map(); for (const a of s.armies) if (!a.navy && atNode(a) && a.u.length) { let l = land.get(a.node); if (!l) land.set(a.node, l = []); l.push(a); }
+  for (const a of s.armies) {
+    if (!atNode(a) || (a.path.length && a.st > 0) || (!a.navy && s.battle[a.node])) continue;
+    let fire = 0; for (const u of a.u) { const r = RANGED[u.t]; if (r) fire += UT[u.t].atk * u.hp / UT[u.t].hp * r; }
+    if (!fire) continue;
+    let best = -1, bv = 0;
+    for (const j of M.nodes[a.node].adj) {
+      if (j >= M.P) continue; const foes = (land.get(j) || []).filter(b => atWar(s, a.o, b.o)); if (!foes.length) continue;
+      let v = foes.reduce((t, b) => t + b.u.length, 0); if (s.battle[j] && (land.get(j) || []).some(b => friendly(s, a.o, b.o))) v += 20; // support our own attack first
+      if (v > bv) { bv = v; best = j; }
+    }
+    if (best < 0) continue;
+    const nd = M.nodes[best], P = s.prov[best], g = genOf(s, a), dm = TER[nd.terr].def * (1 + 0.25 * (P.b.fort || 0)) * (nd.city ? 1.1 : 1);
+    const foes = land.get(best).filter(b => atWar(s, a.o, b.o)), units = []; foes.forEach(b => b.u.forEach(u => units.push(u)));
+    const tot = units.reduce((v, u) => v + UT[u.t].hp, 0); if (!tot) continue;
+    const D = fire * K_RNG * K_DMG / 0.08 * (g ? 1 + 0.05 * g.atk : 1) * (s.weather && s.weather[best] === 'rain' ? 0.8 : 1);
+    for (const u of units) dmg.push([u, D * UT[u.t].hp / tot * 6 / (6 + UT[u.t].def * dm)]);
+    s.shots.push({ f: a.node, t: best, o: a.o, n: a.navy ? 1 : 0 });
+  }
+}
 function combat(s) {
   const M = s.map, by = new Map(); s.battle = {}; s.rbat = [];
   for (const a of s.armies) { let key; if (a.road) key = 'e' + ekey(a.node, a.path[0]); else if (a.path.length && isEvasive(a)) continue; else if (atNode(a)) key = a.node; else continue; let l = by.get(key); if (!l) by.set(key, l = []); l.push(a); }
@@ -1436,7 +1597,7 @@ function combat(s) {
       if (isSea) for (const j of [node, ...nd.adj]) for (const b of s.armies) if (b.node === j && b.o === o && b.navy && j !== node && atNode(b)) for (const u of b.u) if (UT[u.t].carrier) A += UT[u.t].atk * u.hp / UT[u.t].hp * 0.4;
       if (!isSea && !road) for (const j of nd.adj) if (j < M.P && !by.has(j)) for (const b of s.armies) if (b.node === j && b.o === o && !b.navy && atNode(b)) for (const u of b.u) if (UT[u.t].aa) A += UT[u.t].atk * u.hp / UT[u.t].hp * 0.4;
       A *= 0.9 + N0.ws / 500;
-      if (s.pm && N0.party < 0) A *= 1.15;
+      if (s.pm && N0.party < 0 && !noParty(s)) A *= 1.15;
       if (!isSea && airSup(s, node, o)) A *= 1.2;
       if (o === s.player) A *= P_ATK[s.diff]; else if (s.diff === 2) A *= 1.05;
       if (A <= 0) continue;
@@ -1457,6 +1618,7 @@ function combat(s) {
       for (const a of list) if (fight(a)) { const g = genOf(s, a); if (g) gainXp(s, g, 1); }
     }
   });
+  rangedFire(s, dmg);
   for (const [u, d] of dmg) u.hp -= d;
   for (const a of s.armies) {
     const before = a.u.length; a.u = a.u.filter(u => u.hp > 0); const lost = before - a.u.length; if (lost) { s.nations[a.o].rl += lost; if (!a.road) recLoss(s, a.node, lost); }
@@ -1584,6 +1746,7 @@ function eruption(s, p) {
   log(s, `${M.nodes[p].name} 火山爆發！駐軍與建築受損`, hit || P.o === s.player);
 }
 function overK(s, n) { const L = leadInfo(s); return L && L.sh > COAL && groupOf(s, n) === L.g ? clamp((L.sh - COAL) / 0.15, 0, 1) * (+(globalThis.__OVER || 2)) : 0; }
+const GARRISON_CP = 27; // compliance per stationed unit per day: one unit holding a place for ~3 days wins it over
 function provinceDaily(s) {
   const M = s.map; const capD = {}, ovk = {};
   const avgNb = new Float64Array(M.P);
@@ -1603,7 +1766,8 @@ function provinceDaily(s) {
     if (s.armies.some(a => a.node === p && a.o === n && hasTr(genOf(s, a), 'inspire'))) t += 5;
     t += (Nn.stab - 50) * 0.2;
     if (!(n in ovk)) ovk[n] = overK(s, n);
-    if (P.c !== n) t += -15 + POL[Nn.policy].mor - 14 * ovk[n]; // overextension: a dominant party struggles to hold what it took
+    if (P.c !== n) t += -8 + POL[Nn.policy].mor - 14 * ovk[n]; // overextension: a dominant party struggles to hold what it took
+    else t -= 7 * ovk[n]; // and even its home ground grows weary of endless war
     let en = 0; for (const j of M.nodes[p].adj) if (j < M.P && atWar(s, n, s.prov[j].o)) en++; t -= Math.min(12, en * 3);
     if (Nn.broke) t -= 10; if (P.bomb > 0) t -= 8;
     t = clamp(t, 0, 100);
@@ -1612,9 +1776,11 @@ function provinceDaily(s) {
     const gs = garrison(s, p, n), supp = Math.min(0.92, gs / 15);
     if (P.c !== n) {
       const pol = POL[Nn.policy], C = s.nations[P.c];
-      P.cp = Math.min(100, P.cp + 0.6 * (1 - 0.5 * Math.min(1, ovk[n])) * pol.cg * (C && C.alive && !atWar(s, n, P.c) ? 1.3 : 1) * (C && C.alive ? 1 : 1.5));
-      const target = clamp(55 - P.cp * 0.6 + pol.ra - Math.min(30, gs * 1.2) + 18 * ovk[n], 0, 100);
-      P.rs += clamp(target - P.rs, -3, 3);
+      let units = 0; for (const a of s.armies) if (a.node === p && a.o === n && !a.navy && atNode(a)) units += a.u.length;
+      const ox = Math.max(0.1, 1 - 0.85 * Math.min(1, ovk[n])); // an overextended dominant side can't win hearts quickly
+      P.cp = Math.min(100, P.cp + (0.8 * pol.cg * (C && C.alive && !atWar(s, n, P.c) ? 1.3 : 1) * (C && C.alive ? 1 : 1.5) + GARRISON_CP * Math.min(4, units)) * ox);
+      const target = clamp(30 - P.cp * 0.6 + pol.ra - Math.min(30, gs * 2) + 18 * ovk[n], 0, 100);
+      P.rs += clamp(target - P.rs, -6, 2);
       if (P.cp >= 80) { P.c = n; P.rs = 0; if (n === s.player) log(s, `${M.nodes[p].name} 已完成同化，成為核心領土`, false); }
       if (P.rs > 50 && rnd(s) < 0.1 * (1 - supp)) {
         const keys = Object.keys(P.b).filter(k => P.b[k] > 0 && k !== 'port');
@@ -1633,7 +1799,7 @@ function economy(s) {
   const M = s.map, inc = s.nations.map(() => [0, 0, 0, 0]), gross = s.nations.map(() => 0), upk = s.nations.map(() => 0);
   for (let p = 0; p < M.P; p++) {
     const P = s.prov[p], n = s.nations[P.o]; if (!n || !n.alive) continue;
-    const r = M.nodes[p].res.slice(); if (P.b.fac) { r[0] += 3; r[1] += 2; } r[3] += 2 * (P.b.rec || 0);
+    const r = (s.pres ? s.pres[p] : M.nodes[p].res).slice(); if (P.b.fac) { r[0] += 3; r[1] += 2; } r[3] += 2 * (P.b.rec || 0);
     if (P.b.port) r[2] += 0.6; if (P.b.ref) r[2] += 3; // tanker imports through ports; refineries
     let m = (0.5 + P.m / 200) * (0.7 + n.stab * 0.006);
     if (P.c !== P.o) m *= (0.25 + 0.75 * P.cp / 100) * POL[n.policy].prod;
@@ -1648,9 +1814,9 @@ function economy(s) {
   for (const n of s.nations) if (n.alive && n.master >= 0 && inc[n.id][0] > 0 && s.nations[n.master].alive) { const t = inc[n.id][0] * 0.2; inc[n.id][0] -= t; inc[n.master][0] += t; }
   for (const n of s.nations) {
     if (!n.alive) continue; const I = inc[n.id];
-    if (s.pm && n.party < 0 && I[3] > 0) I[3] *= 1.2;
+    if (s.pm && n.party < 0 && I[3] > 0 && !noParty(s)) I[3] *= 1.2;
     n.money += I[0]; n.steel += I[1]; n.oil += I[2]; n.mp += I[3]; n.inc = I.map(v => Math.round(v * 10) / 10); n.gross = gross[n.id]; n.upk = upk[n.id];
-    n.nofuel = n.oil < 0; if (n.oil < 0) n.oil = 0;
+    n.nofuel = false; n.oil = 0;
     n.broke = n.money < 0; if (n.money < -60) n.money = -60;
     if (n.steel < 0) n.steel = 0; if (n.mp < 0) n.mp = 0;
   }
@@ -1671,6 +1837,7 @@ function buildCheck(s, n, p, kind, t) {
   if (kind === 'u') {
     const T = UT[t]; if (!T || T.nobuild) return '無法生產';
     if (T.sea && !P.b.port) return '需要港口';
+    if (T.sea && !nd.coastal && !T.river) return '河港只能造炮艦或驅逐艦';
     if ((T.air || T.needAir) && !P.b.air) return '需要機場';
     if (!T.sea && !T.air && P.c !== n && !P.b.rec) return '佔領區要先蓋招募站才能徵兵';
     if (!canAfford(Nn, T.cost)) return '資源不足';
@@ -1678,7 +1845,8 @@ function buildCheck(s, n, p, kind, t) {
     const B = BLD[t]; if (!B) return '無法建造';
     const lvl = (P.b[t] || 0) + P.q.filter(q => q.k === 'b' && q.t === t).length;
     if (lvl >= B.max) return '已達上限';
-    if (t === 'port' && !nd.coastal) return '不靠海';
+    if (B.hidden) return '已停用';
+    if (t === 'port' && !nd.coastal && !(M.riverNode && M.riverNode.has(p))) return '不靠海也不靠可航行的河';
     if (t === 'ref' && !nd.city && !P.b.port) return '要城市或港口才能蓋';
     if (!canAfford(Nn, B.cost)) return '資源不足';
   }
@@ -1751,6 +1919,7 @@ function nationDaily(s) {
     const mine = provsOf(s, n.id);
     if (!mine.length) { eliminate(s, n.id, -1); continue; }
     if (n.cap < 0 || s.prov[n.cap].o !== n.id) { n.cap = mine.reduce((a, b) => s.map.nodes[a].vp >= s.map.nodes[b].vp ? a : b); }
+    const ok3 = overK(s, n.id); if (ok3 > 0) n.stab -= 0.35 * ok3;
     const wc = warsOf(s, n.id).length;
     const avgM = mine.reduce((v, p) => v + s.prov[p].m, 0) / mine.length;
     let t = 55 + (wc ? 0 : 10) - 6 * Math.min(3, wc) + (avgM - 50) * 0.4 - (n.capLost > 0 ? 15 : 0) - (n.broke ? 15 : 0) + Math.min(10, n.rc * 1.5) + (n.pers === 'aggressive' && wc ? 5 : 0);
@@ -1781,12 +1950,12 @@ function victory(s) {
     const list = Object.keys(g).map(k => ({ id: k, name: groupName(s, k), vp: g[k] })).sort((a, b) => b.vp - a.vp);
     const myG = s.nations[s.player] ? groupOf(s, s.player) : 'x', top = list[0]; if (!top) return;
     const inRank = alive(s).filter(n => groupOf(s, n.id) === myG).map(n => ({ id: n.id, vp: vpOf(s, n.id) })).sort((a, b) => b.vp - a.vp).findIndex(x => x.id === s.player) + 1;
-    const lab = myG[0] === 'p' ? '全黨勝利' : myG[0] === 'l' ? '互助會勝利' : '你贏了';
+    const lab = myG[0] === 'p' ? '全黨勝利' : myG[0] === 'l' ? `${LW(s)}勝利` : '你贏了', VPW = noParty(s) ? '人口' : '勝利點數', MOST = noParty(s) ? '人口最多' : '點數最多';
     const mine = myG[0] === 'n' ? '' : `；你在${groupName(s, myG)}內排名第 ${inRank}`;
-    if (top.vp / tv >= WIN_SHARE && (!s.dom || s.dom.g !== top.id)) { s.dom = { g: top.id, since: day(s) }; log(s, `${top.name}控制了全臺 ${Math.round(WIN_SHARE * 100)}% 的勝利點數，再維持 ${HOLD_DAYS} 天就獲勝`, true); }
+    if (top.vp / tv >= WIN_SHARE && (!s.dom || s.dom.g !== top.id)) { s.dom = { g: top.id, since: day(s) }; log(s, `${top.name}控制了全臺 ${Math.round(WIN_SHARE * 100)}% 的${VPW}，再維持 ${HOLD_DAYS} 天就獲勝`, true); }
     if (top.vp / tv < WIN_SHARE && s.dom) { log(s, `${groupName(s, s.dom.g)}跌破 ${Math.round(WIN_SHARE * 100)}%，勝利倒數中止`, true); s.dom = null; }
-    if (s.dom && day(s) - s.dom.since >= HOLD_DAYS) { const win = top.id === myG; s.over = { win, reason: win ? `${top.name}控制全臺 ${Math.round(WIN_SHARE * 100)}% 以上的勝利點數，${lab}${mine}` : `${top.name}控制了全臺 ${Math.round(WIN_SHARE * 100)}% 以上的勝利點數${mine}`, ranking: list }; return; }
-    if (day(s) > END_DAY) { const win = top.id === myG; s.over = { win, reason: win ? `時間到！${top.name}點數最多，${lab}${mine}` : `時間到，點數最多的是${top.name}${mine}`, ranking: list }; }
+    if (s.dom && day(s) - s.dom.since >= HOLD_DAYS) { const win = top.id === myG; s.over = { win, reason: win ? `${top.name}控制全臺 ${Math.round(WIN_SHARE * 100)}% 以上的${VPW}，${lab}${mine}` : `${top.name}控制了全臺 ${Math.round(WIN_SHARE * 100)}% 以上的${VPW}${mine}`, ranking: list }; return; }
+    if (day(s) > END_DAY) { const win = top.id === myG; s.over = { win, reason: win ? `時間到！${top.name}${MOST}，${lab}${mine}` : `時間到，${MOST}的是${top.name}${mine}`, ranking: list }; }
     return;
   }
   const rank = () => alive(s).map(n => ({ id: n.id, name: n.name, vp: vpOf(s, n.id) })).sort((a, b) => b.vp - a.vp);
@@ -1833,8 +2002,7 @@ function aiProduce(s, n) {
     const f = [...front].filter(q => s.prov[q].b.fort < 2 && (enemies.length || n.pers === 'defensive'));
     if (f.length && n.money > 220) { if (queueBuild(s, id, f[Math.floor(rnd(s) * f.length)], 'b', 'fort') === null) return; }
   }
-  if (n.oil < 15 && n.money > 160) buyOil(s, id, 20);
-  if (n.oil < 40 && n.money > 200 && day(s) % 5 === id % 5 && !mine.some(q => s.prov[q].b.ref || s.prov[q].q.some(x => x.t === 'ref'))) { const q = mine.find(q => s.prov[q].c === id && (M.nodes[q].city || s.prov[q].b.port)); if (q !== undefined && queueBuild(s, id, q, 'b', 'ref') === null) return; }
+  // (oil removed: no refinery building)
   if (n.upk > Math.max(8, n.gross * (enemies.length ? 0.95 : 0.75))) return;
   const reserve = enemies.length ? 10 : 40;
   const mix = Object.assign({}, MIX[n.pers] || MIX.balanced);
@@ -1986,6 +2154,7 @@ function aiAir(s, id) {
     if (w.t === 'ftr') {
       for (let p = 0; p < M.P; p++) { if (dst(M, w.b, p) > T.range) continue; const mineB = s.battle && s.battle[p] && s.armies.some(a => a.node === p && a.o === id); const f = s.prov[p].o === id && M.nodes[p].adj.some(j => j < M.P && enemies.includes(s.prov[j].o)); if (!mineB && !f) continue; const d = dst(M, w.b, p) - (mineB ? 40 : 0); if (d < bd) { bd = d; best = p; } }
       w.m = best >= 0 ? { k: 'patrol', n: best } : null;
+      if (w.m && s.battle && s.battle[best] && rnd(s) < 0.4 && s.armies.some(a => a.node === best && enemies.includes(a.o) && !a.navy)) w.m.k = 'attack';
     } else {
       for (let p = 0; p < M.P; p++) { if (dst(M, w.b, p) > T.range) continue; const foes = s.armies.some(a => a.node === p && enemies.includes(a.o) && !a.navy); const mineB = s.battle && s.battle[p] && foes; const ep = enemies.includes(s.prov[p].o) && M.nodes[p].city; if (!mineB && !ep) continue; const d = dst(M, w.b, p) - (mineB ? 60 : 0); if (d < bd) { bd = d; best = p; } }
       if (best >= 0) w.m = { k: s.battle && s.battle[best] ? 'attack' : 'bomb', n: best }; else w.m = null;
@@ -2070,7 +2239,8 @@ function step(s) {
     supply(s); provinceDaily(s); economy(s); production(s); heal(s); nationDaily(s); aiDaily(s); syncGenerals(s);
     if (s.nap) for (const k in s.nap) if (s.nap[k] < day(s)) { const [x, y] = k.split('|').map(Number); delete s.nap[k]; if (involves(s, x, y)) log(s, `與 ${nm(s, x === s.player ? y : x)} 的互不侵犯條約到期`, true); }
     if ((day(s) - 1) % REC_K === 0) recSnap(s);
-    if (s.pm) { const L = leadInfo(s), on = L.sh > COAL; if (on !== !!s.coal) { s.coal = on ? L.g : 0; log(s, on ? `${groupName(s, L.g)}控制了全臺 ${Math.round(L.sh * 100)}% 的勝利點數，其他黨派開始聯手對抗` : `各黨勢力重新拉近，反${groupName(s, L.g)}聯盟解散`, true); } }
+    if (s.pm) { const L = leadInfo(s), on = L.sh > COAL; if (on !== !!s.coal) { s.coal = on ? L.g : 0; log(s, on ? `${groupName(s, L.g)}控制了全臺 ${Math.round(L.sh * 100)}% 的${noParty(s) ? '人口' : '勝利點數'}，其他黨派開始聯手對抗` : `各黨勢力重新拉近，反${groupName(s, L.g)}聯盟解散`, true); } }
+    if (noParty(s)) aiAlliances(s);
     if (s.pm) { const ci = CONGRESS_DAYS.indexOf(day(s)); if (ci >= 0 && (s.cong || 0) <= ci) congress(s); s.aidReq = s.aidReq.filter(r => day(s) - r.d <= 6 && s.nations[r.from].alive && s.nations[r.vs].alive && !atWar(s, s.player, r.vs)); s.passed = {}; }
     for (const n of s.nations) if (n.alive && !provsOf(s, n.id).length) eliminate(s, n.id, -1);
     victory(s);
@@ -2083,7 +2253,7 @@ function cmdMerge(s, a) { let c = 0; for (const b of s.armies) if (b !== a && b.
 function cmdWing(s, w, kind, n) {
   const T = UT[w.t]; if (!kind) { w.m = null; return null; }
   if (dst(s.map, w.b, n) > T.range) return '超出航程';
-  if (kind !== 'patrol' && w.t !== 'bmb') return '只有轟炸機能執行攻擊任務';
+  if (kind === 'bomb' && w.t !== 'bmb') return '只有轟炸機能轟炸城市與工業';
   if (kind === 'bomb' && (n >= s.map.P || !atWar(s, w.o, s.prov[n].o))) return '只能轟炸交戰國的省份';
   w.m = { k: kind, n }; return null;
 }
@@ -2101,19 +2271,19 @@ function load(str) {
   for (const n of s.nations) { if (n.party === undefined) { n.party = -1; n.league = -1; n.trust = 0; n.left = {}; } } s.toasts = []; s.battle = {}; s.cover = {}; supply(s); return s;
 }
 
-return { W, H, DAY, YEAR, year, END_DAY, BOARD_H, LAND_H, coastKind, boardHours, landHours, MAX_ORDER_H, TER, UT, BLD, POL, PERS, PRESET, FEAT, SEA, SEASONS, TRAITS, RANKS, LVL_XP, HIRE_COST,
+return { W, H, DAY, YEAR, year, END_DAY, MODES, TW_COUNTY, TW_REGION, LEAGUE_MAX, modeStart, noParty, BOARD_H, LAND_H, coastKind, boardHours, landHours, MAX_ORDER_H, TER, UT, BLD, POL, PERS, PRESET, FEAT, SEA, SEASONS, TRAITS, RANKS, LVL_XP, HIRE_COST,
   season, genOf, hasTr, settled, unitDays, SETTLE_H, GARRISON_MOR, inBattle, atNode, onRoad, cmdStop, armyName, widthAt, defMod, gensOf, genCap, hireGeneral, assignGeneral, unassignGeneral,
   genMap, newGame, step, order, etaHours, dijkstra, pathTo, segHours, canStep,
   declareWar, makePeace, proposePeace, proposeAlly, resolveCapit, queueBuild, cancelBuild, buildCheck,
   cmdSplit, cmdMerge, cmdWing, cmdRebase, cmdEvade, save, load,
-  PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
+  demolish, bridgesOf, bridgeOut, BLOWN_DAYS, BLOWN_H, PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
   rel, atWar, friendly, warsOf, alive, day, provsOf, armyStr, power, vpOf, totalVP, garrison, airSup, dst, log, rnd };
 })();
 if (typeof module !== 'undefined') module.exports = ENG;
 
 </script>
 <script>
-const GAME_VER = {"v": "1.25", "date": "2026/12/15", "notes": ["結束回顧改成電影風格：暗色地形、勢力光暈、鏡頭推進大戰", "平叛變容易", "修正長局可能卡死"]};
+const GAME_VER = {"v": "1.26", "date": "2026/12/15", "notes": ["新模式：縣市對戰、生活圈對戰", "砲兵與炮艦遠程砲擊、飛機飛行動畫、可炸橋炸港", "取消石油、佔領駐軍 3 天即順從、基隆河與河港"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2', K = 9;
@@ -2134,15 +2304,15 @@ let curSlot = 0, saveWarnT = 0;
 function slotMeta(i) {
   const raw = store.get(slotKey(i)); if (!raw) return null;
   let m = null; try { m = JSON.parse(store.get(metaKey(i)) || 'null'); } catch (e) {}
-  if (!m) { try { const s2 = E.load(raw); m = { name: s2.nations[s2.player].name, day: E.day(s2), yr: E.year(s2), diff: s2.diff, at: 0 }; store.set(metaKey(i), JSON.stringify(m)); } catch (e) { m = { name: '無法讀取的存檔', day: 0, bad: 1 }; } }
+  if (!m) { try { const s2 = E.load(raw); m = { name: s2.nations[s2.player].name, day: E.day(s2), yr: E.year(s2), diff: s2.diff, mode: s2.mode || 'party', at: 0 }; store.set(metaKey(i), JSON.stringify(m)); } catch (e) { m = { name: '無法讀取的存檔', day: 0, bad: 1 }; } }
   return m;
 }
 function slotLabel(i, m) { const dt = m.at ? new Date(m.at) : null; return `存檔 ${i + 1}：${esc(m.name)}`; }
-function slotSub(m) { const dt = m.at ? new Date(m.at) : null; return m.bad ? '' : `第 ${m.yr || 1} 年・第 ${m.day} 天・${['簡單', '普通', '困難'][m.diff] || ''}${dt ? `・${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')} 存` : ''}`; }
+function slotSub(m) { const dt = m.at ? new Date(m.at) : null; return m.bad ? '' : `${E.MODES[m.mode || 'party']}・第 ${m.yr || 1} 年・第 ${m.day} 天・${['簡單', '普通', '困難'][m.diff] || ''}${dt ? `・${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')} 存` : ''}`; }
 function saveNow() {
   if (!S || S.over || S.tut) return;
   const ok = store.set(slotKey(curSlot), E.save(S));
-  store.set(metaKey(curSlot), JSON.stringify({ name: me().name, day: E.day(S), yr: E.year(S), diff: S.diff, at: Date.now() }));
+  store.set(metaKey(curSlot), JSON.stringify({ name: me().name, day: E.day(S), yr: E.year(S), diff: S.diff, mode: S.mode || 'party', at: Date.now() }));
   if (!ok && performance.now() - saveWarnT > 60000) { saveWarnT = performance.now(); toast('手機的存檔空間不足，這局沒存到。請回開始畫面刪除用不到的存檔。'); }
 }
 function delSlot(i) { store.del(slotKey(i)); store.del(metaKey(i)); }
@@ -2170,7 +2340,7 @@ function hexA(hex, a) { const r = parseInt(hex.slice(1, 3), 16), g = parseInt(he
 function shade(hex, f) { const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16); const m = v => Math.max(0, Math.min(255, Math.round(v * f))); return `rgb(${m(r)},${m(g)},${m(b)})`; }
 function meter(label, v, col, note) { return `<div class="meter"><div class="lb"><span>${label}</span><b class="num">${Math.round(v)}${note ? ' · ' + note : ''}</b></div><div class="bar"><i style="width:${Math.max(0, Math.min(100, v))}%;background:${col}"></i></div></div>`; }
 const mCol = v => v < 30 ? '#d64933' : v < 50 ? '#e0a83a' : '#68b36f';
-function relName(o) { const r = E.rel(S, S.player, o); const N = S.nations[o]; if (N.master === S.player) return ['傀儡', 'ally']; if (r === 'war') return ['交戰', 'war']; if (S.pm && E.sameBloc(S, S.player, o)) return [me().party >= 0 ? '同黨' : '同互助會', 'ally']; if (r === 'ally') return ['同盟', 'ally']; if (E.hasNap(S, S.player, o)) return ['互不侵犯', 'nap']; if (S.pm && E.sameCamp(S, S.player, o)) return ['同派', '']; return ['和平', '']; }
+function relName(o) { const r = E.rel(S, S.player, o); const N = S.nations[o]; if (N.master === S.player) return ['傀儡', 'ally']; if (r === 'war') return ['交戰', 'war']; if (S.pm && E.sameBloc(S, S.player, o)) return [E.noParty(S) ? '同盟' : me().party >= 0 ? '同黨' : '同互助會', 'ally']; if (r === 'ally') return ['同盟', 'ally']; if (E.hasNap(S, S.player, o)) return ['互不侵犯', 'nap']; if (S.pm && E.sameCamp(S, S.player, o)) return ['同派', '']; return ['和平', '']; }
 function nlink(id, txt) { const N = S.nations[id]; if (!N) return esc(txt || '?'); return `<a class="nl" data-act="nat" data-id="${id}">${esc(txt || N.name)}</a>`; }
 let linkRe = null, linkSig = '';
 function linkify(text) {
@@ -2352,6 +2522,37 @@ function computeVis() {
   for (const w of S.wings) if (w.o === pl && w.m) mark(w.m.n);
 }
 const sx = x => ox + x * z, sy = y => oy + y * z;
+// shells arcing between provinces, and aircraft flying their missions
+function drawFireAndFlight(now) {
+  const M = S.map, seen = n => !vis || vis[n];
+  ctx.save(); ctx.lineCap = 'round';
+  for (const sh of (S.shots || [])) {
+    if (!(sh.o === S.player || seen(sh.t))) continue;
+    const a = M.nodes[sh.f], b = M.nodes[sh.t], x0 = sx(a.lx), y0 = sy(a.ly), x1 = sx(b.lx), y1 = sy(b.ly), d = Math.hypot(x1 - x0, y1 - y0); if (d < 4) continue;
+    const cxp = (x0 + x1) / 2, cyp = (y0 + y1) / 2 - d * 0.38, ph = ((now + (sh.f * 131 + sh.t * 17) % 900) % 900) / 900;
+    ctx.setLineDash([3, 5]); ctx.strokeStyle = sh.o === S.player ? 'rgba(255,235,190,.45)' : 'rgba(255,150,120,.45)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cxp, cyp, x1, y1); ctx.stroke(); ctx.setLineDash([]);
+    const q = (t2, p0, p1, p2) => (1 - t2) * (1 - t2) * p0 + 2 * (1 - t2) * t2 * p1 + t2 * t2 * p2, px = q(ph, x0, cxp, x1), py = q(ph, y0, cyp, y1);
+    ctx.fillStyle = '#fff4d6'; ctx.beginPath(); ctx.arc(px, py, 2.6, 0, 7); ctx.fill();
+    if (ph > 0.82) { const k = (ph - 0.82) / 0.18, r = 4 + k * 12; ctx.fillStyle = `rgba(255,170,70,${0.75 * (1 - k)})`; ctx.beginPath(); ctx.arc(x1 + ((sh.f * 7) % 9) - 4, y1 + ((sh.f * 5) % 7) - 3, r, 0, 7); ctx.fill(); }
+  }
+  const sc = Math.max(0.85, Math.min(1.7, z / 7));
+  for (const w of S.wings) {
+    if (!w.m) continue; const own = w.o === S.player; if (!own && !seen(w.m.n) && !seen(w.b)) continue;
+    const a = M.nodes[w.b], b = M.nodes[w.m.n], P2 = 7000, f = ((now + w.id * 1777) % P2) / P2, bx = sx(a.lx), by = sy(a.ly), tx = sx(b.lx), ty = sy(b.ly);
+    const strike = w.m.k !== 'patrol', R = (strike ? 10 : 18) * sc, outE = strike ? 0.3 : 0.25, backS = strike ? 0.62 : 0.8;
+    let x, y, hd;
+    if (f < outE) { const k = f / outE; x = bx + (tx - bx) * k; y = by + (ty - by) * k; hd = Math.atan2(ty - by, tx - bx); }
+    else if (f < backS) { const k = (f - outE) / (backS - outE), ang = k * Math.PI * 2 * (strike ? 1.4 : 1.6) + w.id; x = tx + Math.cos(ang) * R; y = ty + Math.sin(ang) * R * 0.7; hd = ang + Math.PI / 2; }
+    else { const k = (f - backS) / (1 - backS); x = tx + (bx - tx) * k; y = ty + (by - ty) * k; hd = Math.atan2(by - ty, bx - tx); }
+    if (strike && f > outE && f < backS && Math.sin(f * 90) > 0.6) { ctx.fillStyle = 'rgba(255,200,90,.55)'; ctx.beginPath(); ctx.arc(tx + Math.cos(f * 40) * R * 0.5, ty + Math.sin(f * 33) * R * 0.4, 5 * sc, 0, 7); ctx.fill(); }
+    ctx.strokeStyle = 'rgba(240,248,255,.35)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - Math.cos(hd) * 16 * sc, y - Math.sin(hd) * 16 * sc); ctx.stroke();
+    ctx.save(); ctx.translate(x, y); ctx.rotate(hd); const k2 = sc * (w.t === 'bmb' ? 1.3 : 1);
+    ctx.beginPath(); ctx.moveTo(7 * k2, 0); ctx.lineTo(1 * k2, -1.2 * k2); ctx.lineTo(-1 * k2, -6 * k2); ctx.lineTo(-3 * k2, -6 * k2); ctx.lineTo(-2.2 * k2, -1.2 * k2); ctx.lineTo(-5.5 * k2, -1 * k2); ctx.lineTo(-7 * k2, -3 * k2); ctx.lineTo(-7.6 * k2, -3 * k2); ctx.lineTo(-7 * k2, 0);
+    ctx.lineTo(-7.6 * k2, 3 * k2); ctx.lineTo(-7 * k2, 3 * k2); ctx.lineTo(-5.5 * k2, 1 * k2); ctx.lineTo(-2.2 * k2, 1.2 * k2); ctx.lineTo(-3 * k2, 6 * k2); ctx.lineTo(-1 * k2, 6 * k2); ctx.lineTo(1 * k2, 1.2 * k2); ctx.closePath();
+    ctx.fillStyle = S.nations[w.o].color; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = own ? '#fff' : 'rgba(0,0,0,.75)'; ctx.stroke(); ctx.restore();
+  }
+  ctx.restore();
+}
 function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 function star(c, x, y, r) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad); } c.closePath(); }
 function armyGlyph(a) { if (a.navy) return a.u.some(u => u.t === 'cv') ? '航' : a.u.some(u => u.t === 'bb') ? '戰' : a.u.every(u => u.t === 'sub') ? '潛' : a.u.every(u => u.t === 'gb') ? '炮' : '艦'; const cnt = {}; a.u.forEach(u => cnt[u.t] = (cnt[u.t] || 0) + 1); const wt = { tank: 1.6, mech: 1.3, heli: 1.25, art: 1, inf: 1, mar: 1.05, aa: 0.9, gue: 1, scout: 0.5 }; let best = 'inf', bv = -1; for (const t in wt) { const v = (cnt[t] || 0) * wt[t]; if (v > bv) { bv = v; best = t; } } return E.UT[best].g; }
@@ -2439,6 +2640,7 @@ function draw(now) {
     ctx.fillStyle = '#fff'; ctx.font = '700 11px "Noto Sans TC",sans-serif'; ctx.fillText('空' + l.length, x, y + 0.5);
     tokens.push({ x: x - 17, y: y - 11, w: 34, h: 22, kind: 'air', node: +k });
   }
+  drawFireAndFlight(now);
   if (S.tut && tutRing >= 0 && !modalOpen) {
     const n = M.nodes[tutRing], x = sx(n.lx), y = sy(n.ly), p2 = 0.5 + 0.5 * Math.sin(now / 260), r0 = 26 + p2 * 10;
     ctx.beginPath(); ctx.arc(x, y, r0, 0, 7); ctx.fillStyle = `rgba(255,154,46,${0.1 + p2 * 0.12})`; ctx.fill();
@@ -2483,7 +2685,7 @@ function provIcons(p) {
   const P = S.prov[p], nd = S.map.nodes[p], r = [];
   if (P.b.fac) r.push({ k: 'fac' }); if (P.b.rec) r.push({ k: P.b.rec >= 2 ? 'rec2' : 'rec', n: P.b.rec });
   if (P.b.fort) r.push({ k: 'fort', n: P.b.fort }); if (P.b.port) r.push({ k: 'port' }); if (P.b.air) r.push({ k: 'air' });
-  if (P.b.prop) r.push({ k: 'prop' }); if (P.b.ref) r.push({ k: 'ref' }); if (nd.oil) r.push({ k: 'oil' }); if (nd.feat.includes('pass')) r.push({ k: 'pass' });
+  if (P.b.prop) r.push({ k: 'prop' });  if (nd.feat.includes('pass')) r.push({ k: 'pass' });
   return r;
 }
 const ico = (k, sz) => ICONURL[k] ? `<img src="${ICONURL[k]}" width="${sz || 18}" height="${sz || 18}" alt="" style="vertical-align:-4px;margin-right:4px">` : '';
@@ -2566,9 +2768,10 @@ function doMode(n) {
   const m = mode;
   if (m.type === 'move') {
     const a = S.armies.find(x => x.id === m.id); if (!a) { setMode(null); return; }
-    const r = E.order(S, a, n);
+    const from = a.node, r = E.order(S, a, n);
     if (!r.ok) { toast(r.err); return; }
     setMode(null); toast(`${nodeName(n)}：預計 ${gameTime(r.hours)}後抵達（現在速度約 ${realTime(r.hours)}）`); openSheet(true);
+    if (!a.navy) abandonCheck(from);
   } else if (m.type === 'wing') {
     const w = S.wings.find(x => x.id === m.id); if (!w) { setMode(null); return; }
     const err = E.cmdWing(S, w, m.k, n); if (err) { toast(err); return; } setMode(null); toast(`任務指派：${nodeName(n)}`);
@@ -2587,7 +2790,7 @@ function renderHud() {
   const N = me(); $('hFlag').style.background = N.color; $('hName').textContent = N.name;
   const d = E.day(S), h = S.t % 24;
   const r = (lab, v, i) => `<span class="res">${lab} <b>${fmt(v)}</b><i class="${i >= 0 ? 'up' : 'dn'}">${i >= 0 ? '+' : ''}${(Math.round(i * 10) / 10)}</i></span>`;
-  $('hRes').innerHTML = r('金錢', N.money, N.inc[0]) + r('鋼鐵', N.steel, N.inc[1]) + r('石油', N.oil, N.inc[2]) + r('人力', N.mp, N.inc[3]);
+  $('hRes').innerHTML = r('金錢', N.money, N.inc[0]) + r('鋼鐵', N.steel, N.inc[1]) +  r('人力', N.mp, N.inc[3]);
   const mine = E.provsOf(S, S.player); const avgM = mine.length ? mine.reduce((v, p) => v + S.prov[p].m, 0) / mine.length : 0;
   const vp = E.vpOf(S, S.player), tv = E.totalVP(S);
   $('hStat').innerHTML = `<span><b>第 ${d} 天</b> ${String(h).padStart(2, '0')} 時 · <b>第 ${E.year(S)} 年${E.SEASONS[E.season(S)].name}</b></span><span>穩定 <b class="${N.stab < 25 ? 'badc' : ''}">${Math.round(N.stab)}</b></span><span>戰支 <b>${Math.round(N.ws)}</b></span><span>滿意 <b class="${avgM < 35 ? 'warnc' : ''}">${Math.round(avgM)}</b></span><span>點數 <b>${pct(vp / tv * 100)}</b></span>${S.pm ? (N.party >= 0 ? `<span>黨信任 <b class="${N.trust < 30 ? 'badc' : ''}">${Math.round(N.trust)}</b></span>` : `<span><b>${N.league >= 0 ? esc(S.leagues[N.league].name) : '無黨籍'}</b></span>`) + (S.aidReq.length ? `<span class="badc">求援 ${S.aidReq.length}</span>` : '') : ''}`;
@@ -2676,10 +2879,10 @@ function paneSel() {
   if (sel.kind === 'air') {
     const ws = S.wings.filter(w => w.b === sel.node); if (!ws.length) { sel = null; return paneSel(); }
     const mt = w => !w.m ? '待命（在基地休整）' : (w.m.k === 'patrol' ? '巡邏 ' : w.m.k === 'attack' ? '攻擊部隊 ' : '轟炸 ') + esc(nodeName(w.m.n));
-    return `<h3>${esc(nodeName(sel.node))} 機場</h3><p class="sub">戰鬥機巡邏可取得制空權（戰鬥 +20%），轟炸機可攻擊部隊或轟炸工業。</p>` + ws.map(w => {
+    return `<h3>${esc(nodeName(sel.node))} 機場</h3><p class="sub">戰鬥機可以巡邏奪取制空權（戰鬥 +20%），也能攻擊地面部隊；轟炸機一樣能巡邏空戰，還能攻擊部隊或轟炸城市與工業。</p>` + ws.map(w => {
       const N = S.nations[w.o], own = w.o === S.player, T = E.UT[w.t];
       return `<div class="row"><span class="dot" style="background:${N.color}"></span><div class="gr"><b>${T.name}</b> <span class="num">${pct(w.hp / T.hp * 100)}</span><small>${own ? mt(w) + ` · 航程 ${T.range}` : esc(N.name)}</small>
-      ${own ? `<div class="btns" style="margin:6px 0 0"><button class="btn" data-act="wpat" data-id="${w.id}">巡邏</button>${w.t === 'bmb' ? `<button class="btn" data-act="watk" data-id="${w.id}">攻擊部隊</button><button class="btn" data-act="wbmb" data-id="${w.id}">轟炸</button>` : ''}<button class="btn" data-act="wreb" data-id="${w.id}">轉場</button><button class="btn" data-act="wstop" data-id="${w.id}" ${w.m ? '' : 'disabled'}>收回</button></div>` : ''}</div></div>`;
+      ${own ? `<div class="btns" style="margin:6px 0 0"><button class="btn" data-act="wpat" data-id="${w.id}">巡邏</button><button class="btn" data-act="watk" data-id="${w.id}">攻擊部隊</button>${w.t === 'bmb' ? `<button class="btn" data-act="wbmb" data-id="${w.id}">轟炸</button>` : ''}<button class="btn" data-act="wreb" data-id="${w.id}">轉場</button><button class="btn" data-act="wstop" data-id="${w.id}" ${w.m ? '' : 'disabled'}>收回</button></div>` : ''}</div></div>`;
     }).join('');
   }
   if (sel.kind === 'sea') {
@@ -2691,19 +2894,21 @@ function paneSel() {
   const T = E.TER[nd.terr], y = provYield(p);
   const occ = P.c !== P.o ? `（佔領區，原屬 ${esc(S.nations[P.c] ? S.nations[P.c].name : '?')}）` : '';
   let h = `<h3><span class="dot" style="background:${N.color}"></span>${esc(nd.name)}</h3>
-  <p class="sub">${T.name}${nd.city ? '・城市' : ''}${P.b.port ? '・港口' : ''}${nd.oil ? '・油田' : ''} · ${{ cold: '寒帶', temp: '溫帶', hot: '熱帶' }[nd.clim] || ''} · ${nlink(P.o)}${occ} · 勝利點數 ${nd.vp}${N.cap === p ? ' · 首都' : ''}</p>`;
+  <p class="sub">${T.name}${nd.city ? '・城市' : ''}${P.b.port ? '・港口' : ''} · ${{ cold: '寒帶', temp: '溫帶', hot: '熱帶' }[nd.clim] || ''} · ${nlink(P.o)}${occ} · 勝利點數 ${nd.vp}${N.cap === p ? ' · 首都' : ''}</p>`;
   h += `<div class="terr"><b>${ico('t_' + nd.terr, 18)}${T.name}</b> 行軍 ×${T.mv} · 防禦 ×${E.defMod(S, p).toFixed(2)} · 戰場寬度 ${E.widthAt(S.map, p)}<small>${T.d}</small><small>守軍在這裡受到的傷害約為攻方的 ${Math.round(6 / (6 + 5 * E.defMod(S, p)) * E.DEF_BASE / (6 / 11) * 100)}%（步兵對步兵）</small>${nd.feat.map(f => `<small><b>${E.FEAT[f].name}</b> ${E.FEAT[f].d}</small>`).join('')}${seasonNote(nd)}</div>`;
   h += meter('滿意度', P.m, mCol(P.m), P.m < 30 ? '有叛亂風險' : '');
   if (S.armies.some(a => a.node === p && a.o === P.o && !a.navy && E.atNode(a))) h += `<p class="sub" style="margin:-2px 0 6px">有駐軍：滿意度 +${E.GARRISON_MOR}</p>`;
   if (P.c !== P.o) h += meter('抵抗', P.rs, P.rs > 50 ? '#d64933' : '#e0a83a', P.rs > 50 ? '可能破壞或起義' : '') + meter('順從（80 同化）', P.cp, '#68b36f');
-  if (ally) h += `<p class="sub num">每天產出：金 ${y[0].toFixed(1)} · 鋼 ${y[1].toFixed(1)} · 油 ${y[2].toFixed(1)} · 人 ${y[3].toFixed(1)}</p>`;
-  h += `<div class="chips">${Object.keys(E.BLD).map(k => `<span class="chip ${P.b[k] ? '' : 'off'}">${ico(k === 'rec' && P.b.rec >= 2 ? 'rec2' : k, 16)}${E.BLD[k].name}${(k === 'fort' || k === 'rec') && P.b[k] ? ' Lv' + P.b[k] : ''}</span>`).join('')}</div>`;
+  if (ally) h += `<p class="sub num">每天產出：金 ${y[0].toFixed(1)} · 鋼 ${y[1].toFixed(1)} · 人 ${y[3].toFixed(1)}${S.pv ? ` · 人口 ${S.pv[p]} 萬` : ''}</p>`;
+  h += `<div class="chips">${Object.keys(E.BLD).filter(k => !E.BLD[k].hidden).map(k => `<span class="chip ${P.b[k] ? '' : 'off'}">${ico(k === 'rec' && P.b.rec >= 2 ? 'rec2' : k, 16)}${E.BLD[k].name}${(k === 'fort' || k === 'rec') && P.b[k] ? ' Lv' + P.b[k] : ''}</span>`).join('')}</div>`;
   const here = S.armies.filter(a => a.node === p && vis[p]);
   if (here.length) h += `<div class="sec">駐紮部隊</div>` + here.map(a => `<div class="row"><span class="dot" style="background:${S.nations[a.o].color}"></span><div class="gr">${esc(S.nations[a.o].name)} ${a.navy ? '艦隊' : '第 ' + a.id + ' 軍'} · ${a.u.length} 單位<small>${armyStatus(a)}</small></div><button class="btn" data-act="pick" data-id="${a.id}">選取</button></div>`).join('');
   if (own) {
     if (P.q.length) h += `<div class="sec">生產佇列</div>` + P.q.map((q, i) => { const name = q.k === 'u' ? E.UT[q.t].name : E.BLD[q.t].name; const done = 1 - q.l / Math.max(q.l, q.L); return `<div class="q"><span>${name}</span><div class="bar"><i style="width:${i === 0 ? Math.round(done * 100) : 0}%;background:#68b36f"></i></div><span class="num">${q.l} 天</span><button data-act="qx" data-i="${i}" aria-label="取消">×</button></div>`; }).join('');
     h += `<div class="sec">生產部隊</div><div class="grid">` + Object.keys(E.UT).filter(t => !E.UT[t].nobuild).map(t => { const U = E.UT[t], err = E.buildCheck(S, S.player, p, 'u', t); return `<button class="card" data-act="bu" data-t="${t}" ${err ? 'disabled' : ''}><b>${U.name}</b><small>${costTxt(U.cost)} · ${E.unitDays(S, p, t)} 天</small><small>${err ? esc(err) : U.air ? '攻' + U.atk + ' 航程' + U.range : '攻' + U.atk + ' 防' + U.def + ' 速' + U.spd}</small>${U.desc ? `<small>${esc(U.desc)}</small>` : ''}</button>`; }).join('') + `</div>`;
-    h += `<div class="sec">建造</div><div class="grid">` + Object.keys(E.BLD).map(k => { const B = E.BLD[k], err = E.buildCheck(S, S.player, p, 'b', k); return `<button class="card" data-act="bb" data-t="${k}" ${err ? 'disabled' : ''}><b>${ico(k, 18)}${B.name}</b><small>${costTxt(B.cost)} · ${B.days} 天</small><small>${err ? esc(err) : esc(B.desc)}</small></button>`; }).join('') + `</div>`;
+    h += `<div class="sec">建造</div><div class="grid">` + Object.keys(E.BLD).filter(k => !E.BLD[k].hidden).map(k => { const B = E.BLD[k], err = E.buildCheck(S, S.player, p, 'b', k); return `<button class="card" data-act="bb" data-t="${k}" ${err ? 'disabled' : ''}><b>${ico(k, 18)}${B.name}</b><small>${costTxt(B.cost)} · ${B.days} 天</small><small>${err ? esc(err) : esc(B.desc)}</small></button>`; }).join('') + `</div>`;
+    { const br = E.bridgesOf(S, p), brUp = br.filter(j => !E.bridgeOut(S, p, j)), warNow = E.warsOf(S, S.player).length > 0;
+      if ((br.length || P.b.port) && warNow) h += `<div class="sec">焦土</div><p class="sub">撤退前可以炸掉，讓敵軍追不上、拿不到。${br.length ? `橋樑通往 ${br.map(j => esc(nodeName(j)) + (E.bridgeOut(S, p, j) ? '（已炸）' : '')).join('、')}。` : ''}</p><div class="btns">${brUp.length ? `<button class="btn red" data-act="blow" data-t="bridge" data-id="${p}">炸毀橋樑</button>` : ''}${P.b.port ? `<button class="btn red" data-act="blow" data-t="port" data-id="${p}">炸毀港口</button>` : ''}</div>`; }
   } else {
     h += `<div class="btns"><button class="btn" data-act="todip">外交：${esc(N.name)}</button></div>`;
   }
@@ -2776,14 +2981,12 @@ function paneNat() {
   const vp = E.vpOf(S, S.player), tv = E.totalVP(S);
   const land = S.armies.filter(a => a.o === S.player && !a.navy).reduce((v, a) => v + a.u.length, 0), navy = S.armies.filter(a => a.o === S.player && a.navy).reduce((v, a) => v + a.u.length, 0), air = S.wings.filter(w => w.o === S.player).length;
   const risky = mine.filter(p => S.prov[p].m < 35 || (S.prov[p].c !== S.player && S.prov[p].rs > 45));
-  return `<h3><span class="dot" style="background:${N.color}"></span>${esc(N.name)}</h3><p class="sub">${S.pm ? `${ptag(S.player)} 首領 ${esc(N.leader)}（虛構）· ${esc(N.desc)}<br>勝利點數 ${vp} / ${tv}（${pct(vp / tv * 100)}）· 同一黨或互助會合計達 ${Math.round(E.WIN_SHARE * 100)}% 並維持 ${E.HOLD_DAYS} 天即全體勝利，否則第 ${E.END_DAY} 天比點數最多的黨` : `勝利點數 ${vp} / ${tv}（${pct(vp / tv * 100)}）· 達到 50% 立即獲勝，否則第 ${E.END_DAY} 天比排名`}</p>
+  return `<h3><span class="dot" style="background:${N.color}"></span>${esc(N.name)}</h3><p class="sub">${E.noParty(S) ? `首領 ${esc(N.leader)}（虛構）· ${esc(N.desc)}<br>控制人口 ${vp} 萬 / ${Math.round(tv)} 萬（${pct(vp / tv * 100)}）· 同盟合計達 ${Math.round(E.WIN_SHARE * 100)}% 並維持 ${E.HOLD_DAYS} 天即獲勝，否則第 ${E.END_DAY} 天比人口最多的同盟` : S.pm ? `${ptag(S.player)} 首領 ${esc(N.leader)}（虛構）· ${esc(N.desc)}<br>勝利點數 ${vp} / ${tv}（${pct(vp / tv * 100)}）· 同一黨或互助會合計達 ${Math.round(E.WIN_SHARE * 100)}% 並維持 ${E.HOLD_DAYS} 天即全體勝利，否則第 ${E.END_DAY} 天比點數最多的黨` : `勝利點數 ${vp} / ${tv}（${pct(vp / tv * 100)}）· 達到 50% 立即獲勝，否則第 ${E.END_DAY} 天比排名`}</p>
   ${meter('國家穩定度', N.stab, mCol(N.stab), N.stab < 20 ? '可能爆發內戰' : '')}<p class="sub">影響全國產量。開戰、首都失守、破產會降低；和平與勝利會提高。</p>
   ${meter('戰爭支持度', N.ws, '#c9a14a')}<p class="sub">影響徵兵與戰力。太低時首都失守就會投降。被侵略時會上升，被轟炸、損失部隊會下降。</p>
   ${meter('平均滿意度', avgM, mCol(avgM))}
-  <table class="t num"><tr><td>每日收入</td><td class="r">${N.gross.toFixed(1)} 金</td></tr><tr><td>部隊維持費</td><td class="r">−${N.upk.toFixed(1)} 金</td></tr><tr><td>淨收支</td><td class="r">金 ${N.inc[0]} · 鋼 ${N.inc[1]} · 油 ${N.inc[2]} · 人 ${N.inc[3]}</td></tr><tr><td>軍力</td><td class="r">陸軍 ${land} · 艦艇 ${navy} · 飛機 ${air}</td></tr></table>
-  ${N.nofuel ? '<p class="badc">石油耗盡！坦克、艦艇、飛機戰力剩 70%。</p>' : ''}
-  <div class="sec">石油</div><p class="sub">目前 ${Math.floor(N.oil)}，每天 ${N.inc[2] >= 0 ? '+' : ''}${N.inc[2]}。來源：油田、每座港口 +0.6（進口）、煉油廠 +3、黨大會配給，也可以用金錢向國際市場購買（每單位 ${E.OIL_PRICE} 金錢）。步兵、砲兵、陸戰隊和偵查兵完全不用油。</p>
-  <div class="btns"><button class="btn" data-act="oil" data-n="20" ${N.money < 20 * E.OIL_PRICE ? 'disabled' : ''}>買 20 石油（${20 * E.OIL_PRICE} 金）</button><button class="btn" data-act="oil" data-n="50" ${N.money < 50 * E.OIL_PRICE ? 'disabled' : ''}>買 50 石油（${50 * E.OIL_PRICE} 金）</button></div>${N.broke ? '<p class="badc">國庫赤字！滿意度與穩定度下降。</p>' : ''}
+  <table class="t num"><tr><td>每日收入</td><td class="r">${N.gross.toFixed(1)} 金</td></tr><tr><td>部隊維持費</td><td class="r">−${N.upk.toFixed(1)} 金</td></tr><tr><td>淨收支</td><td class="r">金 ${N.inc[0]} · 鋼 ${N.inc[1]} · 人 ${N.inc[3]}</td></tr><tr><td>軍力</td><td class="r">陸軍 ${land} · 艦艇 ${navy} · 飛機 ${air}</td></tr></table>
+  ${N.broke ? '<p class="badc">國庫赤字！滿意度與穩定度下降。</p>' : ''}
   <div class="sec">佔領政策</div><div class="seg">${Object.keys(E.POL).map(k => `<button data-act="pol" data-t="${k}" class="${N.policy === k ? 'on' : ''}">${E.POL[k].name}</button>`).join('')}</div><p class="sub">${esc(E.POL[N.policy].desc)}</p>
   <div class="sec">需要注意的省份</div>${risky.length ? risky.map(p => `<div class="row"><div class="gr">${esc(nodeName(p))}<small>滿意 ${Math.round(S.prov[p].m)}${S.prov[p].c !== S.player ? ' · 抵抗 ' + Math.round(S.prov[p].rs) : ''} · 駐軍 ${Math.round(E.garrison(S, p, S.player))}</small></div><button class="btn" data-act="goto" data-id="${p}">查看</button></div>`).join('') : '<p class="hint">目前沒有高風險省份。</p>'}
   <details><summary>玩法說明</summary><ul>
@@ -2792,14 +2995,17 @@ function paneNat() {
   <li>攻下敵國首都，你所有省份滿意度 +10；對方戰爭支持度太低就會投降，可以吞併或扶植傀儡。</li>
   <li>穩定度低於 20 可能爆發內戰，國家分裂。</li>
   <li>渡海：陸軍可以從任何自己的海岸下海。港口上下船各 10 小時；沒有港口要準備很久：下海 30 小時、登陸 24 小時（登陸海灘 20／14 小時）。陸戰隊到哪裡都只要 4～6 小時。在海上的陸軍很脆弱，最好有艦隊護航。</li>
-  <li>補給：離己方城市或港口超過 5 格的部隊會補給中斷；己方港口附近兩片海域內的海岸也能靠海運補給。坦克、艦艇、飛機每天消耗石油。</li>
+  <li>補給：離己方城市或港口超過 5 格的部隊會補給中斷；己方港口附近兩片海域內的海岸也能靠海運補給。</li>
   <li>補給中斷、凍傷、疫病、酷熱會讓部隊每天損失兵力，但最低只會降到 25%，不會因此全滅。部隊方塊右上角出現橘色驚嘆號就是正在損耗。</li>
-  <li>地圖圖示：省份名稱旁的小圖示代表工廠、招募站、要塞、港口、機場、宣傳站、油田與隘口，右下角數字是等級；縮小地圖時只顯示前幾個，放大後顯示全部。</li>
+  <li>地圖圖示：省份名稱旁的小圖示代表工廠、招募站、要塞、港口、機場、宣傳站與隘口，右下角數字是等級；縮小地圖時只顯示前幾個，放大後顯示全部。</li>
   <li>招募站：每級每天人力 +2，陸軍訓練時間縮短 30%（Lv2 縮短 50%）。佔領區要有招募站才能徵兵；Lv2 可以同時進行兩項生產。地圖上的小旗子就是招募站（金色是 Lv2）。各國首都開局就有一座。</li>
   <li>駐紮：部隊在己方領土停留滿 3 天就會熟悉當地，不再缺糧，也不受疫病、凍傷與酷熱影響。只要有部隊駐紮，當地滿意度就會 +8。</li>
   <li>遭遇戰：陸軍在同一條路上與敵軍相遇（迎面或追上）會停下來交戰，雙方都沒有地形與要塞加成。按「撤退」可以退回出發的省份。行軍途中改變目的地，部隊會從目前位置轉向，不會瞬間跳回。</li>
   <li>防守優勢：守在己方省份的部隊受到的傷害少 20%，再依地形、城市、要塞與隘口加成，但總加成最多 2 倍，沒有攻不下的地方。平地上兵力相當時守方通常守得住，攻方大約要 1.5 倍兵力才穩贏；有要塞的城市或山區要更多。路上的遭遇戰沒有防守加成。</li>
-  <li>石油：港口每天 +0.6、煉油廠（城市或港口可蓋）每天 +3、黨大會也會配給，還能在「國家」分頁用金錢購買。缺油時坦克、艦艇、飛機戰力剩 70%。</li>
+  <li>遠程砲擊：砲兵、炮艦和戰艦會自動砲擊相鄰省份裡的敵軍（地圖上會看到砲彈弧線），不用進去打也能削弱守軍；部隊在行軍或自己正在交戰時不會砲擊。</li>
+  <li>空軍：戰鬥機可以巡邏奪取制空權，也能攻擊地面部隊；轟炸機一樣能巡邏空戰，還能攻擊部隊或轟炸城市與工業。出任務的飛機會在地圖上飛行。</li>
+  <li>焦土：在自己的省份可以炸毀橋樑（${E.BLOWN_DAYS} 天內過河多花 ${E.BLOWN_H} 小時，敵我都一樣）或炸毀港口，讓追兵拿不到。撤出受威脅的省份時也會問你要不要炸。</li>
+  <li>佔領：打下的省份抵抗很低；只要有部隊駐守，大約一隊兵駐 3 天（兩隊 2 天）就會順從，變成核心領土。</li>
   <li>迴避部隊：全由偵查兵、直升機、游擊隊或機械化組成的部隊，可以隨時直接脫離戰鬥（下移動命令就立刻撤走，不會被追打）；設成「避戰」時敵軍一進到同一省就會自動撤往相鄰的己方省份，在路上也不會被偵查兵攔下。</li>
   <li>河道：炮艦與驅逐艦組成的艦隊可以從河口沿河開進內陸，在河邊省份參戰；戰艦、航母、潛艇吃水太深進不去。</li>
   <li>點任何國家的名字（外交、紀錄、省份、部隊面板都可以）就能查看它：地圖會用黃框框出它全部的領土，面板列出它所有的部隊。</li>
@@ -2821,7 +3027,7 @@ function paneDip() {
   const others = E.alive(S).filter(n => n.id !== S.player).sort((a, b) => S.pm ? ((gk(a) > gk(b)) - (gk(a) < gk(b)) || E.vpOf(S, b.id) - E.vpOf(S, a.id)) : E.vpOf(S, b.id) - E.vpOf(S, a.id));
   const myP = E.power(S, S.player, false) || 1;
   let lastG = '';
-  return `<p class="sub">${S.pm ? '宣戰會讓穩定度 −2；只有退黨後攻擊原本同黨的國家才算無正當理由宣戰，穩定度 −8。同黨、同互助會不能互相宣戰；不同陣營的軍隊不能通過彼此領土。被攻擊時，同黨與盟友會收到求援，自己決定要不要參戰。' : '無正當理由宣戰會讓穩定度 −8。盟友會在你被攻擊時參戰。'}</p>` + others.map(n => {
+  return `<p class="sub">${E.noParty(S) ? '宣戰會讓穩定度 −2。同盟成員不能互相宣戰；不同同盟的軍隊不能通過彼此領土。被攻擊時，同盟會收到求援。' : S.pm ? '宣戰會讓穩定度 −2；只有退黨後攻擊原本同黨的國家才算無正當理由宣戰，穩定度 −8。同黨、同互助會不能互相宣戰；不同陣營的軍隊不能通過彼此領土。被攻擊時，同黨與盟友會收到求援，自己決定要不要參戰。' : '無正當理由宣戰會讓穩定度 −8。盟友會在你被攻擊時參戰。'}</p>` + others.map(n => {
     let head = ''; if (S.pm) { const g = E.groupOf(S, n.id); if (g !== lastG) { lastG = g; head = `<div class="sec">${esc(g[0] === 'n' ? '無黨籍' : E.groupName(S, g))}</div>`; } }
     const [rl, cls] = relName(n.id), war = E.atWar(S, S.player, n.id), ally = E.friendly(S, S.player, n.id), ratio = E.power(S, n.id, false) / myP;
     const pup = n.master >= 0 ? `（${esc(S.nations[n.master].name)}的傀儡）` : '';
@@ -2835,11 +3041,11 @@ function helpSection() {
   const foes = E.warsOf(S, S.player); if (!foes.includes(uiVs)) uiVs = foes.length ? foes[0] : -1;
   const M = S.map, adjTo = (c, e) => { for (let p = 0; p < M.P; p++) if (S.prov[p].o === c && M.nodes[p].adj.some(j => j < M.P && S.prov[j].o === e)) return true; return false; };
   const fr = E.alive(S).filter(n => n.id !== S.player && E.friendly(S, S.player, n.id));
-  if (!fr.length) return `<div class="sec">向盟友求援</div><p class="hint">你目前沒有同黨、互助會或盟友可以求援。</p>`;
+  if (!fr.length) return `<div class="sec">向盟友求援</div><p class="hint">${E.noParty(S) ? '你目前沒有同盟可以求援。' : '你目前沒有同黨、互助會或盟友可以求援。'}</p>`;
   fr.sort((a, b) => (uiVs >= 0 ? adjTo(b.id, uiVs) - adjTo(a.id, uiVs) : 0) || E.power(S, b.id, false) - E.power(S, a.id, false));
   const myP = E.power(S, S.player, false) || 1, d = E.day(S);
   const cd = (n, k) => { const l = n.helpAsk && n.helpAsk[k + ':' + S.player]; return l !== undefined && d - l < 10 ? 10 - (d - l) : 0; };
-  let h = `<div class="sec">向盟友求援</div><p class="sub">請同黨、同互助會或盟友<b>派兵</b>（部隊會交給你指揮）或<b>參戰</b>。每個國家每種請求 10 天只能問一次；離敵人近、自己沒在打仗的國家比較願意幫忙。</p>`;
+  let h = `<div class="sec">向盟友求援</div><p class="sub">請${E.noParty(S) ? '同盟' : '同黨、同互助會或盟友'}<b>派兵</b>（部隊會交給你指揮）或<b>參戰</b>。每個國家每種請求 10 天只能問一次；離敵人近、自己沒在打仗的國家比較願意幫忙。</p>`;
   if (foes.length) h += `<div class="chips">${foes.map(e => `<button class="chip tog ${e === uiVs ? 'on' : ''}" data-act="vs" data-id="${e}">對抗 ${esc(S.nations[e].name)}</button>`).join('')}</div>`;
   else h += `<p class="hint">你目前沒有交戰，只能請求派兵。</p>`;
   const pend = (S.reinf || []).filter(r => r.o === S.player);
@@ -2852,16 +3058,17 @@ function helpSection() {
 function paneParty() {
   const N = me(), d = E.day(S), next = E.CONGRESS_DAYS.find(x => x >= d), tv = E.totalVP(S);
   const g = {}; for (const n of E.alive(S)) { const k = E.groupOf(S, n.id); g[k] = (g[k] || 0) + E.vpOf(S, n.id); }
-  const board = Object.keys(g).sort((a, b) => g[b] - g[a]).slice(0, 6).map(k => { const col = k[0] === 'p' ? E.PARTIES[+k.slice(1)].color : '#7a6f64'; return `<div class="meter"><div class="lb"><span>${esc(E.groupName(S, k))}${k === E.groupOf(S, S.player) ? '（你）' : ''}</span><b class="num">${pct(g[k] / tv * 100)}</b></div><div class="bar"><i style="width:${Math.min(100, g[k] / tv * 100 / E.WIN_SHARE)}%;background:${col}"></i></div></div>`; }).join('');
+  const board = Object.keys(g).sort((a, b) => g[b] - g[a]).slice(0, 6).map(k => { const col = k[0] === 'p' ? E.PARTIES[+k.slice(1)].color : k[0] === 'n' ? S.nations[+k.slice(1)].color : k[0] === 'l' && S.leagues[+k.slice(1)] ? S.nations[S.leagues[+k.slice(1)].f].color : '#7a6f64'; return `<div class="meter"><div class="lb"><span>${esc(E.groupName(S, k))}${k === E.groupOf(S, S.player) ? '（你）' : ''}</span><b class="num">${pct(g[k] / tv * 100)}</b></div><div class="bar"><i style="width:${Math.min(100, g[k] / tv * 100 / E.WIN_SHARE)}%;background:${col}"></i></div></div>`; }).join('');
   const aid = S.aidReq.map((r, i) => `<div class="row"><div class="gr"><b>${nlink(r.from)}</b> 遭到 <b>${nlink(r.vs)}</b> 攻擊<small>第 ${r.d} 天求援，6 天內有效${E.sameCamp(S, S.player, r.vs) ? ' · 對方是同派政黨，參戰會違反黨規' : ''}</small><div class="btns" style="margin:6px 0 0"><button class="btn red" data-act="aidy" data-i="${i}">參戰</button><button class="btn" data-act="aidn" data-i="${i}">婉拒</button></div></div></div>`).join('');
-  const mem = (pred) => E.alive(S).filter(pred).sort((a, b) => E.vpOf(S, b.id) - E.vpOf(S, a.id)).map(n => `<div class="row"><span class="dot" style="background:${n.color}"></span><div class="gr">${nlink(n.id)}${n.id === S.player ? '（你）' : ''}<small>勝利點數 ${E.vpOf(S, n.id)} · 交戰 ${E.warsOf(S, n.id).length} 國${n.party >= 0 ? ' · 信任 ' + Math.round(n.trust) : ''}</small></div><button class="btn" data-act="gocap" data-id="${n.id}">看首都</button></div>`).join('');
+  const mem = (pred) => E.alive(S).filter(pred).sort((a, b) => E.vpOf(S, b.id) - E.vpOf(S, a.id)).map(n => `<div class="row"><span class="dot" style="background:${n.color}"></span><div class="gr">${nlink(n.id)}${n.id === S.player ? '（你）' : ''}<small>${E.noParty(S) ? `人口 ${E.vpOf(S, n.id)} 萬` : `勝利點數 ${E.vpOf(S, n.id)}`} · 交戰 ${E.warsOf(S, n.id).length} 國${n.party >= 0 ? ' · 信任 ' + Math.round(n.trust) : ''}</small></div><button class="btn" data-act="gocap" data-id="${n.id}">看首都</button></div>`).join('');
+  if (E.noParty(S)) return paneAlliance(N, board, aid, mem);
   let h = `<div class="sec">各陣營勝利點數（${Math.round(E.WIN_SHARE * 100)}% 並維持 ${E.HOLD_DAYS} 天即全體勝利）</div>${board}${S.dom ? `<p class="note"><b>${esc(E.groupName(S, S.dom.g))}</b> 已控制 ${Math.round(E.WIN_SHARE * 100)}%，第 ${S.dom.since + E.HOLD_DAYS} 天仍維持就獲勝。</p>` : ''}${S.coal ? `<p class="note">${esc(E.groupName(S, S.coal))}超過 50%：其他黨正聯手對抗它，它的佔領區更容易叛亂。</p>` : ''}`;
   if (aid) h += `<div class="sec">別國向你求援</div>${aid}`;
   h += helpSection();
   if (N.party >= 0) {
     const P = E.PARTIES[N.party], gr = E.grantOf(N.trust), pend = S.apps.some(x => x.n === S.player);
     h += `<div class="sec">${P.name}（${E.CAMPS[P.camp]}）</div>${meter('黨中央信任度', N.trust, N.trust < 20 ? '#d64933' : N.trust < 35 ? '#e0a83a' : '#68b36f', N.trust < 20 ? '下次黨大會會被開除' : '')}
-    <p class="sub">${next ? `下次黨大會：第 ${next} 天（還有 ${next - d} 天）` : '本局的黨大會都開完了'}。依目前信任度可分到：金 ${gr[0]} · 鋼 ${gr[1]} · 油 ${gr[2]} · 人 ${gr[3]}${N.lastGrant ? `（上次分到金 ${N.lastGrant[0]}）` : ''}</p>
+    <p class="sub">${next ? `下次黨大會：第 ${next} 天（還有 ${next - d} 天）` : '本局的黨大會都開完了'}。依目前信任度可分到：金 ${gr[0]} · 鋼 ${gr[1]} · 人 ${gr[3]}${N.lastGrant ? `（上次分到金 ${N.lastGrant[0]}）` : ''}</p>
     <div class="note"><b>黨規</b>（所有政黨相同）<br>· 不可攻擊同派的其他政黨：信任 −30<br>· 不可和對立陣營（泛藍／泛綠）結盟：信任 −25<br>· 互不侵犯條約可以跟任何政黨簽，不算違反黨規<br>· 援助同黨作戰 +6；攻下對立陣營的省份每省 +1.5；信任會慢慢回到 60<br>· 信任低於 20，會在黨大會被開除黨籍</div>
     <div class="sec">同黨成員</div>${mem(n => n.party === N.party)}
     <div class="btns"><button class="btn red" data-act="leave">退黨，改當無黨籍</button></div><p class="hint" style="font-size:12.5px">退黨後不再分到物資，同黨國家的領土也不能再通過；退黨 30 天內不能回鍋${pend ? '' : ''}。</p>`;
@@ -2876,6 +3083,36 @@ function paneParty() {
     h += `<div class="sec">申請入黨</div><p class="sub">${pend ? `已向${E.PARTIES[pend.p].name}遞交申請，等下次黨大會（第 ${next || '—'} 天）審查。` : '黨中央會在下次黨大會審查；正和該黨黨員交戰時會被駁回。入黨後會自動退出互助會。'}</p><div class="btns">${E.PARTIES.map((P, i) => `<button class="btn" data-act="apply" data-p="${i}" ${pend ? 'disabled' : ''}>${P.name}</button>`).join('')}</div>`;
   }
   return h + `<p class="hint" style="font-size:12px">架空情境：領地依 2026 年 11 月 28 日九合一選舉的真實得票分配；各國首領、將領、黨規與戰爭都是虛構的，和真實人物、政黨的立場或行為無關。</p>`;
+}
+function paneAlliance(N, board, aid, mem) { // county & living-circle modes: no parties, alliances of up to 4, victory by population
+  let h = `<div class="sec">各同盟人口占比（${Math.round(E.WIN_SHARE * 100)}% 並維持 ${E.HOLD_DAYS} 天即獲勝）</div>${board}${S.dom ? `<p class="note"><b>${esc(E.groupName(S, S.dom.g))}</b> 已控制 ${Math.round(E.WIN_SHARE * 100)}% 人口，第 ${S.dom.since + E.HOLD_DAYS} 天仍維持就獲勝。</p>` : ''}${S.coal ? `<p class="note">${esc(E.groupName(S, S.coal))}超過 50%：其他國家正聯手對抗它，它的佔領區更難治理。</p>` : ''}`;
+  if (aid) h += `<div class="sec">盟友向你求援</div>${aid}`;
+  h += helpSection();
+  if (N.league >= 0) h += `<div class="sec">${esc(S.leagues[N.league].name)}（${E.alive(S).filter(o => o.league === N.league).length}／${E.LEAGUE_MAX} 國）</div>${mem(n => n.league === N.league)}<div class="btns"><button class="btn" data-act="lleave">退出同盟</button></div>`;
+  else {
+    const ls = S.leagues.filter(L => E.alive(S).some(o => o.league === L.id));
+    h += `<div class="sec">同盟</div><p class="sub">你還沒有同盟。成立同盟後，其他國家可以加入；也可以在「外交」分頁對鄰國按「提議結盟」。</p><div class="btns"><button class="btn pri" data-act="lcreate">成立同盟</button></div>` +
+      ls.map(L => { const ms = E.alive(S).filter(o => o.league === L.id), full = ms.length >= E.LEAGUE_MAX; return `<div class="row"><div class="gr"><b>${esc(L.name)}</b> <span class="num">${ms.length}／${E.LEAGUE_MAX}</span><small>${ms.map(o => esc(o.name)).join('、')}・人口 ${Math.round(ms.reduce((t, o) => t + E.vpOf(S, o.id), 0))} 萬</small></div><button class="btn" data-act="ljoin" data-l="${L.id}" ${full ? 'disabled' : ''}>${full ? '已滿' : '加入'}</button></div>`; }).join('');
+  }
+  h += `<div class="note">同盟最多 ${E.LEAGUE_MAX} 國：成員之間可以通過領土、被攻擊時互相求援，也不能互相宣戰。勝利以整個同盟控制的人口計算。</div>`;
+  return h + `<p class="hint" style="font-size:12px">國力依 2026 年各縣市常住人口（主計總處）與 113 年平均家戶所得設定；國家、首領與戰爭純屬虛構。</p>`;
+}
+function blowAsk(p, what, after) {
+  const nmP = esc(nodeName(p)), br = E.bridgesOf(S, p).filter(j => !E.bridgeOut(S, p, j));
+  const body = what === 'bridge' ? `炸毀 ${nmP} 通往 ${br.map(j => esc(nodeName(j))).join('、')} 的橋樑？${E.BLOWN_DAYS} 天內，任何軍隊（包括你自己）從這裡過河都要多花 ${E.BLOWN_H} 小時。` : `炸毀 ${nmP} 的港口？敵軍佔領後不能用它造船或上下船，你之後也要重蓋。`;
+  showModal(`<div class="mbox"><h2>${what === 'bridge' ? '炸毀橋樑' : '炸毀港口'}</h2><p>${body}</p><div class="btns"><button class="btn red" data-m="ok">炸掉</button><button class="btn" data-m="no">取消</button></div></div>`, k => { closeModal(); if (k === 'ok') { const err = E.demolish(S, S.player, p, what); toast(err || (what === 'bridge' ? '橋樑已炸毀' : '港口已炸毀')); } renderPane(true); if (after) after(); });
+}
+// when the last troops pull out of a threatened province that has bridges or a port, offer to blow them first
+function abandonCheck(p) {
+  if (p < 0 || p >= S.map.P || S.prov[p].o !== S.player) return;
+  if (S.armies.some(a => a.o === S.player && !a.navy && a.node === p && !a.path.length)) return;
+  const enemyNear = S.map.nodes[p].adj.some(j => S.armies.some(a => a.node === j && E.atWar(S, S.player, a.o) && !a.navy));
+  const br = E.bridgesOf(S, p).filter(j => !E.bridgeOut(S, p, j)), port = S.prov[p].b.port > 0;
+  if (!enemyNear || (!br.length && !port)) return;
+  showModal(`<div class="mbox"><h2>棄守 ${esc(nodeName(p))}？</h2><p>敵軍就在附近。撤出前要不要炸掉${br.length ? `通往 ${br.map(j => esc(nodeName(j))).join('、')} 的橋樑` : ''}${br.length && port ? '或' : ''}${port ? '港口' : ''}，拖慢追兵？</p><div class="btns">${br.length ? '<button class="btn red" data-m="b">炸橋</button>' : ''}${port ? '<button class="btn red" data-m="p">炸港</button>' : ''}${br.length && port ? '<button class="btn red" data-m="bp">都炸</button>' : ''}<button class="btn" data-m="no">不用</button></div></div>`, k => {
+    closeModal(); if (k === 'b' || k === 'bp') E.demolish(S, S.player, p, 'bridge'); if (k === 'p' || k === 'bp') E.demolish(S, S.player, p, 'port');
+    if (k !== 'no') toast(k === 'b' ? '橋樑已炸毀' : k === 'p' ? '港口已炸毀' : '橋樑與港口都已炸毀'); renderPane(true);
+  });
 }
 function paneLog() { return S.log.slice(0, 80).map(l => `<div class="logl"><span class="num">第${l.d}天</span>${linkify(l.x)}</div>`).join('') || '<p class="hint">還沒有紀錄。</p>'; }
 $('pane').onclick = e => {
@@ -2909,7 +3146,7 @@ $('pane').onclick = e => {
   else if (act === 'neg') { negModal(id); return; }
   else if (act === 'nap') { const r = E.proposeNap(S, S.player, id); toast(r.msg); }
   else if (act === 'nat') { viewNation(id); return; }
-  else if (act === 'oil') { const err = E.buyOil(S, S.player, +b.dataset.n); toast(err || `買進 ${b.dataset.n} 石油`); }
+  else if (act === 'blow') { blowAsk(+b.dataset.id, b.dataset.t); return; }
   else if (act === 'vs') { uiVs = id; }
   else if (act === 'hlpT') { const r = E.askHelp(S, S.player, id, 'troops', uiVs >= 0 ? uiVs : undefined); toast(r.msg); }
   else if (act === 'hlpJ') { const foes = E.warsOf(S, S.player); if (!foes.includes(uiVs)) uiVs = foes[0]; const r = E.askHelp(S, S.player, id, 'join', uiVs); toast(r.msg); }
@@ -2938,9 +3175,9 @@ function negModal(id) {
   showModal(`<div class="mbox"><h2>與 ${esc(N.name)} 談判</h2><p class="sub">開戰 ${age} 天 · 你攻下 ${mine} 省、對方攻下 ${theirs} 省 · 對方戰爭支持度 ${Math.round(N.ws)}</p>
   ${age < 5 ? '<p class="badc">戰爭開打未滿 5 天，對方還不肯談。</p>' : ''}
   <div class="sec">要求對方割讓（最多 6 省）</div>${chips(near(id, S.player), t.take, '', 'tk')}
-  <div class="sec">要求對方給你</div>${stp('金錢', t.get, 'm', 50, N.money, 'g')}${stp('鋼鐵', t.get, 's', 20, N.steel, 'g')}${stp('石油', t.get, 'o', 10, N.oil, 'g')}
+  <div class="sec">要求對方給你</div>${stp('金錢', t.get, 'm', 50, N.money, 'g')}${stp('鋼鐵', t.get, 's', 20, N.steel, 'g')}
   <div class="sec">你割讓給對方</div>${chips(near(S.player, id), t.give, 'give', 'gv')}
-  <div class="sec">你給對方</div>${stp('金錢', t.pay, 'm', 50, Me.money, 'p')}${stp('鋼鐵', t.pay, 's', 20, Me.steel, 'p')}${stp('石油', t.pay, 'o', 10, Me.oil, 'p')}
+  <div class="sec">你給對方</div>${stp('金錢', t.pay, 'm', 50, Me.money, 'p')}${stp('鋼鐵', t.pay, 's', 20, Me.steel, 'p')}
   <div class="odds ${cls}">${esc(txt)}</div><p class="hint" style="font-size:12.5px">什麼都不選就是無條件停戰。割讓的省份會直接變成對方的核心領土；停戰後雙方部隊撤回本國。</p>
   <div class="btns"><button class="btn pri" data-m="send">提出條件</button><button class="btn" data-m="reset">清除條件</button><button class="btn" data-m="x">取消</button></div></div>`, (k, b) => {
     if (k === 'x') { closeModal(); return; }
@@ -2977,7 +3214,7 @@ function showOver() {
   const o = S.over, r = (o.ranking || E.alive(S).map(n => ({ id: n.id, name: n.name, vp: E.vpOf(S, n.id) })).sort((a, b) => b.vp - a.vp)).slice(0, 8);
   showModal(`<div class="mbox"><h2>${o.win ? '勝利！' : '戰敗'}</h2><p>${esc(o.reason)}</p><table class="t num">${r.map((x, i) => { const grp = typeof x.id === 'string', col = grp ? (x.id[0] === 'p' ? E.PARTIES[+x.id.slice(1)].color : x.id[0] === 'n' ? S.nations[+x.id.slice(1)].color : '#7a6f64') : S.nations[x.id].color, mine = grp ? x.id === E.groupOf(S, S.player) : x.id === S.player; return `<tr><td>${i + 1}. <span class="dot" style="background:${col}"></span> ${esc(x.name)}${mine ? '（你）' : ''}</td><td class="r">${x.vp} 點</td></tr>`; }).join('')}</table><p>這局發生了 ${S.stats.rebellions} 次叛亂、${S.stats.independence} 個新國家獨立、${S.stats.civil} 場內戰、${S.stats.capit} 次投降。</p><div class="btns"><button class="btn pri" data-m="again">再玩一局</button><button class="btn" data-m="look">看地圖</button>${S.rec && S.rec.d.length > 1 ? '<button class="btn" data-m="replay">觀看回顧</button>' : ''}</div></div>`, k => { closeModal(); if (k === 'again') startScreen(); else if (k === 'replay') startReplay(showOver); });
 }
-let pickN = 0, pickD = 1, pickM = 'taiwan', pickP = 0;
+let pickN = 0, pickD = 1, pickM = 'taiwan', pickP = 0, pickMode = 'party'; const modeCache = {};
 const MAPS = [
   { id: 'taiwan', name: '臺灣內戰', sub: '架空情境：依 2026 九合一選舉得票割據的 52 個政黨與地方勢力，同黨組成同盟，爭奪全臺。' }];
 const mapCache = {};
@@ -2987,26 +3224,29 @@ function startScreen() {
   if (pickN >= names.length) pickN = 0;
   const slots = []; for (let i = 0; i < SLOTS; i++) { const m = slotMeta(i); if (m) slots.push([i, m]); }
   const saved = slots.length > 0;
-  const st = map.start, pm = !!st.party, cnt = pm ? st.owner.reduce((o, k) => (o[k] = (o[k] || 0) + 1, o), {}) : null;
+  const st = pickMode === 'party' ? map.start : (modeCache[pickMode] || (modeCache[pickMode] = E.modeStart(map, pickMode))), pm = pickMode === 'party', cnt = st.owner.reduce((o, k) => (o[k] = (o[k] || 0) + 1, o), {});
+  if (pickN >= st.names.length) pickN = 0;
   const groups = pm ? [...E.PARTIES.map((P, i) => ({ i, name: P.name, color: P.color })), { i: -1, name: '無黨籍', color: '#7a6f64' }] : null;
   if (pm && st.party[pickN] !== groups[pickP === groups.length - 1 ? groups.length - 1 : pickP].i) { const want = groups[pickP].i; const f = st.party.findIndex(x => x === want); if (f >= 0) pickN = f; }
-  const cards = names.map((nm2, i) => { if (pm) { if (st.party[i] !== groups[pickP].i) return ''; return `<button class="ncard ${i === pickN ? 'on' : ''}" style="--c:${st.colors[i]}" data-m="n" data-i="${i}"><b>${esc(nm2)}</b><small>${esc(st.desc[i])} · ${cnt[i]} 省</small></button>`; }
-    const p = E.PRESET[nm2] || {}; return `<button class="ncard ${i === pickN ? 'on' : ''}" style="--c:${p.color}" data-m="n" data-i="${i}"><b>${esc(nm2)}</b><small>${E.PERS[p.pers] || ''} · ${esc(p.desc || '')}</small></button>`; }).join('');
+  const cards = st.names.map((nm2, i) => { if (pm) { if (st.party[i] !== groups[pickP].i) return ''; return `<button class="ncard ${i === pickN ? 'on' : ''}" style="--c:${st.colors[i]}" data-m="n" data-i="${i}"><b>${esc(nm2)}</b><small>${esc(st.desc[i])} · ${cnt[i]} 省</small></button>`; }
+    return `<button class="ncard ${i === pickN ? 'on' : ''}" style="--c:${st.colors[i]}" data-m="n" data-i="${i}"><b>${esc(nm2)}</b><small>${esc(st.desc[i])} · ${cnt[i]} 省</small></button>`; }).join('');
+  const mseg = `<div class="seg">${Object.entries(E.MODES).map(([k, v]) => `<button data-m="mode" data-i="${k}" class="${k === pickMode ? 'on' : ''}">${v}</button>`).join('')}</div>`;
   const pseg = pm ? `<div class="seg sm">${groups.map((g, k) => `<button data-m="pp" data-i="${k}" class="${k === pickP ? 'on' : ''}">${g.name} ${st.party.filter(x => x === g.i).length}</button>`).join('')}</div>` : '';
-  const howPm = pm ? `<div class="note">架空情境：各國領地依 2026 年 11 月 28 日九合一選舉的縣市長得票分配（得票 20% 以上才有領地），在議會有 3 席以上的政黨可在當地自成一國；各國首領、將領、黨規與戰爭全部是虛構的，與真實人物及政黨的立場或行為無關。</div>` : '';
-  showModal(`<div id="start" style="width:100%;display:flex;justify-content:center"><div class="mbox"><h1 class="title">臺灣內戰<small>${esc(mInfo.sub)}</small></h1>
-  ${howPm}${pm ? `<div class="tutin"><div><b>第一次玩？</b><small>跟著教學一步步操作，大約 5 分鐘。</small></div><button class="btn pri" data-m="tut">教學關</button></div>` : ''}<div class="sec">選擇你的勢力</div>${pseg}<div class="ncards ${pm ? 'sm' : ''}">${cards}</div>
+  const howPm = !pm ? `<div class="note">${pickMode === 'county' ? '22 個縣市各自成國' : '依生活圈與文化歷史分成 10 個地區'}，國力依 2026 年各縣市常住人口與平均家戶所得設定。沒有政黨，可以組「同盟」（最多 ${E.LEAGUE_MAX} 國）。勝利依人口計算：同盟或單一國家控制全臺 ${Math.round(E.WIN_SHARE * 100)}% 人口並維持 ${E.HOLD_DAYS} 天獲勝；時間到則人口最多的獲勝。國家與戰爭純屬虛構。<br><small>人口：主計總處 115 年常住人口；所得：113 年家庭收支調查（金門、連江為估計）</small></div>` : pm ? `<div class="note">架空情境：各國領地依 2026 年 11 月 28 日九合一選舉的縣市長得票分配（得票 20% 以上才有領地），在議會有 3 席以上的政黨可在當地自成一國；各國首領、將領、黨規與戰爭全部是虛構的，與真實人物及政黨的立場或行為無關。</div>` : '';
+  showModal(`<div id="start" style="width:100%;display:flex;justify-content:center"><div class="mbox"><h1 class="title">臺灣內戰<small>${pm ? esc(mInfo.sub) : pickMode === 'county' ? '22 個縣市依人口與資源割據一方，最多 4 國結成同盟，爭奪全臺人口。' : '10 個生活圈依文化與歷史割據一方，最多 4 國結成同盟，爭奪全臺人口。'}</small></h1>
+  <div class="sec">模式</div>${mseg}${howPm}${pm ? `<div class="tutin"><div><b>第一次玩？</b><small>跟著教學一步步操作，大約 5 分鐘。</small></div><button class="btn pri" data-m="tut">教學關</button></div>` : ''}<div class="sec">選擇你的勢力</div>${pseg}<div class="ncards ${pm ? 'sm' : ''}">${cards}</div>
   <div class="sec">難度</div><div class="seg">${['簡單', '普通', '困難'].map((t, i) => `<button data-m="d" data-i="${i}" class="${i === pickD ? 'on' : ''}">${t}</button>`).join('')}</div>
   <div class="btns"><button class="btn pri" data-m="go">開始新局</button></div>
   ${saved ? `<div class="sec">繼續遊戲</div>${slots.map(([i, m]) => `<div class="slotrow"><button class="slot" data-m="cont" data-i="${i}"><b>${slotLabel(i, m)}</b><small>${slotSub(m)}</small></button><button class="btn sm" data-m="del" data-i="${i}">刪除</button></div>`).join('')}` : ''}
   <div class="ver">版本 ${GAME_VER.v}・${GAME_VER.date} 更新<br>最近更新：${GAME_VER.notes.map(esc).join('、')}</div>
-  <ul class="how"><li>即時進行，可隨時暫停或切換 1×、2×、4× 速度。一局 ${E.END_DAY} 天（${E.END_DAY / E.YEAR} 年，四季輪替），1× 約 5 小時，2× 約 2.5 小時，4× 約 75 分鐘。</li>${pm ? '<li>一黨的勝利點數超過 50% 時，其他黨會聯手對抗它，而且它打下的土地更難治理、容易叛亂。電腦國家投降時只會割讓被佔領的土地。</li>' : ''}<li>點省份可生產部隊與建造；點部隊方塊再按「移動」，然後點目的地。單次移動最長 10 分鐘。白色方塊是你的部隊，淺藍色是行軍中，橘色是正在下令的部隊。右下角「全螢幕」可以把地圖放到最大。</li><li>開局各國維持和平約一週，趁機擴軍、蓋工廠。注意各省滿意度，太低會叛亂獨立。</li><li>地形有 11 種，四季會輪替：冬天別把部隊留在雪山，夏天小心叢林疫病。每支部隊可以配一位將軍。</li>${pm ? '<li>同黨國家組成同盟：可以互相通過領土、不能互打；被攻擊時同黨會收到求援。每季一次黨大會，黨中央依信任度分配物資。無黨籍沒有物資，但部隊攻擊 +15%，可以組互助會。</li>' : ''}</ul></div></div>`, (k, b) => {
+  <ul class="how"><li>即時進行，可隨時暫停或切換 1×、2×、4× 速度。一局 ${E.END_DAY} 天（${E.END_DAY / E.YEAR} 年，四季輪替），1× 約 5 小時，2× 約 2.5 小時，4× 約 75 分鐘。</li>${pm ? '<li>一黨的勝利點數超過 50% 時，其他黨會聯手對抗它，而且它打下的土地更難治理、容易叛亂。電腦國家投降時只會割讓被佔領的土地。</li>' : '<li>一個同盟（或單一國家）的人口超過 50% 時，其他國家會聯手對抗它，而且它打下的土地更難治理。電腦國家投降時只會割讓被佔領的土地。</li>'}<li>點省份可生產部隊與建造；點部隊方塊再按「移動」，然後點目的地。單次移動最長 10 分鐘。白色方塊是你的部隊，淺藍色是行軍中，橘色是正在下令的部隊。右下角「全螢幕」可以把地圖放到最大。</li><li>開局各國維持和平約一週，趁機擴軍、蓋工廠。注意各省滿意度，太低會叛亂獨立。</li><li>地形有 11 種，四季會輪替：冬天別把部隊留在雪山，夏天小心叢林疫病。每支部隊可以配一位將軍。</li>${pm ? '<li>同黨國家組成同盟：可以互相通過領土、不能互打；被攻擊時同黨會收到求援。每季一次黨大會，黨中央依信任度分配物資。無黨籍沒有物資，但部隊攻擊 +15%，可以組互助會。</li>' : ''}</ul></div></div>`, (k, b) => {
     if (k === 'n') { pickN = +b.dataset.i; startScreen(); }
     else if (k === 'map') { if (pickM !== b.dataset.id) { pickM = b.dataset.id; pickN = 0; pickP = 0; } startScreen(); }
     else if (k === 'pp') { pickP = +b.dataset.i; startScreen(); }
+    else if (k === 'mode') { if (pickMode !== b.dataset.i) { pickMode = b.dataset.i; pickN = 0; pickP = 0; } startScreen(); }
     else if (k === 'd') { pickD = +b.dataset.i; startScreen(); }
     else if (k === 'tut') tutStart();
-    else if (k === 'go') pickSlot('開始新局', i => { curSlot = i; closeModal(); begin(E.newGame({ seed: 20261211, mapId: pickM, player: pickN, diff: pickD })); saveNow(); }, startScreen);
+    else if (k === 'go') pickSlot('開始新局', i => { curSlot = i; closeModal(); begin(E.newGame({ seed: 20261211, mapId: pickM, player: pickN, diff: pickD, mode: pickMode })); saveNow(); }, startScreen);
     else if (k === 'cont') { const i = +b.dataset.i; try { const s2 = E.load(store.get(slotKey(i))); curSlot = i; closeModal(); begin(s2); } catch (err) { toast('這個存檔無法讀取，可以把它刪掉'); startScreen(); } }
     else if (k === 'del') { const i = +b.dataset.i, m = slotMeta(i); showModal(`<div class="mbox"><h2>刪除存檔？</h2><p>${slotLabel(i, m)}<br><small class="sub">${slotSub(m)}</small></p><p>刪除後就無法復原。</p><div class="btns"><button class="btn red" data-m="ok">刪除</button><button class="btn" data-m="no">取消</button></div></div>`, k2 => { if (k2 === 'ok') { delSlot(i); toast('已刪除存檔'); } startScreen(); }); }
   });
@@ -3016,7 +3256,7 @@ function begin(s2, quiet) {
   const mk = (S.mapId || 'tieji') + ':' + S.seed; pImg.clear();
   if (!base || base.__key !== mk) { buildBase(); base.__key = mk; }
   buildOverlay(); computeVis(); lastDayN = E.day(S);
-  $('tabPty').hidden = !S.pm;
+  $('tabPty').hidden = !S.pm; $('tabPty').textContent = E.noParty(S) ? '同盟' : '黨務';
   openSheet(true); tab = 'sel'; renderHud(); renderPane(true);
   requestAnimationFrame(() => { fit(); centerOn(me().cap, Math.max(fitZ * 1.8, 5.6)); });
   if (!quiet) toast('遊戲暫停中，按上方 1× 開始。');
@@ -3109,7 +3349,7 @@ function tutFinish() {
   showModal(`<div class="mbox"><h2>教學完成！</h2><p>你已經會生產部隊、宣戰、行軍、佔領、停戰和簽互不侵犯條約了。正式遊戲還有這些：</p><ul class="how">
   <li><b style="color:var(--ink)">勝利條件</b>：你的黨控制全臺 65% 以上的勝利點數並維持 ${E.HOLD_DAYS} 天就獲勝；第 ${E.END_DAY} 天（約 5 小時）時間到，則由點數最多的黨獲勝，再看你在黨內的排名。</li>
   <li><b style="color:var(--ink)">將領</b>：在「將領」分頁把將軍派給部隊，可以提高戰力。</li>
-  <li><b style="color:var(--ink)">建造</b>：工廠增加產量、要塞加強防守、招募站增加人力、煉油廠生產石油。</li>
+  <li><b style="color:var(--ink)">建造</b>：工廠增加產量、要塞加強防守、招募站增加人力，靠海或靠河的城市都能蓋港口。</li>
   <li><b style="color:var(--ink)">海空軍</b>：艦隊從港口出發，可以護航、砲擊沿岸，炮艦還能開進河裡；戰鬥機巡邏能取得制空權。</li>
   <li><b style="color:var(--ink)">求援</b>：被攻擊時同黨會收到求援；你也可以在「外交」分頁請同黨派兵或參戰。</li>
   <li><b style="color:var(--ink)">滿意度</b>：太低會叛亂獨立，駐軍可以壓制。</li></ul>
@@ -3118,7 +3358,7 @@ function tutFinish() {
 
 /* ---------- end-of-game review, cinematic: dark relief, glowing territories, camera pushes in on the big battles ---------- */
 let RP = null;
-const CROP = { x: 60, w: 143, h: 200 }, KIN = { sx: 3, sy: 52, w: 29, h: 17, dx: 3, dy: 62 }, RK = 5;
+const CROP = { x: 60, w: 143, h: 200 }, KIN = { sx: 3, sy: 52, w: 29, h: 17, dx: 3, dy: 62 }, RK = 7;
 const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 function rpGrid(cx, cy) { return cx >= KIN.dx && cx < KIN.dx + KIN.w && cy >= KIN.dy && cy < KIN.dy + KIN.h ? [KIN.sx + cx - KIN.dx, KIN.sy + cy - KIN.dy] : [cx + CROP.x, cy]; }
 function rpRelief(M) {
@@ -3174,7 +3414,7 @@ function startReplay(done) {
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const terr = mk(CROP.w, CROP.h), tg = terr.getContext('2d'), timg = tg.createImageData(CROP.w, CROP.h);
   const edge = mk(CROP.w * 2, CROP.h * 2), eg = edge.getContext('2d'), eimg = eg.createImageData(CROP.w * 2, CROP.h * 2);
-  const glow = mk(CROP.w * 2, CROP.h * 2), gg2 = glow.getContext('2d'), terrHi = mk(CROP.w * 4, CROP.h * 4), hg = terrHi.getContext('2d');
+  const glow = mk(CROP.w * 2, CROP.h * 2), gg2 = glow.getContext('2d'), terrHi = mk(CROP.w * 8, CROP.h * 8), hg = terrHi.getContext('2d');
   const pos = n => { const nd = M.nodes[n]; return nd.lx < 40 ? [nd.lx - KIN.sx + KIN.dx, nd.ly - KIN.sy + KIN.dy] : [nd.lx - CROP.x, nd.ly]; };
   const paint = own => {
     const d = timg.data, e = eimg.data; e.fill(0);
@@ -3192,8 +3432,8 @@ function startReplay(done) {
       }
     }
     tg.putImageData(timg, 0, 0); eg.putImageData(eimg, 0, 0);
-    hg.clearRect(0, 0, terrHi.width, terrHi.height); hg.imageSmoothingEnabled = true; hg.imageSmoothingQuality = 'high'; hg.filter = 'blur(2.2px)'; hg.drawImage(terr, -0.5, -0.5, terrHi.width + 1, terrHi.height + 1); hg.filter = 'none';
-    gg2.clearRect(0, 0, glow.width, glow.height); gg2.filter = 'blur(2.5px)'; gg2.drawImage(edge, 0, 0); gg2.drawImage(edge, 0, 0); gg2.filter = 'none';
+    hg.clearRect(0, 0, terrHi.width, terrHi.height); hg.imageSmoothingEnabled = false; hg.filter = 'blur(2.6px)'; hg.drawImage(terr, 0, 0, terrHi.width, terrHi.height); hg.filter = 'none'; // crisp borders, just the corners rounded
+    gg2.clearRect(0, 0, glow.width, glow.height); gg2.filter = 'blur(1.4px)'; gg2.drawImage(edge, 0, 0); gg2.filter = 'none';
   };
   // the story beats: the six costliest battles, plus a few surrenders as cards
   const bat = R.bat.slice().sort((a, b) => b.lost - a.lost).slice(0, 6);
@@ -3268,7 +3508,7 @@ function rpFrame(now) {
   cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high';
   cx.drawImage(P.relief, ox, oy, CROP.w * z, CROP.h * z);
   cx.globalCompositeOperation = 'multiply'; cx.drawImage(P.terr, ox, oy, CROP.w * z, CROP.h * z);
-  cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = 0.42; cx.drawImage(P.glow, ox, oy, CROP.w * z, CROP.h * z); cx.globalAlpha = 0.38; cx.drawImage(P.lights, ox, oy, CROP.w * z, CROP.h * z); cx.globalAlpha = 1;
+  cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = 0.55; cx.drawImage(P.glow, ox, oy, CROP.w * z, CROP.h * z); cx.globalAlpha = 0.38; cx.drawImage(P.lights, ox, oy, CROP.w * z, CROP.h * z); cx.globalAlpha = 1;
   // captured land flashes white
   for (const f of P.flashes) { const [x, y] = P.pos(f.p), a = 1 - (now - f.t) / 1100, r = (Math.sqrt(P.area[f.p]) * 0.75 + 2) * z; const gr = cx.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), r); gr.addColorStop(0, `rgba(255,250,235,${0.85 * a})`); gr.addColorStop(0.55, `rgba(255,240,210,${0.4 * a})`); gr.addColorStop(1, 'rgba(255,230,200,0)'); cx.fillStyle = gr; cx.fillRect(X(x) - r, Y(y) - r, r * 2, r * 2); }
   // armies: moving ones leave light trails
@@ -3279,6 +3519,7 @@ function rpFrame(now) {
     const c = rgb2(a.o), mov = b && Math.hypot(b.x - a.x, b.y - a.y) > 0.8, r = (0.55 + Math.sqrt(n) * 0.28) * z * 0.62;
     if (mov) { const dl = Math.hypot(b.x - a.x, b.y - a.y), tl = Math.min(4.5, dl * 0.35) / dl, tx = X(x - (b.x - a.x) * tl), ty = Y(y - (b.y - a.y) * tl), lg = cx.createLinearGradient(tx, ty, X(x), Y(y)); lg.addColorStop(0, `rgba(${c},0)`); lg.addColorStop(1, `rgba(255,252,240,${0.75 * al})`); cx.strokeStyle = lg; cx.lineWidth = r * 1.1; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(tx, ty); cx.lineTo(X(x), Y(y)); cx.stroke(); }
     const gr = cx.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), r * 1.9); gr.addColorStop(0, `rgba(255,255,250,${(mov ? 0.9 : 0.45) * al})`); gr.addColorStop(0.3, `rgba(${c},${0.38 * al})`); gr.addColorStop(1, `rgba(${c},0)`); cx.fillStyle = gr; cx.fillRect(X(x) - r * 1.9, Y(y) - r * 1.9, r * 3.8, r * 3.8);
+    cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = al; cx.beginPath(); cx.arc(X(x), Y(y), Math.max(1.6 * dp, r * 0.42), 0, 7); cx.fillStyle = mov ? '#fffdf4' : `rgb(${c})`; cx.fill(); cx.lineWidth = 0.8 * dp; cx.strokeStyle = 'rgba(0,0,0,.6)'; cx.stroke(); cx.globalAlpha = 1; cx.globalCompositeOperation = 'lighter';
     if (a.o === S.player) { cx.globalCompositeOperation = 'source-over'; cx.strokeStyle = `rgba(255,255,255,${0.85 * al})`; cx.lineWidth = 1.4 * dp; cx.beginPath(); cx.arc(X(x), Y(y), r * 1.25, 0, 7); cx.stroke(); cx.globalCompositeOperation = 'lighter'; }
   }
   // battles flicker
