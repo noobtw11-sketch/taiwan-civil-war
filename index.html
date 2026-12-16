@@ -137,6 +137,7 @@ details{margin-top:12px;font-size:13.5px;color:var(--mute)}details summary{color
 .pick small{display:block;color:var(--mute);font-size:12.5px}
 table.t small{display:block;color:var(--mute);font-size:12px;line-height:1.35}
 .warnc{color:var(--warn)}.badc{color:#ff8a73}
+.secret{display:block;width:100%;margin:22px 0 4px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);color:var(--ink);font-size:16px;outline:none}.secret:focus{border-color:rgba(255,255,255,.22)}
 .goodc{color:#8fd694}.force{background:rgba(255,59,48,.08);border:1px solid rgba(255,90,70,.35);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px}.force small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
 #tabs button[hidden]{display:none}
 a.nl{color:var(--ink);font-weight:700;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;cursor:pointer}
@@ -253,6 +254,7 @@ const FEAT = {
 };
 const SEA = {
   shelf: { name: '近海', d: '一般海域' },
+  void: { name: '區外', d: '松山區以外的地方，無法進入' },
   reef:  { name: '礁石海', d: '戰艦航速 ×0.6；艦隊在此防禦 +20%' },
   deep:  { name: '外洋', d: '航速 +15%；冬季風暴會讓海上部隊受損' }
 };
@@ -366,7 +368,7 @@ function bfs(src) {
   return d;
 }
 
-function genMap(seed) { return genTaiwan(seed); }
+function genMap(seed, id) { return id === 'songshan' ? genSongshan(seed) : genTaiwan(seed); }
 const TW_SC = 1.6, MAP_VER = 3;
 const TW = { lon0: 117.96, lat0: 25.55, kx: 30.8 * TW_SC, ky: 33.6 * TW_SC };
 const TW_COAST = [[121.536, 25.299], [121.60, 25.29], [121.69, 25.22], [121.74, 25.15], [121.80, 25.14], [121.92, 25.13], [121.93, 25.05], [122.00, 25.01], [121.92, 24.95], [121.86, 24.87], [121.83, 24.75], [121.86, 24.62], [121.84, 24.52], [121.79, 24.42], [121.73, 24.30], [121.68, 24.15], [121.62, 23.99], [121.57, 23.85], [121.52, 23.65], [121.48, 23.45], [121.43, 23.28], [121.38, 23.10], [121.28, 22.93], [121.17, 22.79], [121.05, 22.66], [120.99, 22.55], [120.92, 22.40], [120.89, 22.25], [120.88, 22.10], [120.86, 21.98], [120.85, 21.90], [120.78, 21.93], [120.74, 21.95], [120.71, 22.02], [120.70, 22.10], [120.66, 22.22], [120.60, 22.34], [120.52, 22.42], [120.44, 22.47], [120.38, 22.50], [120.30, 22.58], [120.26, 22.64], [120.24, 22.75], [120.20, 22.85], [120.15, 22.98], [120.09, 23.08], [120.07, 23.17], [120.10, 23.27], [120.13, 23.38], [120.13, 23.48], [120.16, 23.63], [120.18, 23.72], [120.22, 23.82], [120.30, 23.93], [120.38, 24.05], [120.47, 24.17], [120.53, 24.27], [120.60, 24.38], [120.67, 24.49], [120.75, 24.59], [120.82, 24.68], [120.88, 24.78], [120.93, 24.87], [121.00, 24.96], [121.08, 25.04], [121.18, 25.08], [121.30, 25.13], [121.40, 25.18], [121.46, 25.25]];
@@ -628,6 +630,108 @@ function genTaiwan(seed) {
 }
 
 
+// 臺北市松山區 33 里：[name, population (千人, 松山區公所 99 年底), label lon-121.5, lat-25, outline "lon,lat,…" (offset by 121.5 / 25)]
+// boundaries: 內政部 村里界圖 (via plotdb/pdmaptw, 2026-08)
+const SS_LI = [
+  ['莊敬里',5.67,0.06229,0.07053,'.07143,.07436,.07204,.07228,.07204,.06971,.07132,.06779,.06939,.06475,.06939,.06395,.06816,.06347,.06500,.06299,.06378,.06283,.06378,.06507,.06531,.06747,.06806,.06828,.06796,.06971,.06571,.06940,.06439,.07004,.06010,.07004,.05806,.07036,.05480,.07036,.05480,.07180,.05245,.07180,.04878,.07100,.04929,.07180,.05245,.07308,.05265,.07564,.05623,.07484,.05704,.07468,.06163,.07244,.06429,.07308,.06928,.07628,.07071,.07564,.07143,.07436'],
+  ['精忠里',4.83,0.05332,0.06579,'.06378,.06283,.06306,.06283,.06010,.06235,.05449,.06187,.05521,.05819,.05286,.05803,.05286,.05627,.05123,.05658,.04888,.05562,.04888,.05771,.05072,.06139,.05021,.06283,.04725,.06523,.04429,.06683,.04092,.06875,.03848,.06940,.03858,.07132,.04878,.07100,.05245,.07180,.05480,.07180,.05480,.07036,.05806,.07036,.06010,.07004,.06439,.07004,.06571,.06940,.06796,.06971,.06806,.06828,.06531,.06747,.06378,.06507,.06378,.06283'],
+  ['民福里',6.38,0.04695,0.06364,'.05072,.06139,.04786,.06203,.04419,.06203,.04419,.06235,.04429,.06651,.04429,.06683,.04725,.06523,.05021,.06283,.05072,.06139'],
+  ['新益里',4.80,0.06717,0.06151,'.06551,.06043,.06500,.06299,.06816,.06347,.06898,.05931,.06837,.05915,.06673,.06091,.06551,.06043'],
+  ['富錦里',5.35,0.06436,0.06085,'.06551,.06043,.06592,.05899,.06337,.05883,.06306,.06283,.06378,.06283,.06500,.06299,.06551,.06043'],
+  ['民有里',8.56,0.04706,0.05995,'.05072,.06139,.04888,.05771,.04419,.05771,.04419,.06011,.04419,.06203,.04786,.06203,.05072,.06139'],
+  ['東榮里',9.02,0.05812,0.06030,'.06153,.05867,.05521,.05819,.05449,.06187,.06010,.06235,.06020,.06139,.06133,.06155,.06153,.05867'],
+  ['三民里',6.97,0.06215,0.05997,'.06337,.05883,.06357,.05691,.06173,.05675,.06153,.05867,.06133,.06155,.06020,.06139,.06010,.06235,.06306,.06283,.06337,.05883'],
+  ['富泰里',4.77,0.06476,0.05795,'.06592,.05899,.06602,.05707,.06531,.05691,.06357,.05691,.06337,.05883,.06592,.05899'],
+  ['新東里',5.05,0.06926,0.05796,'.06939,.06395,.07051,.06107,.07153,.05658,.07132,.05402,.07163,.05210,.07041,.05130,.06979,.05450,.06928,.05739,.06602,.05707,.06592,.05899,.06551,.06043,.06673,.06091,.06837,.05915,.06898,.05931,.06816,.06347,.06939,.06395'],
+  ['東昌里',3.09,0.05421,0.05712,'.05551,.05627,.05296,.05627,.05286,.05627,.05286,.05803,.05521,.05819,.05551,.05627'],
+  ['介壽里',5.08,0.05852,0.05746,'.06173,.05675,.06020,.05658,.05551,.05627,.05521,.05819,.06153,.05867,.06173,.05675'],
+  ['松基里',3.79,0.04658,0.05607,'.04888,.05771,.04888,.05562,.04888,.05434,.04409,.05450,.04419,.05771,.04888,.05771'],
+  ['鵬程里',5.86,0.06755,0.05571,'.06979,.05450,.06561,.05418,.06531,.05691,.06602,.05707,.06928,.05739,.06979,.05450'],
+  ['龍田里',11.27,0.05657,0.05494,'.06041,.05402,.05653,.05354,.05276,.05322,.05296,.05627,.05551,.05627,.06020,.05658,.06041,.05402'],
+  ['自強里',10.13,0.06294,0.05543,'.06561,.05418,.06378,.05418,.06041,.05402,.06020,.05658,.06173,.05675,.06357,.05691,.06531,.05691,.06561,.05418'],
+  ['中華里',6.93,0.05096,0.05395,'.05286,.05627,.05296,.05627,.05276,.05322,.05255,.05162,.04888,.05162,.04888,.05434,.04888,.05562,.05123,.05658,.05286,.05627'],
+  ['東光里',7.37,0.06051,0.05272,'.06378,.05130,.05786,.05146,.05735,.05146,.05653,.05354,.06041,.05402,.06378,.05418,.06378,.05130'],
+  ['安平里',8.42,0.06709,0.05274,'.07041,.05130,.06388,.05130,.06378,.05130,.06378,.05418,.06561,.05418,.06979,.05450,.07041,.05130'],
+  ['東勢里',4.78,0.05490,0.05244,'.05735,.05146,.05500,.05162,.05255,.05162,.05276,.05322,.05653,.05354,.05735,.05146'],
+  ['中正里',10.64,0.04639,0.05115,'.04888,.05434,.04888,.05162,.04888,.04810,.04684,.04810,.04388,.04762,.04388,.04826,.04398,.05178,.04409,.05450,.04888,.05434'],
+  ['慈祐里',7.65,0.07516,0.05074,'.08000,.04954,.07775,.04954,.07265,.04938,.06928,.04922,.07041,.05130,.07163,.05210,.07418,.05178,.07989,.05290,.08000,.04954'],
+  ['美仁里',3.63,0.05175,0.04997,'.05255,.05162,.05500,.05162,.05408,.04810,.05245,.04810,.04888,.04810,.04888,.05162,.05255,.05162'],
+  ['復勢里',6.63,0.05617,0.04973,'.05500,.05162,.05735,.05146,.05786,.05146,.05776,.04810,.05500,.04810,.05408,.04810,.05500,.05162'],
+  ['吉祥里',8.75,0.06102,0.04989,'.06378,.05130,.06388,.05130,.06490,.04890,.05776,.04810,.05786,.05146,.06378,.05130'],
+  ['新聚里',8.14,0.06705,0.05020,'.07041,.05130,.06928,.04922,.06571,.04826,.06490,.04890,.06388,.05130,.07041,.05130'],
+  ['復盛里',6.83,0.06122,0.04750,'.06571,.04826,.06306,.04746,.05776,.04522,.05776,.04810,.06490,.04890,.06571,.04826'],
+  ['福成里',3.00,0.04785,0.04660,'.04888,.04810,.04888,.04490,.04664,.04522,.04684,.04810,.04888,.04810'],
+  ['復建里',4.79,0.05649,0.04657,'.05776,.04522,.05765,.04522,.05551,.04474,.05500,.04810,.05776,.04810,.05776,.04522'],
+  ['中崙里',4.54,0.04536,0.04649,'.04664,.04522,.04378,.04490,.04388,.04762,.04684,.04810,.04664,.04522'],
+  ['敦化里',7.75,0.05075,0.04645,'.05245,.04810,.05245,.04458,.04888,.04490,.04888,.04810,.05245,.04810'],
+  ['吉仁里',4.39,0.05326,0.04631,'.05398,.04442,.05368,.04442,.05296,.04442,.05245,.04458,.05245,.04810,.05408,.04810,.05398,.04442'],
+  ['復源里',3.56,0.05462,0.04622,'.05500,.04810,.05551,.04474,.05398,.04442,.05408,.04810,.05500,.04810']];
+/* ---------------- hidden map: 臺北市松山區 33 里 ---------------- */
+const SS = { lon0: 121.5335, lat0: 25.0835, kx: 4000, ky: 4400, W: 212, H: 185 };
+// neighbouring districts (impassable, shown for orientation) and the 基隆河 reaches along the north and east
+const SS_OUT = [['中山區', 121.5365, 25.0575], ['內湖區', 121.5560, 25.0826], ['南港區', 121.5858, 25.0480], ['信義區', 121.5700, 25.0428], ['大安區', 121.5450, 25.0428]];
+const SS_WATER = [['基隆河（大直段）', 121.5440, 25.0760], ['基隆河（麥帥段）', 121.5665, 25.0745], ['基隆河（彩虹段）', 121.5790, 25.0560]];
+const SS_RIVER_W = [[121.5335, 25.0772], [121.5368, 25.0748], [121.5400, 25.0724]], SS_RIVER_E = [[121.5785, 25.0538], [121.5866, 25.0556]];
+function genSongshan(seed) {
+  setDims(SS.W, SS.H);
+  const rng = mulberry32(seed ^ 0x55aa), n1 = makeNoise(rng);
+  const pj = (lon, lat) => [(lon - SS.lon0) * SS.kx, (SS.lat0 - lat) * SS.ky];
+  const spec = SS_LI.map(r => {
+    const a = r[4].split(',').map(Number), pts = []; for (let i = 0; i + 1 < a.length; i += 2) pts.push(pj(121.5 + a[i], 25 + a[i + 1]));
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const [lx, ly] = pj(121.5 + r[2], 25 + r[3]); return { name: r[0], pop: r[1], pts, bb: [x0, x1, y0, y1], lx, ly };
+  });
+  const P = spec.length, cellNode = new Int16Array(N).fill(-1);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const cx = x + 0.5, cy = y + 0.5; for (let k = 0; k < P; k++) { const b = spec[k].bb; if (cx < b[0] || cx > b[1] || cy < b[2] || cy > b[3]) continue; if (pinPoly(spec[k].pts, cx, cy)) { cellNode[y * W + x] = k; break; } } }
+  // fill pinholes, then keep each 里 in one piece (stray slivers go to the neighbour they touch most)
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < N; i++) { if (cellNode[i] >= 0) continue; const c = {}; let m = 0, best = -1; for (const d of NB4) { if (!nbOk(i, d)) continue; const k = cellNode[i + d]; if (k >= 0) { c[k] = (c[k] || 0) + 1; if (c[k] > m) { m = c[k]; best = k; } } } if (Object.values(c).reduce((a, v) => a + v, 0) >= 3) cellNode[i] = best; }
+  for (let k = 0; k < P; k++) {
+    const sp = spec[k], li = Math.floor(sp.ly) * W + Math.floor(sp.lx);
+    if (cellNode[li] !== k) { let bd = 1e9, bi = -1; for (let i = 0; i < N; i++) if (cellNode[i] === k) { const d = Math.hypot(i % W + 0.5 - sp.lx, ((i / W) | 0) + 0.5 - sp.ly); if (d < bd) { bd = d; bi = i; } } if (bi >= 0) { sp.lx = bi % W + 0.5; sp.ly = ((bi / W) | 0) + 0.5; } else cellNode[li] = k; }
+    const { lab, sizes } = labelComp(Array.from(cellNode, v => v === k ? 1 : 0)); if (sizes.length < 2) continue;
+    const keep = lab[Math.floor(sp.ly) * W + Math.floor(sp.lx)];
+    for (let i = 0; i < N; i++) if (cellNode[i] === k && lab[i] !== keep) { const c = {}; let m = 0, best = -1; for (const d of NB4) { if (!nbOk(i, d)) continue; const j = cellNode[i + d]; if (j >= 0 && j !== k) { c[j] = (c[j] || 0) + 1; if (c[j] > m) { m = c[j]; best = j; } } } cellNode[i] = best; }
+  }
+  const inD = i => cellNode[i] >= 0 && cellNode[i] < P, dD = bfs(inD);
+  // 基隆河: a band along the north and east bank, carried on to the map edge at both ends
+  const water = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    if (inD(i) || dD[i] > 5) continue; const x = i % W, y = (i / W) | 0, lon = SS.lon0 + (x + 0.5) / SS.kx; if (lon < 121.5395) continue;
+    let bank = false; for (let t = 1; t <= 6 && !bank; t++) { if (y + t < H && inD(i + t * W)) bank = true; if (x - t >= 0 && inD(i - t) && SS.lat0 - (y + 0.5) / SS.ky > 25.0525) bank = true; } // the river runs north and east of the district
+    if (bank) water[i] = 1;
+  }
+  for (const ln of [SS_RIVER_W, SS_RIVER_E]) { const pts = ln.map(([a, b]) => pj(a, b)); for (let i = 0; i < N; i++) { if (inD(i)) continue; if (lineD(i % W + 0.5, ((i / W) | 0) + 0.5, pts) < 2.8) water[i] = 1; } }
+  for (let pass = 0; pass < 2; pass++) { const add = []; for (let i = 0; i < N; i++) { if (water[i] || inD(i) || dD[i] > 7) continue; let c = 0; for (const d of [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1]) { const k = i + d; if (k >= 0 && k < N && Math.abs((k % W) - (i % W)) <= 1 && water[k]) c++; } if (c >= 3) add.push(i); } add.forEach(i => { water[i] = 1; }); } // close diagonal gaps
+  const wSeeds = SS_WATER.map(([, lon, lat]) => { const [x, y] = pj(lon, lat); let bd = 1e9, bi = 0; for (let i = 0; i < N; i++) if (water[i]) { const d = Math.hypot(i % W - x, ((i / W) | 0) - y); if (d < bd) { bd = d; bi = i; } } return { x: bi % W, y: (bi / W) | 0 }; });
+  assignCells(cellNode, i => !!water[i], wSeeds, P, () => 1);
+  const S0 = SS_WATER.length;
+  for (let i = 0; i < N; i++) if (cellNode[i] < 0) { const x = i % W + 0.5, y = ((i / W) | 0) + 0.5; let bd = 1e9, bk = 0; SS_OUT.forEach(([, lon, lat], k) => { const [ox, oy] = pj(lon, lat), d = Math.hypot(x - ox, y - oy); if (d < bd) { bd = d; bk = k; } }); cellNode[i] = P + S0 + bk; }
+  const S = S0 + SS_OUT.length, nodes = [];
+  for (let k = 0; k < P + S; k++) nodes.push({ id: k, sea: k >= P, void: k >= P + S0, n: 0, cx: 0, cy: 0, lx: 0, ly: 0, adj: [], coastal: false, isl: k < P ? 1 : 0, feat: [] });
+  for (let i = 0; i < N; i++) { const nd = nodes[cellNode[i]]; nd.n++; nd.cx += i % W; nd.cy += (i / W) | 0; }
+  nodes.forEach(nd => { if (nd.n) { nd.cx /= nd.n; nd.cy /= nd.n; } nd.lx = nd.cx + 0.5; nd.ly = nd.cy + 0.5; });
+  spec.forEach((sp, k) => { nodes[k].lx = sp.lx; nodes[k].ly = sp.ly; });
+  SS_OUT.forEach(([, lon, lat], k) => { const nd = nodes[P + S0 + k], [x, y] = pj(lon, lat); nd.lx = clamp(x, 8, W - 8); nd.ly = clamp(y, 4, H - 4); });
+  const adjSet = nodes.map(() => new Set());
+  for (let i = 0; i < N; i++) { const a = cellNode[i]; for (const d of [1, W]) { if (!nbOk(i, d)) continue; const b = cellNode[i + d]; if (b !== a && !nodes[a].void && !nodes[b].void) { adjSet[a].add(b); adjSet[b].add(a); } } }
+  for (let k = 0; k + 1 < S0; k++) { adjSet[P + k].add(P + k + 1); adjSet[P + k + 1].add(P + k); } // one river, reach to reach
+  nodes.forEach((nd, k) => { nd.adj = [...adjSet[k]]; if (!nd.sea) nd.coastal = nd.adj.some(j => nodes[j].sea); });
+  const landId = new Uint8Array(N), wall = new Uint8Array(N), lakeCell = new Uint8Array(N), elev = new Float32Array(N);
+  for (let i = 0; i < N; i++) if (inD(i)) { landId[i] = 1; elev[i] = 0.04 + (fbm(n1, (i % W) / 14, ((i / W) | 0) / 14, 2) - 0.5) * 0.08; }
+  const distCoast = bfs(i => !inD(i) && !nodes[cellNode[i]].void);
+  spec.forEach((sp, k) => {
+    const nd = nodes[k]; nd.name = sp.name; nd.terr = 'plains'; nd.clim = 'temp'; nd.city = sp.name !== '精忠里'; nd.port0 = false; nd.oil = 0;
+    nd.b0 = { fac: 0, fort: 0 }; const r = TER.plains.res.slice(); if (nd.city) { r[0] += 4; r[1] += 1; r[3] += 2; } else { r[0] += 2; r[1] += 2; } nd.res = r; nd.vp = 3;
+    if (sp.name === '精忠里') nd.airport = 1;
+  });
+  SS_WATER.forEach(([nm2], k) => { const nd = nodes[P + k]; nd.name = nm2; nd.terr = 'shelf'; });
+  SS_OUT.forEach(([nm2], k) => { const nd = nodes[P + S0 + k]; nd.name = nm2; nd.terr = 'void'; });
+  let ds = 0, dn = 0; for (let k = 0; k < P; k++) for (const j of nodes[k].adj) if (j < P) { ds += Math.hypot(nodes[k].cx - nodes[j].cx, nodes[k].cy - nodes[j].cy); dn++; }
+  const caps = spec.map((_, k) => k);
+  return { id: 'songshan', name: '松山區里內戰', W, H, wall, cellNode, landId, elev, distCoast, rivers: [], riverEdge: new Set(), riverNav: new Set(), riverNode: new Set(), riverOnly: 1, lakeCell, nodes, P, S, ds: 10.5 / (ds / dn), whole: '全區',
+    insets: [], intro: '松山區 33 個里各自為政，里長們誰也不服誰。各里暫時維持和平。',
+    start: { owner: spec.map((_, k) => k), caps, names: spec.map(sp => sp.name), colors: spec.map((_, k) => hsl2hex((k * 137.508 + 20) % 360, 44 + (k % 3) * 7, 40 + (k % 4) * 4)), pers: spec.map(() => 'balanced'), desc: spec.map(() => ''), party: spec.map(() => -1), island: spec.map(() => false), navy: spec.map(() => 0), pop: spec.map(sp => sp.pop) } };
+}
 /* ---------------- county & living-circle modes: no parties, alliances of up to 4, victory by population ---------------- */
 // 2026 resident population (萬人, DGBAS 115年常住人口) and 2024 average household income (萬元, DGBAS 113年家庭收支調查; 金門、連江未調查，估計值)
 const TW_COUNTY = [
@@ -666,9 +770,17 @@ const TW_REGION = [
   ['澎湖', '馬公', ['澎湖縣'], '海島漁村：玄武岩、菊島與廟口文化'],
   ['金馬', '金城', ['金門縣', '連江縣'], '戰地前線：閩南與閩東文化、碉堡與高粱']];
 const MODES = { party: '政黨內戰', county: '縣市對戰', region: '生活圈對戰' };
-const noParty = s => s.mode === 'county' || s.mode === 'region';
+const HIDDEN_MODES = { songshan: '松山區里內戰' }; // unlocked with a pass phrase on the start screen
+const MODE_MAP = { songshan: 'songshan' };
+const noParty = s => s.mode === 'county' || s.mode === 'region' || s.mode === 'songshan';
 const LEAGUE_MAX = 4;
 function modeStart(map, mode) {
+  if (mode === 'songshan') { // every 里 is its own state; strength follows its population
+    const st = map.start, pop = st.pop.slice(), byPop = pop.slice().sort((a, b) => b - a);
+    return Object.assign({}, st, { pop, inc: pop.map(() => 1), gpop: pop.slice(),
+      pers: pop.map((v, k) => v >= byPop[7] ? (k % 2 ? 'aggressive' : 'balanced') : v >= byPop[20] ? (k % 2 ? 'opportunist' : 'balanced') : 'defensive'),
+      desc: map.start.names.map((n, k) => `人口約 ${Math.round(pop[k] * 1000).toLocaleString('en-US')} 人${map.nodes[k].airport ? '・松山機場' : ''}${map.nodes[k].coastal ? '・臨基隆河' : ''}`) });
+  }
   const nodes = map.nodes, P = map.P, byName = {}; for (let p = 0; p < P; p++) byName[nodes[p].name] = p;
   const countyOf = {}; TW_COUNTY.forEach(c => c[4].forEach(n => { countyOf[n] = c[0]; }));
   const groups = mode === 'county' ? TW_COUNTY.map(c => ({ name: c[0], cap: c[1], counties: [c[0]], desc: '' })) : TW_REGION.map(r => ({ name: r[0], cap: r[1], counties: r[2], desc: r[3] }));
@@ -769,12 +881,12 @@ function mkUnits(t, n) { const r = []; for (let i = 0; i < n; i++) r.push({ t, h
 
 /* ---------------- new game ---------------- */
 function newGame(opt) {
-  const seed = opt.seed || 20261211, mapId = 'taiwan';
+  const seed = opt.seed || 20261211, mapId = MODE_MAP[opt.mode] || 'taiwan';
   const map = genMap(seed, mapId);
   const s = { v: 2, mv: MAP_VER, seed, mapId, map, t: 0, diff: opt.diff ?? 1, player: opt.player ?? 0, rs: (seed ^ 0x5bd1e995) >>> 0,
     nations: [], prov: [], armies: [], wings: [], gens: [], rel: {}, wars: {}, log: [], toasts: [], pending: [], nextId: 1, over: null,
     stats: { rebellions: 0, independence: 0, civil: 0, capit: 0 } };
-  const mode = MODES[opt.mode] ? opt.mode : 'party', st = mode === 'party' ? map.start : modeStart(map, mode);
+  const mode = MODES[opt.mode] || HIDDEN_MODES[opt.mode] ? opt.mode : 'party', st = mode === 'party' ? map.start : modeStart(map, mode);
   s.mode = mode;
   st.names.forEach((name, k) => { const pr = PRESET[name] || {}; mkNation(s, { name, color: st.colors ? st.colors[k] : pr.color, pers: st.pers ? st.pers[k] : pr.pers, desc: st.desc ? st.desc[k] : pr.desc, cap: st.caps[k], island: st.island ? st.island[k] : k >= 5, party: st.party ? st.party[k] : -1 }); });
   if (st.party) { s.pm = 1; s.leagues = []; s.apps = []; s.aidReq = []; s.cong = 0; }
@@ -784,7 +896,7 @@ function newGame(opt) {
     s.prov.push({ o, c: o, m: 62, cp: 100, rs: 0, b: { fac: nd.b0 ? nd.b0.fac : 0, fort: nd.b0 ? nd.b0.fort : 0, port: nd.port0 ? 1 : 0, air: 0, prop: 0, rec: 0, ref: nd.oil ? 1 : 0 }, q: [], bomb: 0, sab: 0 });
   }
   s.nations.forEach(n => {
-    const P = s.prov[n.cap]; P.b.fort = Math.max(1, P.b.fort); P.b.air = 1; P.b.fac = 1; P.b.rec = 1; P.m = 80;
+    const P = s.prov[n.cap], ss = s.mapId === 'songshan', apt = ss && map.nodes[n.cap].airport; P.b.fort = Math.max(1, P.b.fort); P.b.air = ss ? (apt ? 3 : 0) : 1; P.b.fac = 1; P.b.rec = 1; P.m = 80;
     n.startVP = vpOf(s, n.id);
     const mine = provsOf(s, n.id);
     if (s.pm) { n.leader = SURN[Math.floor(rnd(s) * SURN.length)] + GIVEN[Math.floor(rnd(s) * GIVEN.length)] + (rnd(s) < 0.6 ? GIVEN[Math.floor(rnd(s) * GIVEN.length)] : ''); if (n.party >= 0) n.trust = mine.length >= 3 ? 70 : 62; }
@@ -809,8 +921,8 @@ function newGame(opt) {
       if (s.prov[n.cap].b.port) newArmy(s, n.id, n.cap, mkUnits('dd', 1), true);
       n.oil = 80; n.money = 170;
     }
-    s.wings.push({ id: s.nextId++, o: n.id, t: 'ftr', hp: UT.ftr.hp, b: n.cap, m: null });
-    const nG = s.pm ? (mine.length >= 4 ? 3 : mine.length >= 2 ? 2 : 1) : n.island ? 2 : 3, land = s.armies.filter(a => a.o === n.id && !a.navy);
+    if (!ss || apt) for (let w = 0; w < (apt ? 2 : 1); w++) s.wings.push({ id: s.nextId++, o: n.id, t: 'ftr', hp: UT.ftr.hp, b: n.cap, m: null }); // in 松山 only the airport has planes
+    const nG = ss ? 1 : s.pm ? (mine.length >= 4 ? 3 : mine.length >= 2 ? 2 : 1) : n.island ? 2 : 3, land = s.armies.filter(a => a.o === n.id && !a.navy);
     for (let i = 0; i < nG; i++) { const g = mkGeneral(s, n.id, { lvl: i === 0 ? 2 : 1, trait: pickTrait(s, n.id, null) }); if (land[i]) assignGeneral(s, g.id, land[i].id); }
   });
   const PL = s.nations[s.player];
@@ -1385,7 +1497,7 @@ function proposeAlliance(s, a, b, ai) {
   const now = day(s); B.askAlly = B.askAlly || {}; if (B.askAlly[a] && now - B.askAlly[a] < 10) return { ok: false, msg: `${B.name} 最近才拒絕過，過幾天再問` };
   const members = new Set([a, b]); if (into >= 0) alive(s).forEach(o => { if (o.league === into) members.add(o.id); });
   const share = [...members].reduce((t, m) => t + vpOf(s, m), 0) / totalVP(s);
-  if (share > COAL) return { ok: false, msg: `${B.name} 擔心同盟人口超過全臺一半，會引來各國圍攻（合計 ${Math.round(share * 100)}%）` };
+  if (share > COAL) return { ok: false, msg: `${B.name} 擔心同盟人口超過${s.map.whole || '全臺'}一半，會引來各國圍攻（合計 ${Math.round(share * 100)}%）` };
   B.askAlly[a] = now;
   const common = warsOf(s, a).some(e => atWar(s, b, e)), weak = power(s, b, false) < power(s, a, false) * 0.9;
   const ok = common || (rnd(s) < (weak ? 0.55 : 0.35) && B.pers !== 'aggressive') || (B.pers === 'aggressive' && rnd(s) < 0.15);
@@ -1426,7 +1538,7 @@ function aiAlliances(s) { // new modes: computer nations look for partners among
 }
 function congress(s) {
   s.cong = (s.cong || 0) + 1;
-  log(s, `各黨召開第 ${s.cong} 次黨大會，黨中央依信任度分配物資`, false);
+  if (!noParty(s)) log(s, `各黨召開第 ${s.cong} 次黨大會，黨中央依信任度分配物資`, false);
   for (let p = 0; p < PARTIES.length; p++) {
     for (const N of alive(s).filter(o => o.party === p)) {
       if (N.trust < 20) { leaveParty(s, N.id, true); continue; }
@@ -1888,7 +2000,7 @@ function buildCheck(s, n, p, kind, t) {
   if (kind === 'u') {
     const T = UT[t]; if (!T || T.nobuild) return '無法生產';
     if (T.sea && !P.b.port) return '需要港口';
-    if (T.sea && !nd.coastal && !T.river) return '河港只能造炮艦或驅逐艦';
+    if (T.sea && (!nd.coastal || M.riverOnly) && !T.river) return M.riverOnly ? '基隆河只能開炮艦或驅逐艦' : '河港只能造炮艦或驅逐艦';
     if ((T.air || T.needAir) && !P.b.air) return '需要機場';
     if (!T.sea && !T.air && P.c !== n && !P.b.rec) return '佔領區要先蓋招募站才能徵兵';
     if (!canAfford(Nn, T.cost)) return '資源不足';
@@ -2013,16 +2125,16 @@ function victory(s) {
     const inRank = alive(s).filter(n => groupOf(s, n.id) === myG).map(n => ({ id: n.id, vp: vpOf(s, n.id) })).sort((a, b) => b.vp - a.vp).findIndex(x => x.id === s.player) + 1;
     const lab = myG[0] === 'p' ? '全黨勝利' : myG[0] === 'l' ? `${LW(s)}勝利` : '你贏了', VPW = noParty(s) ? '人口' : '勝利點數', MOST = noParty(s) ? '人口最多' : '點數最多';
     const mine = myG[0] === 'n' ? '' : `；你在${groupName(s, myG)}內排名第 ${inRank}`;
-    if (top.vp / tv >= WIN_SHARE && (!s.dom || s.dom.g !== top.id)) { s.dom = { g: top.id, since: day(s) }; grandCoalition(s, top.id); log(s, `${top.name}控制了全臺 ${Math.round(WIN_SHARE * 100)}% 的${VPW}，再維持 ${HOLD_DAYS} 天就獲勝`, true); }
+    if (top.vp / tv >= WIN_SHARE && (!s.dom || s.dom.g !== top.id)) { s.dom = { g: top.id, since: day(s) }; grandCoalition(s, top.id); log(s, `${top.name}控制了${s.map.whole || '全臺'} ${Math.round(WIN_SHARE * 100)}% 的${VPW}，再維持 ${HOLD_DAYS} 天就獲勝`, true); }
     if (top.vp / tv < WIN_SHARE && s.dom) { log(s, `${groupName(s, s.dom.g)}跌破 ${Math.round(WIN_SHARE * 100)}%，勝利倒數中止`, true); s.dom = null; }
     // independents have their own road to victory: 35% held for 30 days
     if (!noParty(s)) {
       const ind = list.filter(x => isIndGroup(s, x.id))[0];
-      if (ind && ind.vp / tv >= IND_SHARE && (!s.indDom || s.indDom.g !== ind.id)) { s.indDom = { g: ind.id, since: day(s) }; grandCoalition(s, ind.id); log(s, `${/^無黨籍/.test(ind.name) ? '' : '無黨籍的'}${ind.name}控制了全臺 ${Math.round(IND_SHARE * 100)}% 的勝利點數，再維持 ${HOLD_DAYS} 天就獲勝；各黨開始聯手對付它`, true); }
+      if (ind && ind.vp / tv >= IND_SHARE && (!s.indDom || s.indDom.g !== ind.id)) { s.indDom = { g: ind.id, since: day(s) }; grandCoalition(s, ind.id); log(s, `${/^無黨籍/.test(ind.name) ? '' : '無黨籍的'}${ind.name}控制了${s.map.whole || '全臺'} ${Math.round(IND_SHARE * 100)}% 的勝利點數，再維持 ${HOLD_DAYS} 天就獲勝；各黨開始聯手對付它`, true); }
       if (s.indDom && (!ind || ind.id !== s.indDom.g || ind.vp / tv < IND_SHARE)) { log(s, `${groupName(s, s.indDom.g)}跌破 ${Math.round(IND_SHARE * 100)}%，無黨籍的勝利倒數中止`, true); s.indDom = null; }
-      if (s.indDom && day(s) - s.indDom.since >= HOLD_DAYS) { const win = s.indDom.g === myG; s.over = { win, reason: win ? `無黨籍崛起！${ind.name}控制全臺 ${Math.round(IND_SHARE * 100)}% 以上的勝利點數達 ${HOLD_DAYS} 天，${lab}${mine}` : `${/^無黨籍/.test(ind.name) ? '' : '無黨籍的'}${ind.name}控制全臺 ${Math.round(IND_SHARE * 100)}% 以上的勝利點數達 ${HOLD_DAYS} 天，贏得這一局${mine}`, ranking: list }; return; }
+      if (s.indDom && day(s) - s.indDom.since >= HOLD_DAYS) { const win = s.indDom.g === myG; s.over = { win, reason: win ? `無黨籍崛起！${ind.name}控制${s.map.whole || '全臺'} ${Math.round(IND_SHARE * 100)}% 以上的勝利點數達 ${HOLD_DAYS} 天，${lab}${mine}` : `${/^無黨籍/.test(ind.name) ? '' : '無黨籍的'}${ind.name}控制${s.map.whole || '全臺'} ${Math.round(IND_SHARE * 100)}% 以上的勝利點數達 ${HOLD_DAYS} 天，贏得這一局${mine}`, ranking: list }; return; }
     }
-    if (s.dom && day(s) - s.dom.since >= HOLD_DAYS) { const win = top.id === myG; s.over = { win, reason: win ? `${top.name}控制全臺 ${Math.round(WIN_SHARE * 100)}% 以上的${VPW}，${lab}${mine}` : `${top.name}控制了全臺 ${Math.round(WIN_SHARE * 100)}% 以上的${VPW}${mine}`, ranking: list }; return; }
+    if (s.dom && day(s) - s.dom.since >= HOLD_DAYS) { const win = top.id === myG; s.over = { win, reason: win ? `${top.name}控制${s.map.whole || '全臺'} ${Math.round(WIN_SHARE * 100)}% 以上的${VPW}，${lab}${mine}` : `${top.name}控制了${s.map.whole || '全臺'} ${Math.round(WIN_SHARE * 100)}% 以上的${VPW}${mine}`, ranking: list }; return; }
     if (day(s) > END_DAY) { const win = top.id === myG; s.over = { win, reason: win ? `時間到！${top.name}${MOST}，${lab}${mine}` : `時間到，${MOST}的是${top.name}${mine}`, ranking: list }; }
     return;
   }
@@ -2175,7 +2287,10 @@ function aiArmies(s, id) {
     free.sort((a, b) => armyStr(b) - armyStr(a));
     for (const a of free) {
       const str = armyStr(a) * (s.diff === 2 ? 1.1 : 1);
-      if (a.node === s.nations[id].cap && mine.filter(x => x.node === a.node).length <= 1 && eStr.some((v, j) => v > 0 && j < M.P && M.nodes[j].adj.includes(a.node))) continue;
+      if (a.node === s.nations[id].cap && mine.filter(x => x.node === a.node).length <= 1 && eStr.some((v, j) => v > 0 && j < M.P && M.nodes[j].adj.includes(a.node))) {
+        if (!(s.mapId === 'songshan' && a.u.length >= 4)) continue;
+        const keep = a.u.splice(0, Math.ceil(a.u.length * 0.4)), ga = newArmy(s, id, a.node, keep); ga.gar = a.node; // a one-里 state leaves a home guard and sends the rest
+      }
       const dj = dijkstra(s, a, a.node);
       let best = -1, bs = 1e9;
       for (let v = 0; v < M.P; v++) {
@@ -2309,7 +2424,7 @@ function step(s) {
     supply(s); provinceDaily(s); economy(s); production(s); heal(s); nationDaily(s); aiDaily(s); syncGenerals(s);
     if (s.nap) for (const k in s.nap) if (s.nap[k] < day(s)) { const [x, y] = k.split('|').map(Number); delete s.nap[k]; if (involves(s, x, y)) log(s, `與 ${nm(s, x === s.player ? y : x)} 的互不侵犯條約到期`, true); }
     if ((day(s) - 1) % REC_K === 0) recSnap(s);
-    if (s.pm) { const L = leadInfo(s), on = L.sh > COAL; if (on !== !!s.coal) { s.coal = on ? L.g : 0; log(s, on ? `${groupName(s, L.g)}控制了全臺 ${Math.round(L.sh * 100)}% 的${noParty(s) ? '人口' : '勝利點數'}，其他黨派開始聯手對抗` : `各黨勢力重新拉近，反${groupName(s, L.g)}聯盟解散`, true); } }
+    if (s.pm) { const L = leadInfo(s), on = L.sh > COAL; if (on !== !!s.coal) { s.coal = on ? L.g : 0; log(s, on ? `${groupName(s, L.g)}控制了${s.map.whole || '全臺'} ${Math.round(L.sh * 100)}% 的${noParty(s) ? '人口' : '勝利點數'}，其他黨派開始聯手對抗` : `各黨勢力重新拉近，反${groupName(s, L.g)}聯盟解散`, true); } }
     civilGuard(s);
     if (noParty(s)) aiAlliances(s);
     if (s.pm) { const ci = CONGRESS_DAYS.indexOf(day(s)); if (ci >= 0 && (s.cong || 0) <= ci) congress(s); s.aidReq = s.aidReq.filter(r => day(s) - r.d <= 6 && s.nations[r.from].alive && s.nations[r.vs].alive && !atWar(s, s.player, r.vs)); s.passed = {}; }
@@ -2337,12 +2452,12 @@ function save(s) {
   return JSON.stringify(o);
 }
 function load(str) {
-  const s = JSON.parse(str); if (!s.gens || s.v !== 2 || s.mapId !== 'taiwan' || s.mv !== MAP_VER) throw new Error('old save'); for (const P of s.prov) { if (P.b.rec === undefined) P.b.rec = 0; if (P.b.ref === undefined) P.b.ref = 0; } s.map = genMap(s.seed);
+  const s = JSON.parse(str); if (!s.gens || s.v !== 2 || !['taiwan', 'songshan'].includes(s.mapId) || s.mv !== MAP_VER) throw new Error('old save'); for (const P of s.prov) { if (P.b.rec === undefined) P.b.rec = 0; if (P.b.ref === undefined) P.b.ref = 0; } s.map = genMap(s.seed, s.mapId);
   if (s.map.P !== s.prov.length) throw new Error('map changed');
   for (const n of s.nations) { if (n.party === undefined) { n.party = -1; n.league = -1; n.trust = 0; n.left = {}; } } s.toasts = []; s.battle = {}; s.cover = {}; supply(s); return s;
 }
 
-return { W, H, DAY, YEAR, year, END_DAY, MODES, TW_COUNTY, TW_REGION, LEAGUE_MAX, modeStart, noParty, BOARD_H, LAND_H, coastKind, boardHours, landHours, MAX_ORDER_H, TER, UT, BLD, POL, PERS, PRESET, FEAT, SEA, SEASONS, TRAITS, RANKS, LVL_XP, HIRE_COST,
+return { W, H, DAY, YEAR, year, END_DAY, MODES, HIDDEN_MODES, MODE_MAP, TW_COUNTY, TW_REGION, LEAGUE_MAX, modeStart, noParty, BOARD_H, LAND_H, coastKind, boardHours, landHours, MAX_ORDER_H, TER, UT, BLD, POL, PERS, PRESET, FEAT, SEA, SEASONS, TRAITS, RANKS, LVL_XP, HIRE_COST,
   season, genOf, hasTr, settled, unitDays, SETTLE_H, GARRISON_MOR, inBattle, atNode, onRoad, cmdStop, armyName, widthAt, defMod, gensOf, genCap, hireGeneral, assignGeneral, unassignGeneral,
   genMap, newGame, step, order, etaHours, dijkstra, pathTo, segHours, canStep,
   declareWar, makePeace, proposePeace, proposeAlly, resolveCapit, queueBuild, cancelBuild, buildCheck,
@@ -2354,7 +2469,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
 
 </script>
 <script>
-const GAME_VER = {"v": "1.28", "date": "2026/12/15", "notes": ["將領兵變：每局最多 2 次、每次最多 5 支部隊與 3 個省份，超過立即平定", "地方抗爭減少 97%，自救會同時最多 4 個", "點別國省份可直接宣戰、看兵力估算；交戰國紅框標示"]};
+const GAME_VER = {"v": "1.29", "date": "2026/12/16", "notes": ["介面與平衡小修正"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2', K = 9;
@@ -2379,7 +2494,7 @@ function slotMeta(i) {
   return m;
 }
 function slotLabel(i, m) { const dt = m.at ? new Date(m.at) : null; return `存檔 ${i + 1}：${esc(m.name)}`; }
-function slotSub(m) { const dt = m.at ? new Date(m.at) : null; return m.bad ? '' : `${E.MODES[m.mode || 'party']}・第 ${m.yr || 1} 年・第 ${m.day} 天・${['簡單', '普通', '困難'][m.diff] || ''}${dt ? `・${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')} 存` : ''}`; }
+function slotSub(m) { const dt = m.at ? new Date(m.at) : null; return m.bad ? '' : `${E.MODES[m.mode || 'party'] || E.HIDDEN_MODES[m.mode] || ''}・第 ${m.yr || 1} 年・第 ${m.day} 天・${['簡單', '普通', '困難'][m.diff] || ''}${dt ? `・${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')} 存` : ''}`; }
 function saveNow() {
   if (!S || S.over || S.tut) return;
   const ok = store.set(slotKey(curSlot), E.save(S));
@@ -2428,7 +2543,7 @@ function hash(x, y) { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) 
 function buildBase() {
   const M = S.map, Wc = M.W, Hc = M.H, Nn = Wc * Hc, lake = M.lakeCell;
   seaDist = new Float32Array(Nn).fill(99);
-  { const q = []; for (let i = 0; i < Nn; i++) if (!M.nodes[M.cellNode[i]].sea) { seaDist[i] = 0; q.push(i); }
+  { const q = []; for (let i = 0; i < Nn; i++) { const nd0 = M.nodes[M.cellNode[i]]; if (!nd0.sea || nd0.void) { seaDist[i] = 0; q.push(i); } }
     for (let h = 0; h < q.length; h++) { const j = q[h], x = j % Wc; for (const d of [1, -1, Wc, -Wc]) { if ((d === 1 && x === Wc - 1) || (d === -1 && x === 0)) continue; const k = j + d; if (k < 0 || k >= Nn) continue; if (seaDist[k] > seaDist[j] + 1) { seaDist[k] = seaDist[j] + 1; q.push(k); } } } }
   const dc = M.distCoast;
   const bil = (arr, fx, fy, cap) => { const x0 = Math.max(0, Math.min(Wc - 1, Math.floor(fx))), y0 = Math.max(0, Math.min(Hc - 1, Math.floor(fy))), x1 = Math.min(Wc - 1, x0 + 1), y1 = Math.min(Hc - 1, y0 + 1), tx = Math.max(0, Math.min(1, fx - x0)), ty = Math.max(0, Math.min(1, fy - y0)); const g = i => Math.min(cap, arr[i]); return (g(y0 * Wc + x0) * (1 - tx) + g(y0 * Wc + x1) * tx) * (1 - ty) + (g(y1 * Wc + x0) * (1 - tx) + g(y1 * Wc + x1) * tx) * ty; };
@@ -2441,7 +2556,10 @@ function buildBase() {
     for (let px = 0; px < c.width; px++) {
       const fx = px / K - 0.5, cx = Math.floor(px / K), i = cy * Wc + cx, nd = M.nodes[M.cellNode[i]];
       let r, gg, b;
-      if (nd.sea) {
+      if (nd.void) { // neighbouring districts: grey city blocks, out of play
+        const bx = px % (K * 4), by = py % (K * 3), street = bx < 3 || by < 3, n = (hash(px >> 3, py >> 3) - 0.5) * 8;
+        r = (street ? 58 : 84) + n; gg = (street ? 57 : 81) + n; b = (street ? 55 : 76) + n;
+      } else if (nd.sea) {
         const sd = bil(seaDist, fx, fy, 12), t = Math.min(1, sd / 9), n = (hash(px >> 3, py >> 2) - 0.5) * 5;
         r = 86 + (22 - 86) * t + n; gg = 152 + (66 - 152) * t + n; b = 178 + (104 - 178) * t + n;
         if (nd.terr === 'deep') { r -= 8; gg -= 10; b -= 6; }
@@ -2474,7 +2592,7 @@ function buildBase() {
   g.putImageData(img, 0, 0); sg.putImageData(simg, 0, 0); snowC = sn;
   drawTerrainGlyphs(g, M, lake, dc);
   // borders
-  const prov = new Path2D(), coast = new Path2D(), seaB = new Path2D(), cliff = new Path2D(), beach = new Path2D(), shore = new Path2D();
+  const distB = new Path2D(), prov = new Path2D(), coast = new Path2D(), seaB = new Path2D(), cliff = new Path2D(), beach = new Path2D(), shore = new Path2D();
   const seg = (p, x0, y0, x1, y1) => { p.moveTo(x0 * K, y0 * K); p.lineTo(x1 * K, y1 * K); };
   for (let y = 0; y < Hc; y++) for (let x = 0; x < Wc; x++) {
     const i = y * Wc + x, a = M.cellNode[i], na = M.nodes[a];
@@ -2482,6 +2600,7 @@ function buildBase() {
       if (x + dx >= Wc || y + dy >= Hc) continue; const j = i + dx + dy * Wc, bnode = M.cellNode[j], nb = M.nodes[bnode];
       const x0 = dx ? x + 1 : x, y0 = dx ? y : y + 1, x1 = x + 1, y1 = y + 1;
       if (bnode === a) { if (!na.sea && lake[i] !== lake[j]) seg(shore, x0, y0, x1, y1); continue; }
+      if (na.void || nb.void) { if (na.void && nb.void) continue; if (!na.sea || !nb.sea) seg(distB, x0, y0, x1, y1); else seg(coast, x0, y0, x1, y1); continue; }
       if (na.sea && nb.sea) seg(seaB, x0, y0, x1, y1);
       else if (na.sea || nb.sea) { seg(coast, x0, y0, x1, y1); const ln = na.sea ? nb : na; if (ln.feat.includes('cliff')) seg(cliff, x0, y0, x1, y1); else if (ln.feat.includes('beach')) seg(beach, x0, y0, x1, y1); }
       else seg(prov, x0, y0, x1, y1);
@@ -2494,6 +2613,8 @@ function buildBase() {
   g.strokeStyle = 'rgba(24,40,44,.75)'; g.lineWidth = 2.6; g.stroke(coast);
   g.strokeStyle = '#4a2f22'; g.lineWidth = 6.5; g.stroke(cliff); g.strokeStyle = '#8a6448'; g.lineWidth = 2.2; g.stroke(cliff);
   g.strokeStyle = 'rgba(30,60,80,.6)'; g.lineWidth = 2; g.stroke(shore);
+  g.strokeStyle = 'rgba(20,18,14,.7)'; g.lineWidth = 7; g.stroke(distB); g.setLineDash([12, 7]); g.strokeStyle = 'rgba(244,232,200,.85)'; g.lineWidth = 3; g.stroke(distB); g.setLineDash([]);
+  for (const nd of M.nodes) if (nd.void) { g.font = '800 64px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(236,230,216,.4)'; g.fillText(nd.name, nd.lx * K, nd.ly * K); }
   for (const ins of (M.insets || [])) { g.setLineDash([10, 8]); g.strokeStyle = 'rgba(240,235,220,.55)'; g.lineWidth = 2.4; g.strokeRect(ins.x * K, ins.y * K, ins.w * K, ins.h * K); g.setLineDash([]); g.font = '600 22px "Noto Sans TC",sans-serif'; g.fillStyle = 'rgba(240,235,220,.75)'; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(ins.label, ins.x * K + 8, (ins.y + ins.h) * K + 6); }
   g.strokeStyle = '#5c9fcb'; g.lineWidth = 3.6;
   for (const r of M.rivers) { g.beginPath(); g.moveTo(r[0][0] * K, r[0][1] * K); for (let j = 1; j < r.length - 1; j++) { const mx = (r[j][0] + r[j + 1][0]) / 2 * K, my = (r[j][1] + r[j + 1][1]) / 2 * K; g.quadraticCurveTo(r[j][0] * K, r[j][1] * K, mx, my); } const L = r[r.length - 1]; g.lineTo(L[0] * K, L[1] * K); g.stroke(); }
@@ -2837,6 +2958,7 @@ function tap(x, y) {
   const n = nodeAt(x, y);
   if (mode) { if (n >= 0) doMode(n); return; }
   for (let i = tokens.length - 1; i >= 0; i--) { const t = tokens[i]; if (x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h) { if (t.kind === 'army') { const same = tokens.filter(q => q.kind === 'army' && Math.abs(q.x - t.x) < 1 && Math.abs(q.y - t.y) < 1); select({ kind: 'army', id: t.id }); } else select({ kind: 'air', node: t.node }); return; } }
+  if (n >= 0 && S.map.nodes[n].void) { toast(`${S.map.nodes[n].name}：松山區以外，無法進入`); return; }
   if (n >= 0) select({ kind: n < S.map.P ? 'prov' : 'sea', id: n }); else select(null);
 }
 function select(s2) { sel = s2; buildSel(); tab = 'sel'; openSheet(true); renderPane(true); }
@@ -2915,6 +3037,7 @@ function viewNation(id) {
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const n of pts) { x0 = Math.min(x0, n.lx); y0 = Math.min(y0, n.ly); x1 = Math.max(x1, n.lx); y1 = Math.max(y1, n.ly); }
   requestAnimationFrame(() => { const r = viewR(), pad = 6; const zz = Math.max(fitZ, Math.min(14, Math.min((r.x1 - r.x0) / (x1 - x0 + pad * 2), (r.y1 - r.y0) / (y1 - y0 + pad * 2)))); z = zz; ox = (r.x0 + r.x1) / 2 - (x0 + x1) / 2 * z; oy = (r.y0 + r.y1) / 2 - (y0 + y1) / 2 * z; });
 }
+function popTxt(v) { return S.mapId === 'songshan' ? `${Math.round(v * 1000).toLocaleString('en-US')} 人` : `${Math.round(v * 10) / 10} 萬`; } // 松山 counts people, Taiwan counts 萬
 function forceTxt(id) { // how big the other side's forces are, next to yours
   const arm = S.armies.filter(a => a.o === id), land = arm.filter(a => !a.navy).reduce((v, a) => v + a.u.length, 0), sea = arm.filter(a => a.navy).reduce((v, a) => v + a.u.length, 0), air = S.wings.filter(w => w.o === id).length;
   const mine = E.power(S, S.player, false) || 1, r = E.power(S, id, false) / mine;
@@ -2992,7 +3115,7 @@ function paneSel() {
   h += meter('滿意度', P.m, mCol(P.m), P.m < 30 ? '有叛亂風險' : '');
   if (S.armies.some(a => a.node === p && a.o === P.o && !a.navy && E.atNode(a))) h += `<p class="sub" style="margin:-2px 0 6px">有駐軍：滿意度 +${E.GARRISON_MOR}</p>`;
   if (P.c !== P.o) h += meter('抵抗', P.rs, P.rs > 50 ? '#d64933' : '#e0a83a', P.rs > 50 ? '可能破壞或起義' : '') + meter('順從（80 同化）', P.cp, '#68b36f');
-  if (ally) h += `<p class="sub num">每天產出：金 ${y[0].toFixed(1)} · 鋼 ${y[1].toFixed(1)} · 人 ${y[3].toFixed(1)}${S.pv ? ` · 人口 ${S.pv[p]} 萬` : ''}</p>`;
+  if (ally) h += `<p class="sub num">每天產出：金 ${y[0].toFixed(1)} · 鋼 ${y[1].toFixed(1)} · 人 ${y[3].toFixed(1)}${S.pv ? ` · 人口 ${popTxt(S.pv[p])}` : ''}</p>`;
   h += `<div class="chips">${Object.keys(E.BLD).filter(k => !E.BLD[k].hidden).map(k => `<span class="chip ${P.b[k] ? '' : 'off'}">${ico(k === 'rec' && P.b.rec >= 2 ? 'rec2' : k, 16)}${E.BLD[k].name}${(k === 'fort' || k === 'rec') && P.b[k] ? ' Lv' + P.b[k] : ''}</span>`).join('')}</div>`;
   const here = S.armies.filter(a => a.node === p && vis[p]);
   if (here.length) h += `<div class="sec">駐紮部隊</div>` + here.map(a => `<div class="row"><span class="dot" style="background:${S.nations[a.o].color}"></span><div class="gr">${esc(S.nations[a.o].name)} ${a.navy ? '艦隊' : '第 ' + a.id + ' 軍'} · ${a.u.length} 單位<small>${armyStatus(a)}</small></div><button class="btn" data-act="pick" data-id="${a.id}">選取</button></div>`).join('');
@@ -3075,7 +3198,7 @@ function paneNat() {
   const vp = E.vpOf(S, S.player), tv = E.totalVP(S);
   const land = S.armies.filter(a => a.o === S.player && !a.navy).reduce((v, a) => v + a.u.length, 0), navy = S.armies.filter(a => a.o === S.player && a.navy).reduce((v, a) => v + a.u.length, 0), air = S.wings.filter(w => w.o === S.player).length;
   const risky = mine.filter(p => S.prov[p].m < 35 || (S.prov[p].c !== S.player && S.prov[p].rs > 45));
-  return `<h3><span class="dot" style="background:${N.color}"></span>${esc(N.name)}</h3><p class="sub">${E.noParty(S) ? `首領 ${esc(N.leader)}（虛構）· ${esc(N.desc)}<br>控制人口 ${vp} 萬 / ${Math.round(tv)} 萬（${pct(vp / tv * 100)}）· 同盟合計達 ${Math.round(E.WIN_SHARE * 100)}% 並維持 ${E.HOLD_DAYS} 天即獲勝，否則第 ${E.END_DAY} 天比人口最多的同盟` : S.pm ? `${ptag(S.player)} 首領 ${esc(N.leader)}（虛構）· ${esc(N.desc)}<br>勝利點數 ${vp} / ${tv}（${pct(vp / tv * 100)}）· 同一黨合計達 ${Math.round(E.WIN_SHARE * 100)}%（無黨籍或互助會只要 ${Math.round(E.IND_SHARE * 100)}%）並維持 ${E.HOLD_DAYS} 天即全體勝利，否則第 ${E.END_DAY} 天比點數最多的黨` : `勝利點數 ${vp} / ${tv}（${pct(vp / tv * 100)}）· 達到 50% 立即獲勝，否則第 ${E.END_DAY} 天比排名`}</p>
+  return `<h3><span class="dot" style="background:${N.color}"></span>${esc(N.name)}</h3><p class="sub">${E.noParty(S) ? `首領 ${esc(N.leader)}（虛構）· ${esc(N.desc)}<br>控制人口 ${popTxt(vp)} / ${popTxt(tv)}（${pct(vp / tv * 100)}）· 同盟合計達 ${Math.round(E.WIN_SHARE * 100)}% 並維持 ${E.HOLD_DAYS} 天即獲勝，否則第 ${E.END_DAY} 天比人口最多的同盟` : S.pm ? `${ptag(S.player)} 首領 ${esc(N.leader)}（虛構）· ${esc(N.desc)}<br>勝利點數 ${vp} / ${tv}（${pct(vp / tv * 100)}）· 同一黨合計達 ${Math.round(E.WIN_SHARE * 100)}%（無黨籍或互助會只要 ${Math.round(E.IND_SHARE * 100)}%）並維持 ${E.HOLD_DAYS} 天即全體勝利，否則第 ${E.END_DAY} 天比點數最多的黨` : `勝利點數 ${vp} / ${tv}（${pct(vp / tv * 100)}）· 達到 50% 立即獲勝，否則第 ${E.END_DAY} 天比排名`}</p>
   ${meter('國家穩定度', N.stab, mCol(N.stab), N.stab < 15 ? '可能爆發將領兵變' : '')}<p class="sub">影響全國產量。開戰、首都失守、破產會降低；和平與勝利會提高。</p>
   ${meter('戰爭支持度', N.ws, '#c9a14a')}<p class="sub">影響徵兵與戰力。太低時首都失守就會投降。被侵略時會上升，被轟炸、損失部隊會下降。</p>
   ${meter('平均滿意度', avgM, mCol(avgM))}
@@ -3154,7 +3277,7 @@ function paneParty() {
   const g = {}; for (const n of E.alive(S)) { const k = E.groupOf(S, n.id); g[k] = (g[k] || 0) + E.vpOf(S, n.id); }
   const board = Object.keys(g).sort((a, b) => g[b] - g[a]).slice(0, 6).map(k => { const col = k[0] === 'p' ? E.PARTIES[+k.slice(1)].color : k[0] === 'n' ? S.nations[+k.slice(1)].color : k[0] === 'l' && S.leagues[+k.slice(1)] ? S.nations[S.leagues[+k.slice(1)].f].color : '#7a6f64'; return `<div class="meter"><div class="lb"><span>${esc(E.groupName(S, k))}${k === E.groupOf(S, S.player) ? '（你）' : ''}</span><b class="num">${pct(g[k] / tv * 100)}</b></div><div class="bar"><i style="width:${Math.min(100, g[k] / tv * 100 / E.WIN_SHARE)}%;background:${col}"></i></div></div>`; }).join('');
   const aid = S.aidReq.map((r, i) => `<div class="row"><div class="gr"><b>${nlink(r.from)}</b> 遭到 <b>${nlink(r.vs)}</b> 攻擊<small>第 ${r.d} 天求援，6 天內有效${E.sameCamp(S, S.player, r.vs) ? ' · 對方是同派政黨，參戰會違反黨規' : ''}</small><div class="btns" style="margin:6px 0 0"><button class="btn red" data-act="aidy" data-i="${i}">參戰</button><button class="btn" data-act="aidn" data-i="${i}">婉拒</button></div></div></div>`).join('');
-  const mem = (pred) => E.alive(S).filter(pred).sort((a, b) => E.vpOf(S, b.id) - E.vpOf(S, a.id)).map(n => `<div class="row"><span class="dot" style="background:${n.color}"></span><div class="gr">${nlink(n.id)}${n.id === S.player ? '（你）' : ''}<small>${E.noParty(S) ? `人口 ${E.vpOf(S, n.id)} 萬` : `勝利點數 ${E.vpOf(S, n.id)}`} · 交戰 ${E.warsOf(S, n.id).length} 國${n.party >= 0 ? ' · 信任 ' + Math.round(n.trust) : ''}</small></div><button class="btn" data-act="gocap" data-id="${n.id}">看首都</button></div>`).join('');
+  const mem = (pred) => E.alive(S).filter(pred).sort((a, b) => E.vpOf(S, b.id) - E.vpOf(S, a.id)).map(n => `<div class="row"><span class="dot" style="background:${n.color}"></span><div class="gr">${nlink(n.id)}${n.id === S.player ? '（你）' : ''}<small>${E.noParty(S) ? `人口 ${popTxt(E.vpOf(S, n.id))}` : `勝利點數 ${E.vpOf(S, n.id)}`} · 交戰 ${E.warsOf(S, n.id).length} 國${n.party >= 0 ? ' · 信任 ' + Math.round(n.trust) : ''}</small></div><button class="btn" data-act="gocap" data-id="${n.id}">看首都</button></div>`).join('');
   if (E.noParty(S)) return paneAlliance(N, board, aid, mem);
   let h = `<div class="sec">各陣營勝利點數（政黨 ${Math.round(E.WIN_SHARE * 100)}%、無黨籍 ${Math.round(E.IND_SHARE * 100)}%，維持 ${E.HOLD_DAYS} 天即勝利）</div>${board}${S.indDom ? `<p class="note"><b>${esc(E.groupName(S, S.indDom.g))}</b>（無黨籍）已控制 ${Math.round(E.IND_SHARE * 100)}%，第 ${S.indDom.since + E.HOLD_DAYS} 天仍維持就獲勝；各黨正聯手對付它。</p>` : ''}${S.dom ? `<p class="note"><b>${esc(E.groupName(S, S.dom.g))}</b> 已控制 ${Math.round(E.WIN_SHARE * 100)}%，第 ${S.dom.since + E.HOLD_DAYS} 天仍維持就獲勝。</p>` : ''}${S.coal ? `<p class="note">${esc(E.groupName(S, S.coal))}超過 50%：其他黨正聯手對抗它，它的佔領區更容易叛亂。</p>` : ''}`;
   if (aid) h += `<div class="sec">別國向你求援</div>${aid}`;
@@ -3186,7 +3309,7 @@ function paneAlliance(N, board, aid, mem) { // county & living-circle modes: no 
   else {
     const ls = S.leagues.filter(L => E.alive(S).some(o => o.league === L.id));
     h += `<div class="sec">同盟</div><p class="sub">你還沒有同盟。成立同盟後，其他國家可以加入；也可以在「外交」分頁對鄰國按「提議結盟」。</p><div class="btns"><button class="btn pri" data-act="lcreate">成立同盟</button></div>` +
-      ls.map(L => { const ms = E.alive(S).filter(o => o.league === L.id), full = ms.length >= E.LEAGUE_MAX; return `<div class="row"><div class="gr"><b>${esc(L.name)}</b> <span class="num">${ms.length}／${E.LEAGUE_MAX}</span><small>${ms.map(o => esc(o.name)).join('、')}・人口 ${Math.round(ms.reduce((t, o) => t + E.vpOf(S, o.id), 0))} 萬</small></div><button class="btn" data-act="ljoin" data-l="${L.id}" ${full ? 'disabled' : ''}>${full ? '已滿' : '加入'}</button></div>`; }).join('');
+      ls.map(L => { const ms = E.alive(S).filter(o => o.league === L.id), full = ms.length >= E.LEAGUE_MAX; return `<div class="row"><div class="gr"><b>${esc(L.name)}</b> <span class="num">${ms.length}／${E.LEAGUE_MAX}</span><small>${ms.map(o => esc(o.name)).join('、')}・人口 ${popTxt(ms.reduce((t, o) => t + E.vpOf(S, o.id), 0))}</small></div><button class="btn" data-act="ljoin" data-l="${L.id}" ${full ? 'disabled' : ''}>${full ? '已滿' : '加入'}</button></div>`; }).join('');
   }
   h += `<div class="note">同盟最多 ${E.LEAGUE_MAX} 國：成員之間可以通過領土、被攻擊時互相求援，也不能互相宣戰。勝利以整個同盟控制的人口計算。</div>`;
   return h + `<p class="hint" style="font-size:12px">國力依 2026 年各縣市常住人口（主計總處）與 113 年平均家戶所得設定；國家、首領與戰爭純屬虛構。</p>`;
@@ -3312,9 +3435,13 @@ let pickN = 0, pickD = 1, pickM = 'taiwan', pickP = 0, pickMode = 'party'; const
 const MAPS = [
   { id: 'taiwan', name: '臺灣內戰', sub: '架空情境：依 2026 九合一選舉得票割據的 52 個政黨與地方勢力，同黨組成同盟，爭奪全臺。' }];
 const mapCache = {};
-function getMap(id) { return mapCache[id] || (mapCache[id] = E.genMap(20261211)); }
+function getMap(id) { return mapCache[id] || (mapCache[id] = E.genMap(20261211, id)); }
+const SECRET_KEY = 'tieji-unlock-songshan', SECRET = 'tpessmtym105';
+const unlocked = () => store.get(SECRET_KEY) === '1';
 function startScreen() {
-  const map = getMap(pickM), names = map.start.names, mInfo = MAPS.find(m => m.id === pickM);
+  if (pickMode === 'songshan' && !unlocked()) pickMode = 'party';
+  pickM = E.MODE_MAP[pickMode] || 'taiwan';
+  const map = getMap(pickM), names = map.start.names, mInfo = MAPS.find(m => m.id === pickM) || MAPS[0], ss = pickMode === 'songshan';
   if (pickN >= names.length) pickN = 0;
   const slots = []; for (let i = 0; i < SLOTS; i++) { const m = slotMeta(i); if (m) slots.push([i, m]); }
   const saved = slots.length > 0;
@@ -3323,17 +3450,17 @@ function startScreen() {
   const groups = pm ? [...E.PARTIES.map((P, i) => ({ i, name: P.name, color: P.color })), { i: -1, name: '無黨籍', color: '#7a6f64' }] : null;
   if (pm && st.party[pickN] !== groups[pickP === groups.length - 1 ? groups.length - 1 : pickP].i) { const want = groups[pickP].i; const f = st.party.findIndex(x => x === want); if (f >= 0) pickN = f; }
   const cards = st.names.map((nm2, i) => { if (pm) { if (st.party[i] !== groups[pickP].i) return ''; return `<button class="ncard ${i === pickN ? 'on' : ''}" style="--c:${st.colors[i]}" data-m="n" data-i="${i}"><b>${esc(nm2)}</b><small>${esc(st.desc[i])} · ${cnt[i]} 省</small></button>`; }
-    return `<button class="ncard ${i === pickN ? 'on' : ''}" style="--c:${st.colors[i]}" data-m="n" data-i="${i}"><b>${esc(nm2)}</b><small>${esc(st.desc[i])} · ${cnt[i]} 省</small></button>`; }).join('');
-  const mseg = `<div class="seg">${Object.entries(E.MODES).map(([k, v]) => `<button data-m="mode" data-i="${k}" class="${k === pickMode ? 'on' : ''}">${v}</button>`).join('')}</div>`;
+    return `<button class="ncard ${i === pickN ? 'on' : ''}" style="--c:${st.colors[i]}" data-m="n" data-i="${i}"><b>${esc(nm2)}</b><small>${esc(st.desc[i])}${ss ? '' : ` · ${cnt[i]} 省`}</small></button>`; }).join('');
+  const mseg = `<div class="seg">${Object.entries(unlocked() ? Object.assign({}, E.MODES, E.HIDDEN_MODES) : E.MODES).map(([k, v]) => `<button data-m="mode" data-i="${k}" class="${k === pickMode ? 'on' : ''}">${v}</button>`).join('')}</div>`;
   const pseg = pm ? `<div class="seg sm">${groups.map((g, k) => `<button data-m="pp" data-i="${k}" class="${k === pickP ? 'on' : ''}">${g.name} ${st.party.filter(x => x === g.i).length}</button>`).join('')}</div>` : '';
-  const howPm = !pm ? `<div class="note">${pickMode === 'county' ? '22 個縣市各自成國' : '依生活圈與文化歷史分成 10 個地區'}，國力依 2026 年各縣市常住人口與平均家戶所得設定。沒有政黨，可以組「同盟」（最多 ${E.LEAGUE_MAX} 國）。勝利依人口計算：同盟或單一國家控制全臺 ${Math.round(E.WIN_SHARE * 100)}% 人口並維持 ${E.HOLD_DAYS} 天獲勝；時間到則人口最多的獲勝。國家與戰爭純屬虛構。<br><small>人口：主計總處 115 年常住人口；所得：113 年家庭收支調查（金門、連江為估計）</small></div>` : pm ? `<div class="note">架空情境：各國領地依 2026 年 11 月 28 日九合一選舉的縣市長得票分配（得票 20% 以上才有領地），在議會有 3 席以上的政黨可在當地自成一國；各國首領、將領、黨規與戰爭全部是虛構的，與真實人物及政黨的立場或行為無關。</div>` : '';
-  showModal(`<div id="start" style="width:100%;display:flex;justify-content:center"><div class="mbox"><h1 class="title">臺灣內戰<small>${pm ? esc(mInfo.sub) : pickMode === 'county' ? '22 個縣市依人口與資源割據一方，最多 4 國結成同盟，爭奪全臺人口。' : '10 個生活圈依文化與歷史割據一方，最多 4 國結成同盟，爭奪全臺人口。'}</small></h1>
+  const howPm = ss ? `<div class="note">隱藏模式：臺北市松山區 33 個里各自成國，國力依各里人口設定；精忠里握有松山機場，北邊和東邊是基隆河（只能開炮艦和驅逐艦）。沒有政黨，可以組「同盟」（最多 ${E.LEAGUE_MAX} 國）。同盟或單一里控制全區 ${Math.round(E.WIN_SHARE * 100)}% 人口並維持 ${E.HOLD_DAYS} 天獲勝；時間到則人口最多的獲勝。里與戰爭純屬虛構，與真實的里長和里民無關。<br><small>里界：內政部村里界圖；人口：松山區公所 99 年底各里人口</small></div>` : !pm ? `<div class="note">${pickMode === 'county' ? '22 個縣市各自成國' : '依生活圈與文化歷史分成 10 個地區'}，國力依 2026 年各縣市常住人口與平均家戶所得設定。沒有政黨，可以組「同盟」（最多 ${E.LEAGUE_MAX} 國）。勝利依人口計算：同盟或單一國家控制全臺 ${Math.round(E.WIN_SHARE * 100)}% 人口並維持 ${E.HOLD_DAYS} 天獲勝；時間到則人口最多的獲勝。國家與戰爭純屬虛構。<br><small>人口：主計總處 115 年常住人口；所得：113 年家庭收支調查（金門、連江為估計）</small></div>` : pm ? `<div class="note">架空情境：各國領地依 2026 年 11 月 28 日九合一選舉的縣市長得票分配（得票 20% 以上才有領地），在議會有 3 席以上的政黨可在當地自成一國；各國首領、將領、黨規與戰爭全部是虛構的，與真實人物及政黨的立場或行為無關。</div>` : '';
+  showModal(`<div id="start" style="width:100%;display:flex;justify-content:center"><div class="mbox"><h1 class="title">${ss ? '松山區里內戰' : '臺灣內戰'}<small>${ss ? '33 個里依人口割據一方，最多 4 里結成同盟，爭奪全松山區。' : pm ? esc(mInfo.sub) : pickMode === 'county' ? '22 個縣市依人口與資源割據一方，最多 4 國結成同盟，爭奪全臺人口。' : '10 個生活圈依文化與歷史割據一方，最多 4 國結成同盟，爭奪全臺人口。'}</small></h1>
   <div class="sec">模式</div>${mseg}${howPm}${pm ? `<div class="tutin"><div><b>第一次玩？</b><small>跟著教學一步步操作，大約 5 分鐘。</small></div><button class="btn pri" data-m="tut">教學關</button></div>` : ''}<div class="sec">選擇你的勢力</div>${pseg}<div class="ncards ${pm ? 'sm' : ''}">${cards}</div>
   <div class="sec">難度</div><div class="seg">${['簡單', '普通', '困難'].map((t, i) => `<button data-m="d" data-i="${i}" class="${i === pickD ? 'on' : ''}">${t}</button>`).join('')}</div>
   <div class="btns"><button class="btn pri" data-m="go">開始新局</button></div>
   ${saved ? `<div class="sec">繼續遊戲</div>${slots.map(([i, m]) => `<div class="slotrow"><button class="slot" data-m="cont" data-i="${i}"><b>${slotLabel(i, m)}</b><small>${slotSub(m)}</small></button><button class="btn sm" data-m="del" data-i="${i}">刪除</button></div>`).join('')}` : ''}
   <div class="ver">版本 ${GAME_VER.v}・${GAME_VER.date} 更新<br>最近更新：${GAME_VER.notes.map(esc).join('、')}</div>
-  <ul class="how"><li>即時進行，可隨時暫停或切換 1×、2×、4× 速度。一局 ${E.END_DAY} 天（${E.END_DAY / E.YEAR} 年，四季輪替），1× 約 5 小時，2× 約 2.5 小時，4× 約 75 分鐘。</li>${pm ? `<li>勝利：同一黨控制全臺 ${Math.round(E.WIN_SHARE * 100)}% 勝利點數並維持 ${E.HOLD_DAYS} 天；無黨籍（含互助會）只要 ${Math.round(E.IND_SHARE * 100)}% 並維持 ${E.HOLD_DAYS} 天；時間到則點數最多的黨獲勝。</li><li>一黨的勝利點數超過 50% 時，其他黨會聯手對抗它，而且它打下的土地更難治理、容易叛亂。電腦國家投降時只會割讓被佔領的土地。</li>` : '<li>一個同盟（或單一國家）的人口超過 50% 時，其他國家會聯手對抗它，而且它打下的土地更難治理。電腦國家投降時只會割讓被佔領的土地。</li>'}<li>點省份可生產部隊與建造；點部隊方塊再按「移動」，然後點目的地。單次移動最長 10 分鐘。白色方塊是你的部隊，淺藍色是行軍中，橘色是正在下令的部隊。右下角「全螢幕」可以把地圖放到最大。</li><li>開局各國維持和平約一週，趁機擴軍、蓋工廠。點別國的省份就能直接宣戰，並看到對方兵力；和你交戰的國家會用紅框標出。</li><li>地形有 11 種，四季會輪替：冬天別把部隊留在雪山，夏天小心叢林疫病。每支部隊可以配一位將軍。</li>${pm ? '<li>同黨國家組成同盟：可以互相通過領土、不能互打；被攻擊時同黨會收到求援。每季一次黨大會，黨中央依信任度分配物資。無黨籍沒有物資，但部隊攻擊 +15%，可以組互助會。</li>' : ''}</ul></div></div>`, (k, b) => {
+  <ul class="how"><li>即時進行，可隨時暫停或切換 1×、2×、4× 速度。一局 ${E.END_DAY} 天（${E.END_DAY / E.YEAR} 年，四季輪替），1× 約 5 小時，2× 約 2.5 小時，4× 約 75 分鐘。</li>${pm ? `<li>勝利：同一黨控制全臺 ${Math.round(E.WIN_SHARE * 100)}% 勝利點數並維持 ${E.HOLD_DAYS} 天；無黨籍（含互助會）只要 ${Math.round(E.IND_SHARE * 100)}% 並維持 ${E.HOLD_DAYS} 天；時間到則點數最多的黨獲勝。</li><li>一黨的勝利點數超過 50% 時，其他黨會聯手對抗它，而且它打下的土地更難治理、容易叛亂。電腦國家投降時只會割讓被佔領的土地。</li>` : '<li>一個同盟（或單一國家）的人口超過 50% 時，其他國家會聯手對抗它，而且它打下的土地更難治理。電腦國家投降時只會割讓被佔領的土地。</li>'}<li>點省份可生產部隊與建造；點部隊方塊再按「移動」，然後點目的地。單次移動最長 10 分鐘。白色方塊是你的部隊，淺藍色是行軍中，橘色是正在下令的部隊。右下角「全螢幕」可以把地圖放到最大。</li><li>開局各國維持和平約一週，趁機擴軍、蓋工廠。點別國的省份就能直接宣戰，並看到對方兵力；和你交戰的國家會用紅框標出。</li><li>地形有 11 種，四季會輪替：冬天別把部隊留在雪山，夏天小心叢林疫病。每支部隊可以配一位將軍。</li>${pm ? '<li>同黨國家組成同盟：可以互相通過領土、不能互打；被攻擊時同黨會收到求援。每季一次黨大會，黨中央依信任度分配物資。無黨籍沒有物資，但部隊攻擊 +15%，可以組互助會。</li>' : ''}</ul><input id="secret" class="secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label=" "></div></div>`, (k, b) => {
     if (k === 'n') { pickN = +b.dataset.i; startScreen(); }
     else if (k === 'map') { if (pickM !== b.dataset.id) { pickM = b.dataset.id; pickN = 0; pickP = 0; } startScreen(); }
     else if (k === 'pp') { pickP = +b.dataset.i; startScreen(); }
@@ -3344,6 +3471,12 @@ function startScreen() {
     else if (k === 'cont') { const i = +b.dataset.i; try { const s2 = E.load(store.get(slotKey(i))); curSlot = i; closeModal(); begin(s2); } catch (err) { toast('這個存檔無法讀取，可以把它刪掉'); startScreen(); } }
     else if (k === 'del') { const i = +b.dataset.i, m = slotMeta(i); showModal(`<div class="mbox"><h2>刪除存檔？</h2><p>${slotLabel(i, m)}<br><small class="sub">${slotSub(m)}</small></p><p>刪除後就無法復原。</p><div class="btns"><button class="btn red" data-m="ok">刪除</button><button class="btn" data-m="no">取消</button></div></div>`, k2 => { if (k2 === 'ok') { delSlot(i); toast('已刪除存檔'); } startScreen(); }); }
   });
+  hookSecret();
+}
+function hookSecret() { // the blank box at the bottom of the start screen: the right words unlock the hidden mode
+  const el = $('secret'); if (!el) return;
+  const check = () => { if (el.value.trim().toLowerCase() !== SECRET) return; store.set(SECRET_KEY, '1'); el.value = ''; el.blur(); pickMode = 'songshan'; pickN = 0; pickP = 0; startScreen(); toast('解鎖隱藏模式：松山區里內戰'); };
+  el.addEventListener('input', check); el.addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
 }
 function begin(s2, quiet) {
   S = s2; sel = null; mode = null; setMode(null); speed = 0; ovl = null; ovlSig = '';
@@ -3452,7 +3585,10 @@ function tutFinish() {
 
 /* ---------- end-of-game review, cinematic: dark relief, glowing territories, camera pushes in on the big battles ---------- */
 let RP = null;
-const CROP = { x: 60, w: 143, h: 200 }, KIN = { sx: 3, sy: 52, w: 29, h: 17, dx: 3, dy: 62 }, RK = 7;
+const CROP_TW = { x: 60, w: 143, h: 200 }, KIN_TW = { sx: 3, sy: 52, w: 29, h: 17, dx: 3, dy: 62 };
+const CROP_SS = { x: 14, w: 180, h: 185 }, KIN_NONE = { sx: 0, sy: 0, w: 0, h: 0, dx: -999, dy: -999 };
+let CROP = CROP_TW, KIN = KIN_TW, RK = 7;
+function rpSetMap(M) { const ss = M.id === 'songshan'; CROP = ss ? CROP_SS : CROP_TW; KIN = ss ? KIN_NONE : KIN_TW; RK = ss ? 6 : 7; }
 const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 function rpGrid(cx, cy) { return cx >= KIN.dx && cx < KIN.dx + KIN.w && cy >= KIN.dy && cy < KIN.dy + KIN.h ? [KIN.sx + cx - KIN.dx, KIN.sy + cy - KIN.dy] : [cx + CROP.x, cy]; }
 function rpRelief(M) {
@@ -3484,7 +3620,7 @@ function rpLights(M) { // warm dots for towns and cities, drawn with additive bl
   const c = document.createElement('canvas'); c.width = CROP.w * RK; c.height = CROP.h * RK; const g = c.getContext('2d');
   const dot = (x, y, r, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(255,236,200,${a})`); gr.addColorStop(1, 'rgba(255,200,140,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); };
   for (let p = 0; p < M.P; p++) {
-    const nd = M.nodes[p], [x0, y0] = nd.lx < 40 ? [nd.lx - KIN.sx + KIN.dx, nd.ly - KIN.sy + KIN.dy] : [nd.lx - CROP.x, nd.ly];
+    const nd = M.nodes[p], [x0, y0] = KIN.w && nd.lx < 40 ? [nd.lx - KIN.sx + KIN.dx, nd.ly - KIN.sy + KIN.dy] : [nd.lx - CROP.x, nd.ly];
     const k = nd.city ? 22 : nd.vp >= 2 ? 9 : 4, sp = nd.city ? 2.4 : 3.2;
     for (let j = 0; j < k; j++) { const a = hash(p * 31 + j, j * 7 + 3) * 6.283, r = Math.pow(hash(j * 13 + p, p + 5), 1.6) * sp, x = x0 + Math.cos(a) * r, y = y0 + Math.sin(a) * r;
       const gi = rpGrid(x, y), ci = (gi[1] | 0) * M.W + (gi[0] | 0); if (ci < 0 || ci >= M.cellNode.length || M.nodes[M.cellNode[ci]].sea) continue;
@@ -3495,7 +3631,7 @@ function rpLights(M) { // warm dots for towns and cities, drawn with additive bl
 function startReplay(done) {
   const R = S && S.rec;
   if (!R || R.d.length < 2) { done(); return; }
-  E.recEndBattles(S, true); E.recSnap(S);
+  E.recEndBattles(S, true); E.recSnap(S); rpSetMap(S.map);
   const M = S.map, cv = $('rpC'), cx = cv.getContext('2d');
   const cells = new Int32Array(CROP.w * CROP.h).fill(-1), area = new Float32Array(M.P), cen = [];
   for (let y = 0; y < CROP.h; y++) for (let x = 0; x < CROP.w; x++) { const [gx, gy] = rpGrid(x, y); if (gx >= M.W || gy >= M.H) continue; const nd = M.cellNode[gy * M.W + gx]; if (nd >= 0 && nd < M.P && !M.lakeCell[gy * M.W + gx]) { cells[y * CROP.w + x] = nd; area[nd]++; } }
@@ -3509,7 +3645,7 @@ function startReplay(done) {
   const terr = mk(CROP.w, CROP.h), tg = terr.getContext('2d'), timg = tg.createImageData(CROP.w, CROP.h);
   const edge = mk(CROP.w * 2, CROP.h * 2), eg = edge.getContext('2d'), eimg = eg.createImageData(CROP.w * 2, CROP.h * 2);
   const glow = mk(CROP.w * 2, CROP.h * 2), gg2 = glow.getContext('2d'), terrHi = mk(CROP.w * 8, CROP.h * 8), hg = terrHi.getContext('2d');
-  const pos = n => { const nd = M.nodes[n]; return nd.lx < 40 ? [nd.lx - KIN.sx + KIN.dx, nd.ly - KIN.sy + KIN.dy] : [nd.lx - CROP.x, nd.ly]; };
+  const pos = n => { const nd = M.nodes[n]; return KIN.w && nd.lx < 40 ? [nd.lx - KIN.sx + KIN.dx, nd.ly - KIN.sy + KIN.dy] : [nd.lx - CROP.x, nd.ly]; };
   const paint = own => {
     const d = timg.data, e = eimg.data; e.fill(0);
     for (let p = 0; p < cells.length; p++) {
@@ -3638,7 +3774,7 @@ function rpFrame(now) {
   mg.strokeStyle = '#fff'; mg.lineWidth = 1.5; mg.strokeRect((P.cam.x - W / 2 / z) * ms, (P.cam.y - H / 2 / z) * ms, W / z * ms, H / z * ms);
   // text overlays
   const day = Math.min(E.END_DAY, Math.max(1, Math.round(P.D))), yr = Math.floor((day - 1) / E.YEAR) + 1, se = E.SEASONS[Math.min(3, Math.floor(((day - 1) % E.YEAR) / 37.5))].name;
-  const hud = `<small>臺灣內戰　第 1–${Math.ceil(Math.min(E.END_DAY, P.d1) / E.YEAR)} 年</small><b>第 ${day} 天</b><span>第${'一二三四五六'[yr - 1] || yr}年・${se}</span>`;
+  const hud = `<small>${esc(S.map.name || '臺灣內戰')}　第 1–${Math.ceil(Math.min(E.END_DAY, P.d1) / E.YEAR)} 年</small><b>第 ${day} 天</b><span>第${'一二三四五六'[yr - 1] || yr}年・${se}</span>`;
   if (hud !== P.hudLast) { P.hudLast = hud; $('rpHud').innerHTML = hud; }
   const sh = R.sh[i];
   if (sh && sh !== P.shLast) { P.shLast = sh; const myG = E.groupOf(S, S.player);
