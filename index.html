@@ -673,6 +673,8 @@ const SS_LABELS = [["港乾路", 169.5, 24.4, -1.066], ["瑞光路", 185.9, 46.4
 const SS_MRT = [{"n": "文湖線", "c": "#c48c31", "st": [["南京復興", 121.54401, 25.05232], ["中山國中", 121.54423, 25.06085], ["松山機場", 121.552, 25.063], ["大直", 121.5469, 25.07948]], "path": [[121.54401, 25.05232], [121.54412, 25.0565], [121.54423, 25.06085], [121.5468, 25.0626], [121.552, 25.063], [121.5512, 25.0685], [121.5485, 25.075], [121.5469, 25.07948]]}, {"n": "松山新店線", "c": "#008659", "st": [["南京復興", 121.54401, 25.05232], ["台北小巨蛋", 121.55153, 25.05184], ["南京三民", 121.56471, 25.05165], ["松山", 121.57771, 25.05012]], "path": [[121.5336, 25.052], [121.54401, 25.05232], [121.55153, 25.05184], [121.56471, 25.05165], [121.5712, 25.0515], [121.5745, 25.0508], [121.57771, 25.05012], [121.5866, 25.049]]}];
 // facilities by 里: 臺北市政府開放資料（警察、消防、醫院、企業總部、運動中心、社區大學、加油站、公車站名）+ landmarks
 const SS_FAC = {"中正里": [["pol", "中崙派出所"], ["pol2", "松山分局"], ["fire", "八德分隊"], ["hq", "企業總部 5 家"]], "三民里": [["pol", "三民派出所"], ["park", "民生公園"]], "精忠里": [["pol", "東社派出所"], ["hq", "企業總部 3 家"], ["gas", "松山機場站"], ["school", "民權國小"], ["airport", "松山機場"]], "慈祐里": [["pol", "松山派出所"], ["hosp", "聯合醫院松山門診部"], ["market", "饒河街觀光夜市"], ["temple", "慈祐宮"]], "民有里": [["pol", "民有派出所"], ["hq", "企業總部 2 家"]], "介壽里": [["pol2", "保安警察大隊"]], "復盛里": [["fire", "中崙分隊"]], "新聚里": [["hosp", "培靈醫院"], ["hosp", "松山醫院"], ["hq", "企業總部 3 家"]], "福成里": [["hosp", "臺安醫院"], ["hq", "企業總部 1 家"]], "中華里": [["hosp", "台北長庚紀念醫院"]], "復勢里": [["hosp", "博仁綜合醫院"], ["hq", "企業總部 1 家"]], "龍田里": [["hosp", "國軍松山總醫院"]], "敦化里": [["hq", "企業總部 1 家"]], "松基里": [["hq", "企業總部 1 家"]], "東光里": [["hq", "企業總部 3 家"], ["school", "西松國小"], ["park", "長壽公園"]], "安平里": [["hq", "企業總部 1 家"], ["school", "西松國小"]], "吉祥里": [["hq", "企業總部 1 家"], ["gas", "光復北路站"], ["mall", "京華城"]], "美仁里": [["sport", "松山運動中心"], ["arena", "台北小巨蛋"]], "鵬程里": [["school", "松山社區大學"], ["school", "西松高中"]], "莊敬里": [["gas", "濱江大直橋加油加氣站"], ["school", "三民國小"], ["atc", "飛航服務總台"]], "富錦里": [["gas", "民生東路站"]], "新東里": [["gas", "全國撫遠街站"], ["power", "松山發電所"]], "東榮里": [["school", "介壽國中"], ["center", "民生社區活動中心"], ["park", "民權公園"]], "新益里": [["school", "民生國中"], ["pump", "撫遠抽水站"]], "復建里": [["gov", "臺北市區監理所"]], "中崙里": [["mall", "微風廣場"]]};
+// every road segment (intersection to intersection) inside 松山區, from OpenStreetMap; vertices shared so the segments form a graph
+const SS_SEGS = {"v": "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", "s": "bAAAB|cACAD|cAEAF|aAGAH|aAHAIhnfl|aAIAJ|aAJAK|bALAM|cAMAN|cANAO|cAOAP|cAPAQ|cAQAR|bARAS|aATAU|cAVAW|bAWAX|aAYAZ|aAZAG|aAGAamw|aAaAb|cAcAd!bBPDsk|bAeAf|cAfAg|cAgAh|cAhAi|cAiAj|cAjAk|cAkAl|cAlAm|cAmAn|bAnAo|aApAqXwdugs!aZZghzep|cApArUsSm|cArAs|bAtAu|aAvAw!abZuhW|aAwAx!aRYN|bAxAyjTlZ|aAzAqXnap|bA0A1|bA1A2!aVZwsfqd|cA3A4|cA4A5|cA5A6|cA7A8|cA8A9|cA9A+|cA+A/|cA/BA|cBBBC|cBCBD|cBDBE|cBFBG|cBGBH|cBIBJ|cBJBK|bBLBM|bBMBN|bBNBO|bBOBP|cBQBR|cBRA6|cA6A7|cA7BS|cBSBB|cBBBT|cBTBU|cBUBV|bBVBW|cBXBY|cBYA4|cA4A+|cA+BZ|cBRBa|cBaBY|cBYBb4dhk|cBcBd|cAmBeKi|cAjBf|cAhBg|bBhBi|cBiBc|cBcBj|cBjBk|cBkBl|cBlBm|cBmBn|cBnBo|cBoBp|cBpBq|cBrBk|cBsBt|cBtBu|cBuBj|cBvBpVgQc|cBwBn|cAlBxKj|bByBz|cB0Bv|cBvB1|cB1B2|cB2B3|cB3Br|cBrB4|cB4B5|cB5B6|cB2Bm|cB7B8|cB8B9|cB9BZ|bB+B/|cB/Bd|cBdBu|cBuCA|cCACB|cCBCC|cCCBw|cBwCD|cCDCE|cCFCG|cCGCH|cCHCI|cCICJ|bCJCK|bCKCL|cCMCN!LCOD!PjOM!QlOM!R5OI|cCNAc!T+OM!UgOS!VAOc!VtOr9o!WtO5!XQO6!ZMO6|bCOCP|cCQCR!XDPFMe!V5O6BW!UbOV!TzOJ!StOG|cCRCS|bCTCU!ZNRT|aCVCW|aCWCX|aCYCZ|bCZCa|bCaCb!PvZy|aCYCc|bCdCe|aCfCg|bCgCh|bChCi|cCjCk|cClCm|cCnCo|cCpCq|cCkCr|cCrCq|cCqCs|cCtCp|cCpCu|cCvCw|cCxCy|cCyCk|cCkCt|cCtCm|cCmCw|cCwCn|cCnCz|cC0C1|cC1C2|cC3C4|cC4C5|cC6C7Xj|cC8C9|cC9C+|cC+Cl|cClC/|cC/Cj|cCjC3|cC3C0|bDADB|bDBDC|cDCCo|cCoCv|cCvDD|cDDCu|cCuCs|cCsDE|cDFDG|cDGDH|cDIDJ|cDKDL|cDMDN|cDODP|cDQDR|cDSDT|cDUDV|cDVDW|cDVDX|cDYDZ|cDZDa|cDaDb|cDcDd|cDdDe|cDeDZ|cDfDa|bDaDg|cDhDf|cDfDe|cDeDi|cDjDQ|cDkDU|cDUDl|bDmDn|cDnDo|cDoDp|cDqDo|cDoDr|cDsDp|cDtDd|cDdDu|cDYDv|bDwDx|cDyDz|cDzD0|cD0D1|cD2D3|cD4DzhY|cD5D6|cD6CI|cD7D8|cD8D9|cD9D+|cD+D/|cD+EA|cEBEC|cEDD8|cEEEF|cEFEB|cEBD3|cD3EG|cEGEH|cEHEI|cEIEJ|cEJEK|cELD1|cD1EH|cEMEN|cENEO|cEOEP|cEPEA|cEAEC|cECED|cEDEQgT|cD0EJ|cERES|cETD/|cEUEV|cEVEW|cEWEX|bEYEZ|cEZEa|cEaEb|cEbEc|cEcEd|cEeEf|cEfEg|cEhEi|cEjEk|cEkEc|cElEm|cEmEn|cEoEp|cEpEqWe|cEkEr|cEsEt|cEtEV|cEVEh|cEhEu|cEuEj|cEjEe|cEeEv|bEvEw|bExEy|cEyEn|cEnEq|cEqEz|cE0E1|cE1E2|cE2Eu|cEuEr|cErEd|cEdEz|cEzE35g|cE3E4|bE4Ca|cE5E6|cE7E8|cE8CO|aE9E+|bE+E/|bE/FA|bFBFC|bFCFD|bFEFF|bFFFG|cFHFI|cFIFJ|cFKFL|cFMFN|cFOFP|bFQFR|cFSFT|bFTFU|cFVFW|cFWFX|cFXFY|cFZFa|cFaFb|cFWFP|cFPFR|bFRFc|bFcFd|cFeFf|cFgFh|cFWFi|cFiFj|cFkFl|cE7Fm|cFmFn|cFnFo|cFoFp|cFqFr|cFrFs|cFsFt|cFnFr|cFrFu|cFoFs|bFvFw|cFwFX|cFXFx|cFxFe|cFeFZ|cFZFh|cFhFy|cE8Fz|cFzFq|cF0Fz|cF1F2|cF2F3|bF4F5|bF5FJ|cFJFK|cFKFS|cE6Ft|cFtFy|cFyFp|aF6F7bd|aF7F8|aF8F9Eg|aAGF+pl|aF+F/|cGAGB|cGCGD|cGDGE|cGEGFFK|cGGGF|cGFGH|cGHGI|bGIGJ|cGKGL|cGLGM|cGMGN|cGOGP|cGPGQ|cGQGR|cGRGS|cGSGT|cGTGU|cGUGV|cGVGW|cGWGX|cGYGZ|cGZGa|cGaGb|cGcGL|cGaGd|cGdGe|cGKGf|cGgGh|cGhGi|cGjGk|cGkGl|cGmGnee|cGnGo|cGpGq|cGrGY|cGsGN|cGNGk|cGkGr|cGrGt|cGtGq|cGuGv|cGvGw|cGwGx|cGxGy|cGyGz|cGzG0|cG0G1|cG1G2|cG3G4|cG4G5|cG5G6|cG7G8|cG8G5|cG5G9|cG9G+|cGzG/|cHAHB|cHBHCgc|cHDGR|cHEGP|cHFHG|cHHHI|cHIHJ|cHJHK|cHKHL|cHMHN|bHOHP|cHPHQ|cHQHR|cHSHT|cHTHU|cHVHW|cHWHX|cGTHY|aHZHa|bHbHc|bHcHd|aHdHe|aCWHf|aHfAx!aPYYgV|bHgHh|cHhHR|aHiHj|cHjHk|cHkHl|cHlHm|cHmAs|cAsHn|cHnHo|cHoHp|cHpHq|bHqHr|cHsHt|cHtHu|cHuHv|cHvHw|cHwHx|cHxHy|cHyHz|bHzH0|cH1H2|cH2H3|cH3HM|cHMH4|cHQH5|bH5H6|cH7H8|bH9H+|cH+H/|cH/HU|cHUIA|cIAIB|cIBIC|cICID|cIEIF|cIFH+|bH+IG|bIGIH|bIIIJ|bIKIL|cILIM|cIMIN|cINIO|cIOIP|cIPIQ|cIQIR|cIRIS|cISIT|cITIU|cIUIV|cIVIW|cIWIX|cIXIY|cIYIZ|cIZIa|cIaIb|cIbIc|cIcG2|cG2G+|cG+IE|cIdHN|cHNIe|cIeIf|cIfIg|cIgIh|cIiIj|cIjIk|bIlIm|bImIn|cIoIprj|cIpIq|cIrIs|cIsHX|cHXIt|cItIu|cIuIv|cIwIx|cIxIy|cIyIz|cI0I1|cI1Iy|cIyI2|cI3I4|cI4I5|cI6I7|cI7Ix|cIxI8|cI9I7|cI7I1|cAEI+|cI+I/|cI/Iz|cIzJA|cJAJB|cJCI+|cI+I0|cI0JD|cJDJE|cJFJG|cJHJFjL|cJIJJ|cI5I2|cI2JA|cJKJL|cJLJB|cJBID|cIDJM|cJMIk|cIkI3|cI3JN|cJNJO|cJKJP|cJPJQ|cJQJR|cJRJC|cJCJS|cI/JQ|cJQJT|cJTJJ|cJJJU|cJUJV|cJVJW|bJWJX|cJYJZ|cJaJb|cJbJc|cJcJd|cJdJe|cJfJg|cJhJi|cJiJj|cJjJk|cJkJl|cJlJm|cJmJn|bJnBy|bHsJo|cJoId|cIdJp|cJpH4|cH4H7|cH7Jq|cJqJh|cJcJr|cJrJs|cJtJu|cJsJv|cJvJt|cJwJx|cJxJy|cJyJg|cJdJz|cJzJY|cJ0J1|cJ1J2|cJ2J3|cJ4J5uh|cJ6J7|cJ7J8|cJ9J+|cJ+J/|cKAKB|cKBJ+|cKCJ1T2|cJ1KD|cKDKE|cKEKF|cKGKH|cKHKI|cKIKJ|cKJKK|cKDKL|cKLKM|cKMKK|cGmJ3|cKIKN|cKNKO|cKPKQ|bKQKR|cKRKS|cKTKU|bKUKV|cKVKW|bKXKY|bKYKZ|bKaCT!YOPJ!YyPKtkuqotmugt|bKbKc|cKcKd|bKeCU|bKfKg|cKgKh|cKhKi|bKiKj|cKhKk|cKkKS|cKSKl|cKlKm|cKmKW|cKWKn|cKkKo|bKoKp|bKqKr|aKrKs|bKtKu|aKuKv|aKvKw|aKwKx|aKyKz|aKzKn|bKnKr|bKZAX|bAXKb|bKbKf|bKfKp|bKpKQ|bKQKU|bKUKs|aK0K1|bK1K2|bK2K3|bK3K4|cK4K5|cK5IW|cIWHH|cHHK6|cK6K7|bK7Hr|aK8K9|bK9K+|bK+K/|bLALB|bLBLC|bLCLD|bLDLE|bLELF|bLFLG|bLGLH|bLHLI|aLILJ|bLKLL|aLLAU|aLMLN|bLNLO|bLOLP|bLPLQ|bLQLR|aLRLS|bLTLU|cLVLW|cLXLY|cLZLa|bK9K+iO|cLbLc|cLcAu|cLdLe|cLfLg|cLgLh|cLhLi|cLiLj|cLkLl|cLlLg|cLmLZXigk|cLZLn|cLoLp|cLpLq|cLrLsfjci|cKuLt|cLtLe|cLeLudnam|aLuLv|aLvLw|cLwLa|cLaLx|cLyLzrcsZ|cKvL0|cL0L1iq|cL1Lucscm|cL2Lt|cLtL0|cL3L4|cL5L6|bL6L7|cL8L9|cL+L/|bL/MA|cMBMCphid!XwUyoXne|cMCMDUkfgXoSlDj|cLRME|cMEMF|cMEMG|cMGMH|cMIMJ|cMJMK|cK+MLsimfxZ|cMMMN|bMNMO|cMPMQ|cMQMR|cMSMR|cMTMU|cMUMV|cMWMF|cMFMX|cMXMY|cMLMZ|cMZMI|cMIMa|bMaMb|cMcMd|cIPMe|cMeMU|cMUMX|cMXMG|cMGLQ|cMfMg|cMgMe|cMeMh|cMiMj|cMkMl|cMlMm|bMmK2|bK2Mn|aMoMp|bMpMq|aMrMs|bMsMm|cMtMu|cMvMu|cMwMx|cIOMy|cMzM0|cM0M1|cLiLW|cLWLo|cLoLY|cLYLn|cLnM2|cM2Lx|cM3M4|cM5M6|cM6M7|cM8M9|cM9M6|cM6Hm|cK6M+|cM+M/|cM/NA|cHpNB|cM9NC|cNDNE|cNFNG|cNHNI|cNJNK|cNLNM|cNNNO|cNONP|cNQNR|cNSNR|cNRNT|cNUNV|cNVNW|cNXNY|cNZNa|cNbNc|cNdNe|cNeNf|cIMMx|cNgNh|cNhNi|cNiNj|cNjNk|cNkNl|cNlNm|bNmNn|cNoNpqZ|cNpNk|cNqNpgn|cNrNs|cNsNt|cNuNv|cIQNw|cNwNx|cNxNC|cNCM7|bNyNz|bNzN0|cN0N1|cN1N2|cN2N3|cN3NW|cNWNt|cNtNd|cNdNa|cNaN4|cN4Ho|cN5N6|cN7N8|cN9N+|cGyN/|cN/OA|cOAOB|cOBOC|cG0OD|cODOE|cOEOF|cOGN7|cN7OH|cOHMk|cMkN+|cN+OI|cOIOJ|cOJOK|cOKN5|cN5OL|cOLIY|cK3OI|cOMON|cONOO|cOOOP|cOPOQ|cOQOR|cOROS|cOSOT|cOTOU|cOUOV|cOVOW|cOWOX|cK7OY|cIXHJ|cOZOa|cOaOb|cObOc|cOcHL|cHLIa|cK6Od|cOdOe|cOaHF|cOfOg|cOgOh|cOeOY|cOYOi|cOjOk|cOlOm|bAAOn|cOnOo|cOoOp|cOpOq|cOqHu|cOrOsRgee|cIbOE|cOEOt|cOtOB|cDAOu|cOuOv|bOwOx|cOxOy|cOzO0|cO0O1|cO2O3|cO3O4|cO5O4|cO4O6|cO6Ou|cO7O5|cO5O8|bO8O9|cO3Ov|bO+O/|cO/PA|cPAOy|cPBPC|bPDPC|cPCPE|cPFPG|cPHPI|bPJPK|cPKPL|cPLPM|cPNPL|cPLPO|cPPPK|bPQPH|cPHPG|cPGPR|cPRPS|cPSPT|cPTPU|bPULT|cPVPW|aPXPY|cPYPZ|bNyPa|cPaPb|cPbPc|cPcPd|cPdPZ|cPdPe|cPfPg|bPgPY|cPePhsf|bPiHZ|bPjBN|cBNPk|cPlPm|cPmPh|cPhPn|cPnBM|cPoPp|cPpPT|aPqPg|cPgPc|aPrPs|bPtBb|bBbPu|bPuBX|bBXPv|cPvBQ|bBQPw|bPwAo|bAoPx|bPxPy|bPyPz|bPzB0|bB0P0|cP0P1|cP1Bq|cBqP2|cP2P3|cP3P4|cP4CE|cCEP5|bP5P6|aP7P8|cP9P+dsW5|cP/QA|cQAP9|bQBAt!axZgSsWh|cQCQDutjn|cQDQE|cQEQF|cQFQG|cQGQH|cQHQI|bQIQJ|cQJQK|cQKQL|cQLQMm9|cQNQO|cQPQQ|bQIQR|aQJQS|bQKQT|bQLQU|bQVQMgY|cQDQW|bQXQF|bQYQE|cQZQG|cQaQb|cQbQH|cQcQO|cQOQd|cQdQe|cQeQf|cQfQg|cQgQh|aQhHaSl|cCNQi+kxl|cQiQj|cOXQk|cQlQm|bQmLE|bLEQn|cQoQp|cQpQq|cQqQr|cQrQs|cQsQt|cQtQk|bQkFA|cQqLG|cQpOT|aLILJ|cQuQv|cQwQx|cQyQz|cQzOU|cOWQ0|cQ0Q1|cQ1Q2|cQ2Q3|cQ4Q5|cQ6Q7|cQ8Q9|cQ+Q/|cRARB|cRBRC|cRDRE|cRERF|cRGRH|bRIRJ|cRJRK|cRKRC|cRCQ3|cQ3RD|cRDRL|cRLQv|cQvQy|cQyQw|cQwRM|cRMRN|cROQx|cRPQu|cRQRR|cRSRT|cRTRU|cRURV|cRVRW|cRWRX|cRXRY|cRYRZ|cRZRa|cRaRb|cRbRc|cRdRe|cRXRf|cRfRg|cRURh|bGCRi|bRiRj|cRjRk|cRkRl|cRmRSMmWg|cRSRn|cRnIq|cIqRo|bRpKq!ccR0!ZuS2Dn|cRqRr|bCORq|cRsIv|cIvHAuh|cHARt|cRtJO|bRuRv|cRvRw|cRwRxtg|cJORy|cRyHC|cHCRz|cRzR0|cR0R1|cR1HV|cHVR2|cR2R3|cR3R4|bR5R6|cR6Rx|cRxRstt|cR7R8|bR9R+|cR+R/|cR/SA|cSASB|cSBO7|cO7R8|cR8O2|cO2SC|cSDSE|cSER4|cR4SF|cSFRb|bRbSG|bSGR5|bR5SH|bSHSI|cSJGv|cGvRI|bRISK|cIESL|cSLGO|cGOSM|cSMSN|cSNJO|bSOSP|bSPR6|bR6Ir|bIrRc|cRcSQ|cSQR3|cR3GX|cGXSJ|bSISR|bSSST|aSTSU|aSUSV|aSVBW|bBWAe|bAeDg|bDgSW|bSWBh|bBhB+|bB+SX|aSXCf|bSSSY|cJfSZ|cSZJ8|bEESa|cSaSb|cSbSchf|cScSd|cEzSd|cSdSe|cSeSf|bSfSggp|bSgSh|bShSi|cScEb|cEaSb|cSjKA|cSkSl|bSlSm|cSnAX|cKNKJgm|cSoSp|bSpSq|cSrQx|cQxQu|cQuQ7|cQ7RF|cRFQ9|cQ9RA|cRAQ/|cQ/Ss|cSoIp|cLnQn|cIqSt|cStRl|cRlRG|cRGRd|cRdR5|cLpLh|cLqSu|bSvSw|bSxSy|bSySz|bSzO+|cO+S0|cS0S1|cEcSd|cJhS2|cJ/S3|bEES4Sd|bS4S5|bS5S6|bS6CL|cS7S8|cS8S9|bS+CK|bCKS6|bS6D7|bD7S/|bS/EQ|bTATB|cTCTDdfcYfViSea|cTETF|cKLTG|cTGJ2|cJ2TH|bTICO|cTJTK|cTLTM!XTOo!ZpOnii!ZqPj!ZkQL!ZdRD|cTNQFgm!aBVQ|cQFTOjt!aQWy|cCTTP|cTPTQ|cTRTSYQcd!S9NLbZ|cM0M/|cTTTU|cTUTV|cTVTW|cTWTTlf|cTTTX|cTXTYiOge|cTYTM|cTZTalh!ZwP2iG|aHZTb|bTbTc|bTcSl|bSlTd|aTdTe|aTeGA|aGATf|aCXTg|aThTi|aThSv|bHrHz|bHzTj|bTjTk|bTkTl|cHrOi|cOiOh|cOhTm|cTmOZ|cOZHG|cHGTn|cTnTo|bToIH|bIHJo|bJoTp|bTpHh|bHhH5|bH5Tq|bTqTr|bABTs|bTsDM|bDMTt|bTtDI|bDIDF|bDFR9|bR9SS|bABSx|bIIAB|bTuSO|cTvTw|aTwTx|aTyTz|aTzF/|aF/T0|aT0T1|aT1T2|aT2T3ue|aT3T4|aT4T5|aT5F6|aF6AD|aADT6febe|aT6T7|aT7T8|aT8T9|aT9T+|aT+T/|aT/F9ei|aF9UA|aUAAY|aUBUC|aUCUD|cUDUE|aUBUF|bH0Hq|bHqUG|cUGM1|cM1M+|cM+UH|cUHIV|cIVMS|cMSUI|bUIMn|bMnUJ|aUJUK|cH0Nu|cNuNg|cNgN4|cN4UL|cULNQ|cNQUM|cUMUN|cUNUO|aUOUP|bIJUQ|bUQH6|bH6Hg|bHgUR|bURHs|bHsTo|bToH9|cH9US|cUSUT|cUTG6|cG6UU|cUUIE|bIJTr|bBPPQ|bPQUV|bUVPD|bPDAS|bASUW|bUWDA|bDAUX|bUXO8|bO8UY|bUYUZ|cUaUb|aUcUd|bUdRi|bRiUe!P3Vy|aUcUf|cUgUhojii|cUhUidmdi|cUhUj|cUkUl|aUmUn|bSxAA|aAUL+|aL+L9|aL9L5|aL5L4|aL4MM|aMMLvWP|aLvLd|aLdL2|aL2Kt|aHbCV|bLKMA|bMAQY|bQYL7|bL7QW|bQWMO|bMOQC|bQCKx|aKxKy|bKyKj|bKjKedF|aAUUo|cMgMP|aHeUp|aUpUq|aUqUr|aUrUs|aUsBL|bAAIJ|aTgPW|aPWBL|bUtMT|bMTUu|aHaUv|aUvUw|bUwQV|aQVCV|bUtUx|bCdUy|bUySh|bShEE|aUzU0|bU0B/|bB/Bi|bBiU1|bU1U2|bU2Af|bAfBV|aBVU3|aU3U4|aU4U5|bU5SS|bEEEY|bEYU6|bU6S5|bS5U7|cEREP|cEPEG|cEJU8|cU8EN|cEOEI|cECD9|cEDEF|cU9U+edidjh|cU+U9|cU/Gt|bVAVB|cVBVC|cVCVD|cVDVE|cVEGl|bU7S5|bS5S4|bS4EQ|cLiVF|cVFVG|cVHVI|bIhDw|bSWU1|cU1VJ|cVJBg|cBgBf|cBfVK|cVKVL|cVLBx|cBxBe|cBePz|aAbUc|aAbAJ|aAJVM|bVMVN|bVNFD|bFDFG|bFGF4|bF4FU|cO6UX|bUXCz|cVOPF|cPFPB|bPBUV|bUVPJ|aAKVP|bVPGJ|bGJGC|bGCVA|bVAVQ|aAKUc|aVRVS|aVSTy|aVRVT|aVTAb|bSRTu|bUoVU|bVUVV|bVVMb|bMbVW|aVWVX|bSRVY|aVZVa|aLJVbaj|aVbE9|bLUTl|bLUVc|bVcVd|bVdNo|bNoVe|bVeVf|bVgLT|aPrNn|bNnLU|aPsVh|aVhPo|aPoPq|aPqPX|aPXPI|aPIBP|aBPVi|bA0Vj|bVjVk|bVkTg|cJfVlgkwk|aBPPX|aPqPo|aVhPs|cVmVnrd|cVoVp|cVpVq|cVqVr|cVsVt|cVtVuh8qx|cVuVv|cVvVw|cVwVx|cVxVy|cT+VzbdRgci|cVzV0|cV0V1|cV0Vxdh|cV2V3|cV3V4geje|cGlGG|cGGGM|cGMV5|cV3V6|cV6SE|cV6V7|cV7V8hi|bV8SD|cV7V8hdkghi|cQrLH|bLHK+|cQrOV|cOVV9|cV+V/|cV/K/ajSkNh|cRMWA|cWBOS|cWCWD|cWDWE|cRVWF|cDpDt|cDtDi|cDiWG|cWGDR|cDRDY|bDYBW|cDpDc|cDcWH|cDHWI|cWJDS|cDlWK|bDvSV|aSVU3|cDvWL|bSUWL|cWLWM|cWMDj|cDjDl|cDlDS|cDSDH|cWLDW|cDWWN|cDHWO|cWODK|cDKWP|cWPDx|cJUWQ|cWRWS|cWSRa|cV2WT|cWTRY|cWURT|cRnRQ|cWVSt|cWWWS|bWXWY|cWWWT|cWTRf|cOQWZ|cWZWa|cV9RL|cOWQs|cGyWb|cWcWd|cUUG9|cG9We|cWeWf|cWgWh|cWhG8|cG8UT|cIFWi|cWiWj|cWjIi|cSLWi|cWkWl|cWlH/|cWmWl|cGQWn|cGRWo|cGXSE|cSEWR|cWRWp|cWpV2|cV2Rg|cRgWF|cWFVm|cVmRh|cRhWU|cWURm|cGSG/|cWqGU|cGUR1|cR2GW|cGWWr|cIsWs|cWsR2|cHWWs|cWsSQ|cSQSF|cLrLy|cLrV/hj|cIUWt|cWuHK|cOBWv|cWvWw|cOAWx|cWxWy|cWzW0|aW0QU|cW1Qh|cW2QAmX|cW3Tc|bUrW4|cW5W6|cOtW7|cN/W8|cW8OD|cOtW8|cWvN8|cW9Wx|cGwW+|cNTW/|cW/Na|cW/Ne|cNeNs|cNsNV|cIFUS|cUSG7|cG7XA|cXAXB|cIGHT|cHTXC|cXCXD|cXDJL|aTgXE|aXEHb|aKtKr|bKrKV|bKVXF|bXFXG|bXGKR|bKRKo|bKoKg|bKgKc|bKcAW|bAWW5|bW5KX|bSYUZ|bSYUY|bUYC8|bC8O9|bO9Cz|bCzDB|bDBXH|bXHPJ|bPJVi|aCVXI|aXIQU|aQUQT|aQTQS|aQSUP|aUPHi|bHiQR|bQRQb|bQbIK|bIKQZ|bQZQX|bQXUx|aUzCf|bKtXJ|aATUt|cGoXK|cGoXL|cXLU/|cU/GY|cGYGl|aCcXM|bXMXN|bXNXO|bViXP|bEQEEwb|bEESi|bSiXQ|bXQXR|bXRCe|bViXS|bXSPj|bPjP7|cXTKG|cKGGm|cGmTH|cTHXU|bCLXV|bTBXW|cXWEg|cEgXX|cXXE1|cE1EX|cEXXY|cXYXZ|bCLXa|cXaXb|bXbTB|bTBXc|bXcEw|bEwU7|cQOQP|bQPXd|cXeXfjkhl|cPRVO|cVOPE|cPEXg|cXgAP|cPTXh|cXhAN|cVOXi|cAOXj|cXjSC|cXkPA|aPoPf|cPfPb|cS1Xl|cANXk|bASXH|cXHPO|cPOXm|aP8Xn8V|aXnHZ|aP8Us|aUsW4|aW4HbkY|cPZBO|bBOXS|cPcXo|cXoPm|cPbXp|cXpXq|cXqPl|cPlXr|cXsXt|cN1Lc|cNmN1|cCFS9|cW3Xu|cXuPi|aAvXvtNsR|cCGXw9h|cUEFx|cFxFY|cFYFi|cUEFf|cFfE6|cE6Fu|cFuXx|bXxCO|cXyUE|cR/UY|aXzX0|cX0UDeW|bVNX1|cX1FHhZ|cFHFL|cFLX2|cX2Fj|cFjX3|cX3E7|cFSFV|cFqFn|cFnX4|cX4X5|cX5F1|cF1Fl|cFlFi|cFiFM|cFMFV|cFNX6|cX6FV|cF2X7|cX4X7|cX7X3|cX7Fm|cFqXx|cFmFz|cFbX51l|cFYFa|cFpX8|cX8X4|cFbX8|bFdV5|cGLGF|cGFGg|cGgX9|cX9VE|cVEGZ|cGZX+|cX+U/|cGHGK|cVCGi|cGiGD|cGDGH|cGdGb|cGbVC|cGoGd|cGqXK|cXKX/|cGqXL|cXLGa|cGaVD|cQNTC|cQNYAae|cYBP4jegc|bTQYC|bYCYD!X3Q3cldm|bYDKYpr|bKXKZ|bCUYE|bYEKX|cSnYF|cYFYG|cYGYH|cYHYI|cYIKP|cKPKT|cKTYJ|bYJYK|bCXYL|bYLYM|bYMYN|bYNAuGf|bCUW6|bW6AV|bAVKd|bKdKi|bKiKz|aKzKw|bKwMN|bMNL3|bL3L6|bL6L8|bL8L/|bL/LL|bLLUt|bUuMh|bMhMj|bMjIL|bILMw|cMwQa|bQaNM|bNMNK|bNKNI|bNING|bNGNE|bNENY|bNYHj|bHjUO|aUOYO|aYOW0|aW0Nb|aNbYP|aYPCX|bTlVg|bLTPs|bTlYQ|bYQXl|bKeYR|bYRYS|bYSCQjIgVcPOLVaUd|bUxLK|bLSMW|bMWMT|aYTVR|bSOSI|aYTYU|bYUSq|bSqYV|bYVYW|aKsYX|bKsYK|bYKLA|bYYLA|cYYLk|cLkVG|bVGYX|cYZYaZqgl|cSSBF|cBFYb|cYbYc|cYcB7|cB7BA|cBAA3|cA3Bb|bLAYd|cYdOM|cOMYe|cYeYf|bYfYg|aYgYh|aYhYi|bYiYj|aYjVR|cQdSm|cQfYk|bYlQg|cYmUwZm|bUwHd|cTbXu|aYnYo|aYoYp|cYqYrisqf|bYsTb|bQdSmhy|cYqYrhssg|cUvYtmXmc|bPjXs|cXsYu|aTdYv|cP/Yw|cYwTE|cP9W2|cW2Yx|cYxYy|cYyQc|cQcQQdl|cQQYz|aYzY0|cSbSf|cXQY1|bUZR+|bR+O1|bO1Ow|bOwY2|bY2Y3|bY3Sx|bU5ST|cSTWN|aSUU4|cU4BK|cBKY4|bY5Pw|bY5BQ|bY6Y7idgc|bY8Pyga|bMnMq|cMqY9|cY9Mt|cMtY+|cY+Y/|cM4ZA|cZAUI|cM4MR|cMRIT|aYXZB|aZBLj|aLjLV|aLVLX|aLXLm|aLmLw|aYXKt|cH4XD|cXDIC|cICIj|cIjZC|cZCSN|aTxP+|cZDZEknnp|aP+Yp|aYpZF|cBlCB|cCBZG|cZGZH|cBjB4|cBkCA|cAkZI|cZIVK|cBxB1|cB1Bo|cBUAg|cAgZJ|cZJVJ|cVJB6|cB6Bc|cBmCC|cBoCD|aBLP7|bP7ZK|cOHOC|bZLZM|cZMMl|cMZZN|cZNZOtf|cZNMJ|cINZP|cJNZC|cZCZQ|cSMZQ|cZQIi|cIiWm|cWmIB|cZQWj4h|cAOZR|cZRXi|cZRXg|cXiPS|cZSZT|bVfH0|cG1ZU|bAEZV|bZVIl|bIlRu|bRuZW|bZWSO|cZXWZ|cWZZY|cZBVF|cLlZZQigf|cNBUG|cNBMz|cMzNA|cNAZa|cPZPk|cPkPn|cPnZb|cY9Mv|cMvZA|cOJOF|cZcWa|cWaRN|cRmRR|cRRSo|cMuM4|cMuMV|cItZd|cZeRz|cHBRy|cZfZg|cZgIw|cIwI9|cI9JD|cJYYZ|cZhZi|bQmZi|bZiZj|cM2Zk|cZkZl|cLDZm|cZmZn|bZoZpeehejf|cZpZofj|cZpSpkinfqZlf|cZqZr!ScOM!TjOP1i1m|cZrZs|cZsQj|bQjKa!WkPH!XGPK|cZtJj|cZuZt|cZvRw|cUbXP|cXPPM|cUbXt|bXtVi|cDXWM|cWNC7|cDGDJ|cDJDL|cDLDN|cDNZw|cZwZx|cC7R9|cTCZy|cZzZ0|cZ1TYiQ|cZ2Z1|cTUZ2ee|bKjZ2|cZ1YRfaiH|cZ3Z4ef|cYAZ5|cZ6Z7!ZpQZlh!Z1Pq|aYrXe|aXeYn|aYnZD|aYqYr|aY0Z8|aZ8Yv|bYvXd|bXdSm|bSmZ9|bZ9Ys|bYsYl|aYlHa|aY0GA|cZ+Z/|cZ/Z+hcefdh|caAaBgdecYY|caBaC|caCaD!X4OcUkVm|caBaEhP|caEaFZaZfPiXkbf|caEaG|caHaIeX|caIaJYdUKYaZUbN|caIaKckehcf|caLaM|caMaN|caOaMnYgd|caMaP|caPaQ|caQaR|caRaSeOabfagMcZ|caSaTdK|caUaV|caVTWdUie|cTOaWiicqm3kkki|cMKaX|caXaY|caZaa|caaabjj|cabaZ|cacadhjjgif|cadacde|caeaf|bagah|bahaZ|caiac|caaajYg|cajak|cajae|caeabfNde|cadal|camTf|cZ3an|cVKB3|cB3Bl|cDPWG|caoWO|bUlUm|cHnUL|cULNT|cNTNf|cNfNN|cNNNr|cNrNU|cNUap|capaq|caqar|cBSAk|cBTAi|caHaswg|casatoh3e|catau|cavaskdjfmjmg|caPaw|caQaxcffY|cataylYjf|caRaz|caSa0|cBHU5|cBHY4|cBEa1|ca1a2|ca2Yb|cBZBE|cBEBH|cBZa3|ca3a4|ca4a5|ca5BS|cY4BD|cBDa4|ca4A8|cA8A5|cA5Ba|cBaPv|cY4a6|ca6a7|ca7BT|ca8J8|cJ8KF|cKFKA|bAFa8|ba9In|bUea+|ba+SR|bAFa/|ba/bA|bInbB|bbBAF|aTibC|bTubD|bbDa9|bSIbE|bUeRi|aUdUf|bVYbF|ca8bG|cbGbH|cbHVl|cVlbI|bbFbJ|bbJbK|bbLbM|bbMJS|cJSbN|cbNAE|bVQVY|bbObP|bbPa9he|bbKbQ|bbQbO|bbObR|bbRbS|bbSbT|bbTa8|cRsbU|cbUJE|cJEIl|bbFTu|cKCbF|cXUKC|cVYbV|cbVGe|cGeGn|cGnX/|cX/bW|cKFJ6md|cJ6bX|cbXJ0|cJ0bY|cVYKC|cXUKCig|cbYbZ|cbZbKjh|bbabQ|bbQbajfih|bImbb|cbNa/|ba/bG|bbcZW|bZWbD|bbDbJ|cbJKC|bbTbd|bbdbB|bbBbb|bbbZV|bSvCb|bbAbe|abeTh|bbCbf|bbfEl|bElEo|bEoE4|cE4bg|bbgCd|bSwbL|bbIbh|abhTi|bCibi|bbiSw|bbCSv|aTibj|abLTh|bSwbk|bbkbl|bblbm|bbmBz|bbnbj|bbjbo|bbobp|bbqbk|bbkbr|bbrbi|bbiCb|bCbbf|bbfbp|caCbs|cbtbu|cbvbw|cKAbx|cbxby|cPAbz|bbzY2|cOvSC|cSCb0|cb0Xk|cXkb1|cb1S1|cb2b3|cb3C/|cNiNq|bNqVf|cNkN3|cN3ap!ZBY4|cNlVd|cVcNm|cNtNi|capb4|cN2Nl|caqLb|cLbN2|cLcar|carYN|bYNVj|cVjXr|cXrZb|bZbBLmu|carb5|cNWNj|cb6b7Oh|cb7NU|cYMb5|cb5Nc|cNcWz|cWzb4|cb4b6|cb6NP|cNPNS|cUNHk|cNPYO|cNRNO|cNOb7|cNcaq|cNSUM|cb5YP|cOdHI|cOYOg|cOgOb|cOeWu|cWuOf|cOfOc|cHLXB|cOcb8|cHFb8|cb8XB|cXBG3|cG3Ic|cYQb9|cb9Oj|cOjOm|cOmZT|cZTHy|cZTb+|cb9Tk|bTkVc|cUROq|cOkb/|ccAb9|ccBcA|cb/Op|ccCOl|cOocB|cOpHg|cOqcC|cH6Oo|cHvOs|cOscC|ccCb/|cb/cB|ccBcD|ccDcE|cHxTm|cHwOZ|cSrcFlQ|ccFZc|cLeL1|cG2We|cWeG4|cG4Wh|cWhXA|cKpYI|cYHKf|cYFcG|ccGcH|ccHKbmfgk|cKZSn!XeRy|cYEcI|bMbLO|cLOMd|cMdY+|cPqPR|ccJYe|cYecK|ccKcL|ccLcM|ccMcN|ccNcO|ccOcP|ccPcQ|ccQcReZPk|ccRcS|ccScT|ccTcU|ccUcV|ccVcW|ccWcX|ccXcY|ccYcL|ccVcN|ccNcZ|ccZca|ccacb!W6SLjw|ccbcc|ccccd|ccdce|ccecM|ccYcflz|ccXcg|ccgchel|ccgciPlaL|ccicj|ccjck|cckcg|ccVcj|cckcW|ccRcici|ccScQ|ccUcO|ccTcP|ccQcl|cclcm|ccmca|ccacd|ccdcn|ccncojr|ccocM!VCTU|cclcZ|ccZce|cceco|ccocp|ccpcq|ccqYd|ccpcr|ccmcs|cctcu|ccucc|ccncv|ccvcu|ccucw|ccwcb|ccwctlz|cctcvLm|bYJcq|ccqcK|ccKcx|bcxcy|acycz|aczc0|bc0c1|ac1VS|aVSc2|ac2Aa|aAaAI|aAIc3|bc3X1|bX1FC|bFCFF|bFFF5|bF5FT|bFTFc|bFcc4|bc4Fw|aFwX0Zg|aX0UC|aUCc5|aXECW|cc6c7bjen|ac7Yz|aYzZ8dg|aZ8Te|cTec8|cc9c+oc|cc/dA|adAdB|adBc7|cTFYy|cYyc6|cQNYk|cYkdC|cdCW1|cW1Ym|cYmZ4SdXa|bZ4QMeh|cTEQN|cYuUb|cPic+|cPiXnIgZd|aXnUp|bUmdDckTlWi|adEXI|aUndE|bdDAu|bA0dFpi|bdFdG!aTZx0exZ!cZYuxa|cZ4dHdfii|cdHdI|cZydJ|cQFdK|cdKdL|cdLdM|cQFdN|cQFdO|cdOdP|cdPdQ|cdQdR|cdRdQmfcJ|cdPdOlfdJ|cdKdLkfdG|cdMdSkffY|cdSdM|cdTTX|cTXdU|cdUdV|cdVdW|bdWdXesdg|cdXdYjMfg|cdZdUhd|cdWdZ|bdXda|bdadb|bdYdb|bdbKj|bKjTV|cdcaV|cTMZ6|cZ6Ugnh|cUgdT|cdTUi|cUiddfn|cTMTZ|cTZTa|cTade!ZwOpedde|cdedf|cdfdg|cdgdh|cdhdi|cdidj|cdjdk|cdkU+|cZzTRnl!S2Nl|cTRTLomzk!VsOb!WMOj|cTLdl|cdlaFwcyZ!X6OGua|caFbt8NsV1Sncmfmh+yklkmip|cbtbv|cbvdm!ajOpjime|cdmUjk6e8ds!afQT!aFRP|cUjddQ9|cdddc|cdcaU|caUTN!ZjTJw+|cTNaTly|caTdN|cdNax|caxaw|cawaL|caLTOiu|cTOTJdm|cTJaWjm|baWaO|caOaJik|caJTK|cTKUk|cUkanku|canaK|caKaHnk|caHat!b6Z6|catau|cauZ5|cdndo|cdodp|cdpdq|cdqdr|cdrds|cdsdt|cdtZ+|aP+ZD|aZDTw|aTwdu|bdvP8|cXjdwhj|bVkYL|cJxJd|cJyJc|cbWGp|cGpdx|cdxGj|bGjVa|bUZSS|aCfCY|bUIK4|cK4OK|cdyZOcleo|cMLZOkd|cdzLr|cd0LC|bLCSu|cOLK5|cOPQ4|cQ4d0|cQtd1|cOPZX|cZXZc|cd0Zn|cZnQl|cQlZh|cZhQo|cXiXh|aTfdA|adAYq|aTfY0|cJzJr|cc+d2pi|cc9d3PcMladShbj|bd3d4Lh|bd5d6|bd7d8|bd8d9|bd9Dn|bDnd5|bd5d+|bbqd/|bJHbq|cBJa6|cKlXG|cB5eA|cB4eB|cKmXF|ccHeC|ca5BC|cAneD|ccGeE|beFUW|cAQeF|ceFeG|cYGeE|ceEeC|ceCeH|cZseI|ceIeJCi|ceJeKadVd|cU8eL|bYDeM|ceMeN|ceOeNlhjnqh|ceNeP|cZ0dn|ceQeRgj8mii|ceRbS|ceSeT|aeUeS|aeSeV|aeVeWki|ceXeU|aeUAG|aeWeY|beYeT|ceTeXgd|cUqHceWhatY|cJqJK|ceMeZ|aZFYq|aZFdB|adBY0|cNvNh|ceIZr|ceJea|ccLeb|ccxYf|cYfec|ceced|bYXVG|cLkYY|bYYLB|cLBOO|cOOed|cedee|ceeef|befah|aaheg|aT5ehcb|aehei|aeiAYEh|cJtJa|cbHSZ|cSZJa|cJ3KO|cJ3KH|cKHej|cKOTG|cKOKM|cKKek|cekSj|cKKel|celem|cSjen|ceneo|cJsJ9|cekep|cJ5KLkd|cPkPe|cPeXo|cXoXq|cXqA0|cXpeqgo|cerC9|cC9Cn|cCwC+|cC+es|cCmDD|cC/Ct|cCyC3|cIuR0|cR0GT|cGVHV|cetGV|cetGx|cRZWW|cWWWp|cYZJ9|cJ9eu|ceuJu|cJuKF|cKEevSX|caFew|cewdmuX4O!ZtM0peogqlkkv5l7rzm0|caDdl|cdlewge5Zta!YQNz|cewex|cJgJb|ceyez|cYce0|cBbA3|cA3A/ef|cA/B8|cB8Yc|cYca2|ca2BG|ce0es|cesey|ceyer|cerSY|cGPRy|cbUe1qv|bAuNz|bNzPr|bPsNy|bAoBQ|bBXBb|aCYCd|cOyR7|cR7b0|cEre2|ce2Ei|cEiEU|cEUe3|be3e4|cSeSc|cX6X2|bFRe5|cFPe6|bN0Nn|bNne7|be7e8|cWae9|bLQVU|cVUaX|ce+e/lekcfZbd|cfAfBUh|cfCfD|cfDfAidfQeh|cfAfD|bfEH9|cfFfE|cfEfG|cfHfIinuf|cfJfI|cfIfH|cfHe+|ce+e/|ce/fF|cfFfK|cfLfC!UsYM|cfCfM|cHtTn|cTnfN|cfNfL|cfLfM|cfMfJfeaech|cfJfNgjih|caJfOnggrfjimeggjigg1o3|bbjJw|bJwJe|bJeJZ|bJZfP|cfPfQ|cDNWP|cDLTt|cDJWO|cWNDk|cDkDT|cDTDG|cPGPX|cPCAR|cYwYx|cDxVIen|cVIDr|cDrDs|cDsao|caoWI|cWIWJ|cWJWK|cWKDO|cDODQ|cDQDv|cJTS2|cJTJG|cJMI2|cJAJP|cJPS2|ca1B9|cOyOz|cOzSB|cCrfR|cI5Zf|cIAXC|cXCJp|bfSfT|bfTJe|cfUfV|cfVfP|cfWfX|cfXfY|bbnJwci|cfPfW|cVyAHqs|cUAV1Tgei|cV1AZlk|afZAHfYed|aF+eYid|cTzT1jjlkphle|aADfa|cfafbae|bfbT7|cT8T9dfYg|aUoLS|aLSAT|cXTbW|cYCTPhklkmfiXme|cHRIe|cIfHQ|cH2If|cH3Ie|cHNTp|cJifc|cJGJR|cJmfd|cIdHS|cH8H2|cJlH8|cfeJl|cJkff|cJJZu|cJFJV|cDjfg|cDCfh|cfiDq|cDqWH|cWHDu|cDuDh|cDhDb|cDbSW|cbRbSci!PjXn|ceuJv|cKDbX|cbXfj|cfjeQfj|ceQfjifgefe|ceRJ7|aVaGsmi|bGsV5|aVaUB|cbyeo|ceofk|cfkem|cemej|cejXT|cbyfl|cJ/fm|cfmby|cfnXZ|cXZfV|cfVEs|bEse4|be4fT|bfTEx|bExbo|bbobC|cXZfQ|cfQfX|cfXJ/|cfQfo|bfifp|bfpbr|bJHJW|bJWfq|bfqfr|bfsft|bftfu|bfud8|cfvIg|bIgfw|bfwH1|bH1fs|bBzfu|bfufx|bfxDm|bDmd6|bd6fy|bfyDw|bBzfi|bByfq|bfqJX|bJXJH|bbqbL|bDwfz|cfzZx|bZxf0|bf0II|bIhfw|bH1ft|bftBy|bTrf1|bf1HO|cHOf2|cf2fv|bfvIh|bTrII|bS1AL|bALVg|cXlf3|cf3cE|bcEWC|bWCf4|bf4AA|cXlcA|ccAOk|cOkOl|cOlOr|cOrb+|cb+Hx|bNyA0|bV5Gc|bGcGf|bGff5|af5AK|bFdf6|bf6Fv|aFvXz|aXzUB|bFUFd|bFUGc|aUfVT|aVTc2|ac2fZ|afZTynY|aUfYT|aYWag|bagec1f|ceccJ|ccJON|cONLB|bYWeg|bLFLI!W3U8em|aLIf7cj|bYYZZ|bZZLf|bLfSu|bSuQn|bQnf8|bf8MD|bMDMB|bMBf9hh|af9f+|bd+fy|bfyfw|cf/Dx|bDxd+|cgAf/|bfvfz|cfzgA|bd7fi|bJnfs|bfrJn|bfpbm|bbmfq|cgBE1|bZ9Qe|cQgdC|bP6XO|bP6gC|cgCZH|bZHBs|bBsgD|bgDUz|bXOgE|bgEXM|aXMCc|bXOgF|cgFDy|cDyD4|cD4gG|cgGgH|bgHEK|bEKEM|bEMES|bESgI|bgIY7|bY7Xw|cXwgJ|cgJCF|aCcUz|bCegK|bgKgL|bgLEL|bELgM|bgMgF|aCeCc|bgNgO|aT5gP|cgQACgYcg|cgRgSge|cgTgU|bT2gV|cgVgWgl|cgWgX|cgXgY|agYT3|bgYgVOh|cgVgX|aT0gZoeof|cgZga|agaT4lghhgychgkjgkc|agZgb|agbgc|bgcgdaggY|cgcgd|cgbge|agega|cgdgegU|cT/VzOh|cgfAC|cVwgg!PRSd|cggghVN!OKRm!NkRL!MPQa!LvQSRY!KwQGXb|cgigj!QYPf|cgjgk!SpPk|cgggl|cgWgm5e|cgmgn|cgngo|cgmgnkgieea|bgpXW|bXWgq|ceOgrjYncnfkevg!YEQu!ZPQSkcjVhVeVcXWVUZTd!XhPQ!W7PP!WOPLKc|cgrgkfw|cgigshagUpd|cgsgt|cgtgu|cgsgjrj|cgvgw|cgwgtWfcd!Q/OZ|cgtgx|cgrgy|cgygvgWbT|cREgz|cgzRB|cefcF|bg0VU|bVUg1|bg1MaBh|bMaf+ef|bf7FAIicj|cg2RK|cOSOU|cOWg3|ccFZc|cZcOP|cOPLC|cQ2g4|cg4g5|cg5g2|cg5g6jm|bg7g6|ceeZckjk2XkRj|cgzg8|bg9ZLkj|aZLg+|aVbf7|bf7E/Jj|bMbg/de|ag/hA|ahBhC|bhCLO/d|bK/LsgY|bLsf8|bSuLf|aLIK9|aK9f9|ahDhEan|bhEMqhr|bMqUIfk|af+g/|ag/VW|aVWLN|aLNhC|ahChD|bhFK3gn|af7E+|aE+hG|ahGZL|begSp|cegai|caihH|chHRO|cROVn|cVnV4|cV4SD|bSDSJ|bSJWr|bWret|betWq|bWqWd|bWdHY|cHYG/|cG/Wo|cWoWn|cWnHE|cHEIE|bSphI|ahIIoZh|bIoRo|bRoWV|bWVRj|bRjhJ|bhJSHT9|bbEhJ|bhJRj|aIoYT|cVBGC!QCVD|bGCGI|cGIhKtG|cRkhL|chLhM|cLxdz|cdzf8|bf8LF|bLFZj|cZjQo|cQoQ5|cQ5OR|cORZY|cZYRN|cRNSr|cSrak|cakhH|cLxLy|cLyMC|cMCdy|cdyMK|cMKg1|bg1VV|bVVLP|cLPMH|cMHMc|cMcMY|cMYY/|cY/MV|cMVMf|cMfM3|cM3MQ|cMQIR|bFAOG|bFAg3|bg3RJ|cRJGu|cGuSs|cSsSD|bg3g7!U4Vr|bg7RJKj|cRJSs|cSsSD|cSDSE|bOXg3|bg3hN|chNN8|cN8OC|cOCN9|cN9OF|cOFN6|cN6IZ|chOhP|bZMOGcd|bOGhN|bhNWw|bWwWy|bWyhO|chOGv|cSJGX|cR3SQ|cSQIr|bIrR6|cR6Zv|cZvSP|cSESF|bRbSG|bR5WY|bWYSH|cQzV9|cV9Q0|bSKhN|bOGg9|bg9hG|ahGhQ|bg2g7ho|cg4Q1kb|bSHa+|ba+VQaf|bVQhR|bhSXR|bXRUy|bUyhT|bhTbg|bbgCZ|aCZCg|aCghU|bhVgD|bgDXM|bXMgK|bgKhS|cD/ER|chWdx|cdkhXgb|chXdi+g|chXdj|cdhhY|chYhZgdqg|chZdg|chYhZ|cdfdehb2f|cZ/haifgeedajagffhZ!S5NagZ|chahbBggm|chbhcXe|cTShagkjl|cSGRe|cRehd|chdRH|cRYhd|cRHRW|aagYh|aYhcz|cYVheirsei1eihl|chfen|cenhg|chhby|cbyhf|chfbx|cbxhi|chihj|chjfm|cfmhk|cemelje|celhg|cfkhg|cVphl|cVqcy|acyYg|cgygwCeef|cReRZ|cFIFE|cFEhm|bgMXN|bXNgE|bgEgC|cgChn|ce0b2|cb2C5|cC5C2|cC2Pt|bhoT8|aT8F8|aF8ei|bfbT6|aT6F7|aF7eh|chpE1|cE1hq|cE2hp|bgqEv|bEvhr|bhrhs|bhsEZ|bEZSa|bSaSg|bd/bM|bbMbe|bbebh|bbhbn|bhtbp|cfUXY|cXYhu|bbpEy|bEyfS|bfSe3|ce3Et|cEtfU|cfUEW|cEWhp|cE2hv|chvEf|cEfgq|cEmht|cEpEm|cE3Ep|bbrhw|bCaChlgik|bChhx|chTE3|bhyXa|bXahz|bh0CJ|bCJS6|bS6D7|bS4U6|bU6hs|bS5S/|bS5hr|bgqXc|bXch1|bS5hz|bh1h2|chzh1|cgJh3|ch3D6|cD6S6|bh2S5|bS/EQ|bhzS6|bEQEE|bEEXQ|bXQh4|chSh5|bh4hS|bSghT|ahUSX|bSXU0|bU0hV|bh6hU|bhwhx|chxh7|ch7h6|chVBtem|cBtZG|cZGhn|bhnP5|cgLh8|bSPSH|cKCbVmZ|cbVh9|cKCbZ|cVBhRbs|chRh9gj|ch9h+|ch/KC|cKCiA|bRvbc|bbcSP|bbPba|bbdbP|aZLMski|bMmhF|cM7NB|cM7Hn|cNxM8|cM8iB|cNANx|cZaIS|cZaWt|cWtUH|cUHHH|cNwZa|cMxiB|ciBNJ|cNJNH|cNHNF|cNFM5|cM5ND|cNDNX|cNXHl|cMxZP|cZPMy|cMyNw|cCHh3|ch3ETmhgk|aMsK1|aK1UJ|aUJMp|bMphE|cbliC|ciCh7VwUs|ciDS0|cS0f3|cf3iE|ciFf2|cfviF|ciFHP|bHPiG|biGTq|bTqUQ|bUQOnki|bOniH|biHWD|cWDcD|ccDiE|biISy|bSyf4|bf4iH|ciJf0|bf0f1|bf1iG|cgAZw|cZwiJ|biJTs0h|bTsY3|bY3iIig|ciIiK|biKO/|cO/iD|bYSCT|cVeNp|chjJ+!NXYlhh|cJ+KBsgwMrPff|cKBhi|ciLVs|cVsiM!QyQdihjk|ciMiN|ciOVt|cVtiM|cVuiN|ciNiP!SNSA|ciPiQ|ciQiR|ciRiS!T/SMfjFodeVjdf|ciSiT|ciTVvXk!QRSgac|ciPiT|ciSiQ|ciQiU|ciViU|ciUiW|cD1D2|cD2h8|ciXXb|cXbh1|cOxO0|cO0SAil|bf6c4|bc4iY|bhIYU|aYUYj|aYjc1|ac3VM|aVMf5|bf5hK|bhKVP|bVPUd|bUdIo|cdpdogbMg|ciZia|cdriZ|ciZiagZBf|ciadq|cdtdsgb!TDNf|bPaVh|aVhibdgde|bibPU|bPUAM|bAMb1|cb1iD|cibPp|cica7|cU2ZJ|cA9a3|cRtI4|cBUic|cicBI|cZSTj|cSziK|ciKbz|cVLid|cZIieit|cifGE|cX9ig|cicU3|cC4b3|cifih|ciiRz|cRGhL|chLhJ|cifGh|cPtC2|ceser|cS2Zt|cVrc0|bc0Yi|bYiYW|cVrgo|cgogf|cgfgU|cgUgN|agNT3|cACgQ|cgQgR|cgRij|cijVr|aE9hQ|aLwLz|aLzaYy7|aaYUo|aLMVX|aUKMo|aMohB|ahBLM|aK0UK|ahQg+|ag+Mrkl|aMrK0|aK8LJ|aVXhA|ahAK8|bfxd9|cd9ik|cEjhv|chvXX|cile2|cimgu|cguZq|aHeHZ|aHaHe"};
 /* ---------------- hidden map: 臺北市松山區 33 里 ---------------- */
 const SS = { lon0: 121.5335, lat0: 25.0835, kx: 4000, ky: 4400, W: 212, H: 185 };
 // neighbouring districts (impassable, shown for orientation) and the 基隆河 reaches along the north and east
@@ -773,8 +775,31 @@ function genSongshan(seed) {
     const inD = st.filter(t => t.p >= 0); for (let j = 0; j + 1 < inD.length; j++) { const a = inD[j].p, b = inD[j + 1].p; if (a === b) continue; rail.set(ekey(a, b), li); if (!nodes[a].adj.includes(b)) { nodes[a].adj.push(b); nodes[b].adj.push(a); railOnly.add(ekey(a, b)); } }
     return { n: L.n, c: L.c, st, path: L.path.map(([lon, lat]) => pj(lon, lat)) };
   });
+  // the road-segment graph: where troops actually stand and walk
+  const rs = (() => {
+    const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', ix = {}; for (let i = 0; i < 64; i++) ix[A[i]] = i;
+    const d12 = (w, i) => ix[w[i]] * 64 + ix[w[i + 1]], V = SS_SEGS.v, vx = [], vy = [];
+    for (let i = 0; i < V.length; i += 4) { vx.push((d12(V, i) - 512) / 8); vy.push((d12(V, i + 2) - 512) / 8); }
+    const segs = SS_SEGS.s.split('|').map(w => { const c = 'abc'.indexOf(w[0]), a = d12(w, 1), b = d12(w, 3); let x = vx[a] * 8, y = vy[a] * 8; const p = [vx[a], vy[a]]; let i = 5;
+      while (i < w.length) { if (w[i] === '!') { x = d12(w, i + 1) - 512; y = d12(w, i + 3) - 512; i += 5; } else { x += ix[w[i]] - 32; y += ix[w[i + 1]] - 32; i += 2; } p.push(x / 8, y / 8); }
+      p.push(vx[b], vy[b]); let len = 0; for (let j = 2; j < p.length; j += 2) len += Math.hypot(p[j] - p[j - 2], p[j + 1] - p[j - 1]);
+      let h = len / 2, mx = p[0], my = p[1]; for (let j = 2; j < p.length; j += 2) { const l = Math.hypot(p[j] - p[j - 2], p[j + 1] - p[j - 1]); if (h <= l) { mx = p[j - 2] + (p[j] - p[j - 2]) * h / (l || 1); my = p[j - 1] + (p[j + 1] - p[j - 1]) * h / (l || 1); break; } h -= l; }
+      return { a, b, c, p, len: Math.max(0.3, len), mx, my, k: -1 }; });
+    const provAt = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y); let k = xi >= 0 && yi >= 0 && xi < W && yi < H ? cellNode[yi * W + xi] : -1; if (k >= 0 && k < P) return k; let bd = 9, bk = -1;
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const xx = xi + dx, yy = yi + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const kk = cellNode[yy * W + xx]; if (kk >= 0 && kk < P && Math.hypot(dx, dy) < bd) { bd = Math.hypot(dx, dy); bk = kk; } } return bk; };
+    segs.forEach(sg => { sg.k = provAt(sg.mx, sg.my); });
+    const vseg = vx.map(() => []); segs.forEach((sg, i) => { if (sg.k < 0) return; vseg[sg.a].push(i); vseg[sg.b].push(i); });
+    const nb = segs.map((sg, i) => sg.k < 0 ? [] : [...new Set([...vseg[sg.a], ...vseg[sg.b]])].filter(j => j !== i));
+    const byProv = spec.map(() => []); segs.forEach((sg, i) => { if (sg.k >= 0) byProv[sg.k].push(i); });
+    const near = (k, x, y, pref) => { let bd = 1e9, bi = -1; for (const i of byProv[k]) { const sg = segs[i], d = Math.hypot(sg.mx - x, sg.my - y) + (pref ? sg.c * 4 : 0); if (d < bd) { bd = d; bi = i; } } return bi; };
+    const hub = spec.map((sp, k) => near(k, sp.lx, sp.ly, true)); // the 里's centre: its main street nearest the 里 office
+    const rnb = {}, stSeg = {};
+    mrt.forEach((L, li) => { const ss = L.st.filter(t => t.p >= 0).map(t => { const i = near(t.p, t.x, t.y, false); stSeg[i] = t.n; return i; });
+      for (let j = 0; j + 1 < ss.length; j++) { const a = ss[j], b = ss[j + 1]; if (a === b || a < 0 || b < 0) continue; (rnb[a] || (rnb[a] = [])).push(b); (rnb[b] || (rnb[b] = [])).push(a); } });
+    return { vx, vy, segs, nb, rnb, byProv, hub, stSeg };
+  })();
   const caps = spec.map((_, k) => k);
-  return { id: 'songshan', name: '松山區里內戰', W, H, wall, cellNode, landId, elev, distCoast, rivers: [], riverEdge: new Set(), riverNav: new Set(), riverNode: new Set(), riverOnly: 1, lakeCell, nodes, P, S, ds: 10.5 / (ds / dn), whole: '全區', roads, roadLvl, rail, railOnly, mrt, labels: SS_LABELS,
+  return { id: 'songshan', name: '松山區里內戰', W, H, wall, cellNode, landId, elev, distCoast, rivers: [], riverEdge: new Set(), riverNav: new Set(), riverNode: new Set(), riverOnly: 1, lakeCell, nodes, P, S, ds: 10.5 / (ds / dn), whole: '全區', roads, roadLvl, rail, railOnly, mrt, rs, labels: SS_LABELS,
     insets: [], intro: '松山區 33 個里各自為政，里長們誰也不服誰。各里暫時維持和平。',
     start: { owner: spec.map((_, k) => k), caps, names: spec.map(sp => sp.name), colors: spec.map((_, k) => hsl2hex((k * 137.508 + 20) % 360, 44 + (k % 3) * 7, 40 + (k % 4) * 4)), pers: spec.map(() => 'balanced'), desc: spec.map(() => ''), party: spec.map(() => -1), island: spec.map(() => false), navy: spec.map(() => 0), pop: spec.map(sp => sp.pop) } };
 }
@@ -884,7 +909,7 @@ function seasonMv(s, terr, g) { const se = season(s); if (se === 0 && (terr === 
 function widthAt(M, n) { const nd = M.nodes[n]; let w = TER[nd.terr].w; if (nd.feat.includes('pass')) w = Math.min(w, 4); if (nd.city) w = Math.round(w * 0.85); return w; }
 const DEF_BASE = 0.8, DEF_CAP = 2.0; // every defender digs in a little; terrain, cities and forts stack on top, capped so nothing becomes impregnable
 const PLAIN_DEF_BASE = +(globalThis.__PDB || 0.92); // open plains: defenders get less of the usual 20% damage reduction
-function defMod(s, n) { const nd = s.map.nodes[n]; return Math.min(DEF_CAP, TER[nd.terr].def * (nd.city ? 1.2 : 1) * (1 + 0.25 * s.prov[n].b.fort) * (nd.feat.includes('pass') ? 1.2 : 1) * ((s.prov[n].blk || 0) > day(s) ? 1.15 : 1)); }
+function defMod(s, n) { const nd = s.map.nodes[n]; return Math.min(DEF_CAP, TER[nd.terr].def * (nd.city ? 1.2 : 1) * (1 + 0.25 * s.prov[n].b.fort) * (nd.feat.includes('pass') ? 1.2 : 1) * ((s.prov[n].blk || 0) > day(s) || (s.map.rs && s.map.rs.byProv[n].some(i => { const b = segBlk(s, i); return b && b.o === s.prov[n].o; })) ? 1.15 : 1)); }
 function provsOf(s, n) { const r = []; for (let p = 0; p < s.prov.length; p++) if (s.prov[p].o === n) r.push(p); return r; }
 function unitStr(u) { const T = UT[u.t]; return (T.atk + T.def) * u.hp / T.hp; }
 function armyStr(a) { let v = 0; for (const u of a.u) v += unitStr(u); return v; }
@@ -974,6 +999,7 @@ function newGame(opt) {
   const PL = s.nations[s.player];
   if (PL) { PL.money += [200, 100, 0][s.diff]; PL.steel += [60, 30, 0][s.diff]; PL.stab += [10, 5, 0][s.diff];
     const ca = s.armies.find(a => a.o === s.player && a.node === PL.cap && !a.navy); if (ca) ca.u.push(...mkUnits('inf', [2, 1, 0][s.diff])); }
+  if (map.rs) { s.sego = map.rs.segs.map(sg => sg.k >= 0 ? s.prov[sg.k].o : -1); s.sblk = {}; s.segv = 0; for (const a of s.armies) if (!a.navy) a.seg = map.rs.hub[a.node]; }
   supply(s);
   log(s, map.intro || '戰爭的陰影籠罩鐵脊島。各國暫時維持和平。', false);
   return s;
@@ -988,7 +1014,7 @@ function canStep(s, a, from, to) {
     if (nt.sea) return nf.sea || !!(M.riverNav && M.riverNav.has(ekey(from, to))) || s.prov[from].b.port > 0 || M.nodes[from].adj.includes(to);
     return nf.sea && s.prov[to].b.port > 0 && friendly(s, a.o, s.prov[to].o);
   }
-  if (nt.sea) { if (nf.sea) return true; return isHeli(a) || friendly(s, a.o, s.prov[from].o); } // ports are quick, any other friendly coast is slow
+  if (nt.sea) { if (M.rs) return false; if (nf.sea) return true; return isHeli(a) || friendly(s, a.o, s.prov[from].o); } // ports are quick, any other friendly coast is slow
   if (M.rail && M.rail.has(ekey(from, to)) && railOk(s, a, from, to)) return true; // the MRT runs under neutral 里 as well
   if (M.railOnly && M.railOnly.has(ekey(from, to))) return false; // not physically adjacent: only by MRT
   const o = s.prov[to].o; return friendly(s, a.o, o) || atWar(s, a.o, o);
@@ -1021,12 +1047,102 @@ function segHours(s, a, from, to) {
   }
   return worst * gf;
 }
+/* ---------------- 松山: troops stand on road segments and walk street by street ---------------- */
+const SEG_F = [0.7, 0.85, 1], SEG_INC = [0.06, 0.03, 0.01], SEG_BLK_DAYS = 20, SEG_BLK_COST = [5, 0, 0, 0], SEG_BLK_H = 10, SEG_TAKE_H = 12; // an undefended enemy 里 falls after troops hold its streets for half a day
+const segBlk = (s, j) => { const b = s.sblk && s.sblk[j]; return b && b.d > day(s) ? b : null; };
+const hostileBlk = (s, j, o) => { const b = segBlk(s, j); return !!b && !friendly(s, o, b.o); };
+const isRailSeg = (R, i, j) => !!(R.rnb[i] && R.rnb[i].includes(j));
+function armyPace(s, a) { // hours per cell of road for this army
+  const g = genOf(s, a), gf = g ? 1 - 0.03 * g.mob - (hasTr(g, 'blitz') ? 0.15 : 0) : 1; let w = 0;
+  for (const u of a.u) { const T = UT[u.t]; w = Math.max(w, (T.heli ? 0.7 : 1) / T.spd); }
+  return w * s.map.ds * gf * seasonMv(s, 'plains', g) * (a.rsc || 1);
+}
+function segH(s, a, j, rail, pace) {
+  if (rail) return 3 * (a.rsc || 1); const sg = s.map.rs.segs[j]; let h = sg.len * pace * SEG_F[sg.c];
+  if (friendly(s, a.o, s.sego[j])) h *= 0.85; // your own streets are quick
+  if (hostileBlk(s, j, a.o)) h += SEG_BLK_H; // pulling down a barricade
+  return h;
+}
+function segStepOk(s, a, i, j, rail) { // can this army go from segment i to segment j right now?
+  const R = s.map.rs, ki = R.segs[i].k, kj = R.segs[j].k, oj = s.prov[kj].o;
+  if (rail) return !atWar(s, a.o, s.prov[ki].o) && !hostileBlk(s, i, a.o) && !hostileBlk(s, j, a.o); // MRT: board anywhere but an enemy station; it runs under neutral 里
+  const ok = friendly(s, a.o, oj) || atWar(s, a.o, oj);
+  return ok;
+}
+function roadRoute(s, a, from, to) {
+  const R = s.map.rs, n = R.segs.length, dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), h = new Heap(), pace = armyPace(s, a);
+  dist[from] = 0; h.push(0, from);
+  while (h.a.length) {
+    const [d, i] = h.pop(); if (d > dist[i]) continue; if (i === to) break;
+    const visit = (j, rail) => { if (!segStepOk(s, a, i, j, rail)) return; const nd = d + segH(s, a, j, rail, pace); if (nd < dist[j]) { dist[j] = nd; prev[j] = i; h.push(nd, j); } };
+    for (const j of R.nb[i]) visit(j, false); const rn = R.rnb[i]; if (rn) for (const j of rn) visit(j, true);
+  }
+  if (!isFinite(dist[to])) return null;
+  const p = []; for (let v = to; v !== from; v = prev[v]) { p.push(v); if (p.length > 5000) return null; } p.reverse();
+  return { p, d: dist[to] };
+}
+function placeOnRoad(s, a) { const R = s.map.rs; if (a.seg === undefined || a.seg < 0 || !R.segs[a.seg] || R.segs[a.seg].k !== a.node) { a.seg = R.hub[a.node]; a.rp = null; } }
+function roadOrderTo(s, a, to) {
+  const R = s.map.rs; placeOnRoad(s, a); a.rsc = 1;
+  if (to === a.seg) { a.rp = null; a.path = []; a.rh = 0; a.rH = 0; return { ok: true, hours: 0 }; }
+  const r = roadRoute(s, a, a.seg, to); if (!r) return null;
+  let hours = r.d; if (hours > MAX_ORDER_H) { a.rsc = MAX_ORDER_H / hours; hours = MAX_ORDER_H; }
+  a.rp = r.p; a.path = [R.segs[to].k]; a.st = 0; a.sd = 0; a.sc = 1; a.gar = -1; a.rh = 0;
+  a.rH = segH(s, a, a.rp[0], isRailSeg(R, a.seg, a.rp[0]), armyPace(s, a)); return { ok: true, hours };
+}
+function orderSeg(s, a, seg) { // the player sends an army to a particular street
+  if (!s.map.rs || a.navy) return { ok: false, err: '只有松山區能指定街道' };
+  const R = s.map.rs; if (!R.segs[seg] || R.segs[seg].k < 0) return { ok: false, err: '那裡不在松山區' };
+  const r = roadOrderTo(s, a, seg); return r || { ok: false, err: '走不到：可能要穿過中立的里（中立的里只能搭捷運經過），或路被封了' };
+}
+function stopRoad(a) { a.rp = null; a.path = []; a.rh = 0; a.rH = 0; a.rsc = 1; }
+function takeSeg(s, j, o) { const cur = s.sego[j]; if (cur === o) return; const C = s.nations[cur]; if (cur < 0 || !C || !C.alive || atWar(s, o, cur)) { s.sego[j] = o; s.segv = (s.segv || 0) + 1; } }
+function roadMove(s, a) {
+  const M = s.map, R = M.rs; placeOnRoad(s, a);
+  if (a.path.length && !(a.rp && a.rp.length)) { const tgt = a.path[a.path.length - 1]; if (tgt === a.node || tgt >= M.P || !roadOrderTo(s, a, R.hub[tgt])) stopRoad(a); } // AI orders give a 里; walk to its centre
+  if (!a.rp || !a.rp.length) {
+    if (a.path.length) a.path = []; a.stay = (a.stay || 0) + 1; takeSeg(s, a.seg, a.o);
+    const P = s.prov[a.node]; if (atWar(s, a.o, P.o) && a.stay >= SEG_TAKE_H && !enemiesAt(s, a.o, a.node, true).length) { const sc = smallCap(s, a.o); if (!(sc && P.c !== a.o && provsOf(s, a.o).length >= sc.p)) capture(s, a.node, a.o); }
+    return;
+  }
+  a.stay = 0; a.rh = (a.rh || 0) + (s.battle && s.battle[a.node] ? 0.5 : 1);
+  while (a.rp && a.rp.length && a.rh >= a.rH) {
+    const i = a.seg, j = a.rp[0], rail = isRailSeg(R, i, j), kj = R.segs[j].k;
+    if (!segStepOk(s, a, i, j, rail)) { stopRoad(a); break; }
+    a.rh -= a.rH; a.rp.shift(); a.seg = j;
+    if (hostileBlk(s, j, a.o)) { delete s.sblk[j]; s.segv = (s.segv || 0) + 1; }
+    takeSeg(s, j, a.o);
+    if (kj !== a.node) { a.node = kj; if (enemiesAt(s, a.o, kj, true).length) { stopRoad(a); return; } }
+    if (a.rp.length) a.rH = segH(s, a, a.rp[0], isRailSeg(R, j, a.rp[0]), armyPace(s, a)); else stopRoad(a);
+  }
+}
+function blockSeg(s, a) { // an army barricades the street it stands on (almost free)
+  const M = s.map; if (!M.rs || a.navy) return '只有松山區能封路'; placeOnRoad(s, a);
+  if (a.rp && a.rp.length) return '部隊要停下來才能封路'; if (segBlk(s, a.seg)) return '這條路已經封了';
+  const N = s.nations[a.o]; if (!canAfford(N, SEG_BLK_COST)) return '錢不夠（金 5）';
+  pay(N, SEG_BLK_COST); s.sblk[a.seg] = { o: a.o, d: day(s) + SEG_BLK_DAYS }; s.segv = (s.segv || 0) + 1; return null;
+}
+function borderSegs(s, p) { const R = s.map.rs; return R.byProv[p].filter(i => R.nb[i].some(j => R.segs[j].k !== p) || R.stSeg[i]); }
+function blockBorder(s, n, p) { // troops in a 里 barricade every street into it (and close its MRT station)
+  const M = s.map; if (!M.rs) return '只有松山區能封路'; const P = s.prov[p]; if (!P || !friendly(s, n, P.o)) return '要在自己的里';
+  if (!s.armies.some(a => a.o === n && a.node === p && !a.navy)) return '里裡面要有自己的部隊才能封路';
+  const N = s.nations[n]; if (!canAfford(N, SEG_BLK_COST)) return '錢不夠（金 5）';
+  const segs = borderSegs(s, p).filter(i => !segBlk(s, i)); if (!segs.length) return '路口都已經封了';
+  pay(N, SEG_BLK_COST); for (const i of segs) s.sblk[i] = { o: n, d: day(s) + SEG_BLK_DAYS }; s.segv = (s.segv || 0) + 1;
+  log(s, `${N.name} 封鎖了 ${M.nodes[p].name} 的 ${segs.length} 個路口${M.nodes[p].mrt.length ? '，捷運站關閉' : ''}`, n === s.player); return null;
+}
+function unblockSegs(s, n, p) { const M = s.map; let k = 0; for (const i of M.rs.byProv[p]) { const b = segBlk(s, i); if (b && b.o === n) { delete s.sblk[i]; k++; } } s.segv = (s.segv || 0) + 1; return k ? null : '沒有封路'; }
+function segIncome(s, inc) { // every street you hold pays a little each day
+  const R = s.map.rs; for (let j = 0; j < R.segs.length; j++) { const o = s.sego[j]; if (o >= 0 && inc[o] && R.segs[j].k >= 0) inc[o][0] += SEG_INC[R.segs[j].c]; }
+}
+function segsOf(s, n) { let c = 0; for (const o of s.sego) if (o === n) c++; return c; }
 /* ---------------- 松山: roadblocks and the MRT ---------------- */
 const BLOCK_DAYS = 30, BLOCK_COST = [25, 5, 0, 3];
 const blocked = (s, p) => !!s.prov[p] && (s.prov[p].blk || 0) > day(s);
 const blockedFor = (s, p, o) => blocked(s, p) && !friendly(s, o, s.prov[p].o);
-function railOk(s, a, from, to) { // board at your own (or a neutral) station and ride under neutral 里; a station behind a roadblock is closed to outsiders
-  return !a.navy && !isHeli(a) && !atWar(s, a.o, s.prov[from].o) && !blockedFor(s, to, a.o) && !blockedFor(s, from, a.o);
+function railOk(s, a, from, to) { // board at your own (or a neutral) station and ride under neutral 里; a barricaded station is closed to outsiders
+  const R = s.map.rs, closed = p => !!R && R.byProv[p].some(i => R.stSeg[i] && hostileBlk(s, i, a.o));
+  return !a.navy && !isHeli(a) && !atWar(s, a.o, s.prov[from].o) && !closed(to) && !closed(from);
 }
 function blockRoads(s, n, p) {
   const P = s.prov[p], N = s.nations[n], M = s.map;
@@ -1036,10 +1152,10 @@ function blockRoads(s, n, p) {
   log(s, `${N.name} 在 ${M.nodes[p].name} 封路${M.nodes[p].mrt.length ? '、關閉捷運站' : ''}（${BLOCK_DAYS} 天）`, n === s.player); return null;
 }
 function unblockRoads(s, n, p) { const P = s.prov[p]; if (!P || P.o !== n || !blocked(s, p)) return '沒有封路'; P.blk = 0; log(s, `${s.nations[n].name} 解除 ${s.map.nodes[p].name} 的封路`, false); return null; }
-function aiBlock(s, n) { // a 里 under threat barricades itself
-  if (!s.map.roadLvl || n.money < 60) return; const foes = new Set(warsOf(s, n.id)); if (!foes.size) return; const M = s.map;
-  for (const p of provsOf(s, n.id)) { if (blocked(s, p)) continue; const near = s.armies.some(a => foes.has(a.o) && !a.navy && (a.node === p || M.nodes[p].adj.includes(a.node) || (a.path.length && a.path.includes(p))));
-    if (near && rnd(s) < 0.5) { blockRoads(s, n.id, p); return; } }
+function aiBlock(s, n) { // a 里 under threat barricades its streets
+  if (!s.map.rs || n.money < 20) return; const foes = new Set(warsOf(s, n.id)); if (!foes.size) return; const M = s.map;
+  for (const p of provsOf(s, n.id)) { if (borderSegs(s, p).every(i => segBlk(s, i))) continue; const near = s.armies.some(a => foes.has(a.o) && !a.navy && (M.nodes[p].adj.includes(a.node) || (a.path.length && a.path.includes(p))));
+    if (near && rnd(s) < 0.5 && blockBorder(s, n.id, p) === null) return; }
 }
 /* ---------------- scorched earth: blow the bridges or the port before the enemy arrives ---------------- */
 const BLOWN_DAYS = 25, BLOWN_H = 40;
@@ -1075,6 +1191,7 @@ function dijkstra(s, a, from) {
 }
 function pathTo(dj, from, to) { if (!isFinite(dj.dist[to]) || to === from) return null; const p = []; for (let v = to; v !== from; v = dj.prev[v]) { p.push(v); if (p.length > 400) return null; } return p.reverse(); }
 function order(s, a, target) {
+  if (s.map.rs && !a.navy) { if (target >= s.map.P) return { ok: false, err: '部隊不能下水' }; if (a.node === target) { placeOnRoad(s, a); stopRoad(a); return { ok: true, hours: 0 }; } return roadOrderTo(s, a, s.map.rs.hub[target]) || { ok: false, err: '走不到：可能要穿過中立的里（中立的里只能搭捷運經過），或路被封了' }; }
   if (a.road) return { ok: false, err: '正在路上交戰，只能先撤退' };
   const fail = { ok: false, err: a.navy ? '艦隊只能在海上和友方港口移動' : '無法抵達：可能要穿過中立國，或附近沒有自己的海岸可以下海' };
   const finish = (path, firstSd) => {
@@ -1098,17 +1215,19 @@ function order(s, a, target) {
   const r = finish(path, a.sd); a.sd *= a.sc; return r;
 }
 function cmdStop(s, a) { // stop at the nearest end of the current road; from a road battle this is a retreat
+  if (s.map.rs && !a.navy) { stopRoad(a); return; }
   if (!a.path.length) return;
   const f = a.sd > 0 ? a.st / a.sd : 0;
   if (a.road || f < 0.5) { if (a.st <= 0) { a.path = []; a.st = 0; a.sd = 0; a.road = 0; return; } const n0 = a.node, n1 = a.path[0], sdB = segHours(s, a, n1, n0); a.node = n1; a.path = [n0]; a.sd = sdB; a.st = (1 - f) * sdB; a.sc = 1; if (a.road) { a.road = 0; a.ri = 8; } }
   else a.path = [a.path[0]];
 }
-function etaHours(s, a) { if (!a.path.length) return 0; let h = Math.max(0, a.sd - a.st); for (let i = 1; i < a.path.length; i++) h += segHours(s, a, a.path[i - 1], a.path[i]) * a.sc; return h; }
+function etaHours(s, a) { if (s.map.rs && !a.navy) { if (!a.rp || !a.rp.length) return 0; const pace = armyPace(s, a); let h = Math.max(0, a.rH - a.rh), pv = a.rp[0]; for (let i = 1; i < a.rp.length; i++) { h += segH(s, a, a.rp[i], isRailSeg(s.map.rs, pv, a.rp[i]), pace); pv = a.rp[i]; } return h; } if (!a.path.length) return 0; let h = Math.max(0, a.sd - a.st); for (let i = 1; i < a.path.length; i++) h += segHours(s, a, a.path[i - 1], a.path[i]) * a.sc; return h; }
 function move(s) {
   const M = s.map;
   for (const a of s.armies.slice()) {
     if (a.dead) continue;
     if (a.rv > 0) a.rv--; if (a.am > 0) a.am--; if (a.ri > 0) a.ri--;
+    if (M.rs && !a.navy) { roadMove(s, a); continue; } // 松山: street by street
     if (!a.path.length) { a.stay = (a.stay || 0) + 1; continue; }
     a.stay = 0;
     if (a.road) continue;
@@ -1172,6 +1291,7 @@ function arrive(s, a, node) {
 function capture(s, p, nw) {
   const M = s.map, P = s.prov[p], old = P.o; if (old === nw) return;
   P.o = nw; P.q = []; P.bomb = 0;
+  if (M.rs) { for (const j of M.rs.byProv[p]) { const c = s.sego[j], C = s.nations[c]; if (c === old || !C || !C.alive) s.sego[j] = nw; } s.segv = (s.segv || 0) + 1; } // the streets of a captured 里 change hands too
   const backFromRebels = (s.nations[P.c] && s.nations[P.c].rebelOf === nw) || (s.nations[old] && s.nations[old].rebelOf === nw);
   if (backFromRebels) P.c = nw;
   if (P.c === nw) { P.cp = 100; P.rs = 0; P.m = Math.max(P.m, backFromRebels ? 40 : 45); }
@@ -2044,6 +2164,7 @@ function economy(s) {
     const I = inc[P.o]; I[0] += r[0] * m; I[1] += r[1] * m; I[2] += r[2] * m; I[3] += r[3] * m * (0.6 + n.ws / 125);
     gross[P.o] += r[0] * m;
   }
+  if (M.rs) segIncome(s, inc);
   for (const a of s.armies) for (const u of a.u) { const T = UT[u.t]; inc[a.o][0] -= T.upk; inc[a.o][2] -= T.oil; upk[a.o] += T.upk; }
   for (const w of s.wings) { const T = UT[w.t]; inc[w.o][0] -= T.upk; inc[w.o][2] -= T.oil; upk[w.o] += T.upk; }
   for (const n of s.nations) if (n.alive && n.master >= 0 && inc[n.id][0] > 0 && s.nations[n.master].alive) { const t = inc[n.id][0] * 0.2; inc[n.id][0] -= t; inc[n.master][0] += t; }
@@ -2527,10 +2648,11 @@ function save(s) {
 function load(str) {
   const s = JSON.parse(str); if (!s.gens || s.v !== 2 || !['taiwan', 'songshan'].includes(s.mapId) || s.mv !== MAP_VER) throw new Error('old save'); for (const P of s.prov) { if (P.b.rec === undefined) P.b.rec = 0; if (P.b.ref === undefined) P.b.ref = 0; } s.map = genMap(s.seed, s.mapId);
   if (s.map.P !== s.prov.length) throw new Error('map changed');
+  if (s.map.rs && (!s.sego || s.sego.length !== s.map.rs.segs.length)) { s.sego = s.map.rs.segs.map(sg => sg.k >= 0 ? s.prov[sg.k].o : -1); s.sblk = {}; }
   for (const n of s.nations) { if (n.party === undefined) { n.party = -1; n.league = -1; n.trust = 0; n.left = {}; } } s.toasts = []; s.battle = {}; s.cover = {}; supply(s); return s;
 }
 
-return { W, H, DAY, YEAR, year, END_DAY, ekey, MODES, HIDDEN_MODES, MODE_MAP, SS_FX, BLOCK_DAYS, BLOCK_COST, blockRoads, unblockRoads, blocked, railOk, TW_COUNTY, TW_REGION, LEAGUE_MAX, modeStart, noParty, BOARD_H, LAND_H, coastKind, boardHours, landHours, MAX_ORDER_H, TER, UT, BLD, POL, PERS, PRESET, FEAT, SEA, SEASONS, TRAITS, RANKS, LVL_XP, HIRE_COST,
+return { W, H, DAY, YEAR, year, END_DAY, ekey, orderSeg, blockSeg, blockBorder, unblockSegs, segBlk, segsOf, borderSegs, SEG_BLK_DAYS, SEG_INC, SEG_TAKE_H, MODES, HIDDEN_MODES, MODE_MAP, SS_FX, BLOCK_DAYS, BLOCK_COST, blockRoads, unblockRoads, blocked, railOk, TW_COUNTY, TW_REGION, LEAGUE_MAX, modeStart, noParty, BOARD_H, LAND_H, coastKind, boardHours, landHours, MAX_ORDER_H, TER, UT, BLD, POL, PERS, PRESET, FEAT, SEA, SEASONS, TRAITS, RANKS, LVL_XP, HIRE_COST,
   season, genOf, hasTr, settled, unitDays, SETTLE_H, GARRISON_MOR, inBattle, atNode, onRoad, cmdStop, armyName, widthAt, defMod, gensOf, genCap, hireGeneral, assignGeneral, unassignGeneral,
   genMap, newGame, step, order, etaHours, dijkstra, pathTo, segHours, canStep,
   declareWar, makePeace, proposePeace, proposeAlly, resolveCapit, queueBuild, cancelBuild, buildCheck,
@@ -2542,14 +2664,14 @@ if (typeof module !== 'undefined') module.exports = ENG;
 
 </script>
 <script>
-const GAME_VER = {"v": "1.30", "date": "2026/12/16", "notes": ["介面與平衡小修正"]};
+const GAME_VER = {"v": "1.31", "date": "2026/12/16", "notes": ["介面與平衡小修正"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2', K = 9;
 const OWN_COL = '#fbf7ea', MOVE_COL = '#6fd6ff', ORDER_COL = '#ff9a2e';
 let S = null, speed = 0, acc = 0, lastT = performance.now();
 let z = 4, ox = 0, oy = 0, fitZ = 3;
-let base = null, streetC = null, snowC = null, ovl = null, ovlSig = '', selFill = null, selEdge = null, warEdge = null, warFill = null, warSig = '';
+let base = null, streetC = null, segC = null, segSig = '', segT = 0, snowC = null, ovl = null, ovlSig = '', selFill = null, selEdge = null, warEdge = null, warFill = null, warSig = '';
 let sel = null, mode = null, tab = 'sel', sheetOpen = false, modalOpen = false, lastPane = 0, lastDayN = 0;
 let tokens = [], vis = null, natCenters = [], seaDist = null;
 const cv = $('map'), ctx = cv.getContext('2d');
@@ -2696,6 +2818,15 @@ function buildBase() {
   g.strokeStyle = '#5c9fcb'; g.lineWidth = 3.6;
   for (const r of M.rivers) { g.beginPath(); g.moveTo(r[0][0] * K, r[0][1] * K); for (let j = 1; j < r.length - 1; j++) { const mx = (r[j][0] + r[j + 1][0]) / 2 * K, my = (r[j][1] + r[j + 1][1]) / 2 * K; g.quadraticCurveTo(r[j][0] * K, r[j][1] * K, mx, my); } const L = r[r.length - 1]; g.lineTo(L[0] * K, L[1] * K); g.stroke(); }
   base = c;
+}
+function buildSegLayer() { // every street coloured by who holds it; barricades as striped bars
+  const M = S.map, R = M.rs; if (!segC) { segC = document.createElement('canvas'); segC.width = M.W * K; segC.height = M.H * K; }
+  const g = segC.getContext('2d'); g.clearRect(0, 0, segC.width, segC.height); g.lineCap = 'round'; g.lineJoin = 'round';
+  const by = {}; R.segs.forEach((sg, j) => { if (sg.k < 0) return; const o = S.sego[j], k = o + ':' + sg.c; (by[k] || (by[k] = new Path2D())); const P2 = by[k], p = sg.p; P2.moveTo(p[0] * K, p[1] * K); for (let i = 2; i < p.length; i += 2) P2.lineTo(p[i] * K, p[i + 1] * K); });
+  for (const k in by) { const [o, c] = k.split(':').map(Number), N = S.nations[o]; if (!N) continue; g.strokeStyle = hexA(N.color, 0.9); g.lineWidth = [4.2, 3.2, 2.2][c]; g.stroke(by[k]); }
+  const now2 = E.day(S);
+  for (const j in (S.sblk || {})) { const b = S.sblk[j]; if (!b || b.d <= now2) continue; const sg = R.segs[+j], X = sg.mx * K, Y = sg.my * K; g.save(); g.translate(X, Y);
+    g.fillStyle = '#fff'; g.fillRect(-9, -4, 18, 8); g.fillStyle = '#d6451f'; for (const x of [-9, -3, 3]) { g.beginPath(); g.moveTo(x, -4); g.lineTo(x + 3, -4); g.lineTo(x, 4); g.lineTo(x - 3, 4); g.closePath(); g.fill(); } g.strokeStyle = S.nations[b.o] ? S.nations[b.o].color : '#333'; g.lineWidth = 2; g.strokeRect(-9, -4, 18, 8); g.restore(); }
 }
 function drawStreets(g, M) { // every road from OpenStreetMap, styled like a street map; main roads yellow, bus roads wider
   g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
@@ -2858,7 +2989,10 @@ function drawFireAndFlight(now) {
 function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 function star(c, x, y, r) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad); } c.closePath(); }
 function armyGlyph(a) { if (a.navy) return a.u.some(u => u.t === 'cv') ? '航' : a.u.some(u => u.t === 'bb') ? '戰' : a.u.every(u => u.t === 'sub') ? '潛' : a.u.every(u => u.t === 'gb') ? '炮' : '艦'; const cnt = {}; a.u.forEach(u => cnt[u.t] = (cnt[u.t] || 0) + 1); const wt = { tank: 1.6, mech: 1.3, heli: 1.25, art: 1, inf: 1, mar: 1.05, aa: 0.9, gue: 1, scout: 0.5 }; let best = 'inf', bv = -1; for (const t in wt) { const v = (cnt[t] || 0) * wt[t]; if (v > bv) { bv = v; best = t; } } return E.UT[best].g; }
-function armyPos(a) { const M = S.map, n0 = M.nodes[a.node]; if (!a.path.length || !a.sd) return [n0.lx, n0.ly, false]; const n1 = M.nodes[a.path[0]], f = Math.min(1, a.st / a.sd); return [n0.lx + (n1.lx - n0.lx) * f, n0.ly + (n1.ly - n0.ly) * f, true]; }
+function segMid(j) { const g = S.map.rs.segs[j]; return [g.mx, g.my]; }
+function armyPos(a) { const M = S.map, n0 = M.nodes[a.node];
+  if (M.rs && !a.navy) { const R = M.rs, j = a.seg >= 0 && R.segs[a.seg] && R.segs[a.seg].k === a.node ? a.seg : R.hub[a.node], [x0, y0] = segMid(j);
+    if (a.rp && a.rp.length && a.rH > 0) { const [x1, y1] = segMid(a.rp[0]), f = Math.min(1, a.rh / a.rH); return [x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, true]; } return [x0, y0, false]; } if (!a.path.length || !a.sd) return [n0.lx, n0.ly, false]; const n1 = M.nodes[a.path[0]], f = Math.min(1, a.st / a.sd); return [n0.lx + (n1.lx - n0.lx) * f, n0.ly + (n1.ly - n0.ly) * f, true]; }
 function draw(now) {
   const dpr = Math.min(2, window.devicePixelRatio || 1), Wv = cv.clientWidth, Hv = cv.clientHeight;
   if (cv.width !== Math.round(Wv * dpr) || cv.height !== Math.round(Hv * dpr)) { cv.width = Math.round(Wv * dpr); cv.height = Math.round(Hv * dpr); }
@@ -2870,6 +3004,7 @@ function draw(now) {
   ctx.drawImage(base, 0, 0, M.W, M.H);
   ctx.drawImage(ovl, 0, 0, M.W, M.H);
   if (streetC) ctx.drawImage(streetC, 0, 0, M.W, M.H); // 松山: streets stay visible above the territory colours
+  if (M.rs) { if (segSig !== (S.segv || 0) + ':' + ovlSig && now - segT > 400) { segT = now; segSig = (S.segv || 0) + ':' + ovlSig; buildSegLayer(); } if (segC) ctx.drawImage(segC, 0, 0, M.W, M.H); }
   if (snowC && E.season(S) === 3) { ctx.globalAlpha = 0.72; ctx.drawImage(snowC, 0, 0, M.W, M.H); ctx.globalAlpha = 1; }
   { const ws = ovlSig + '|' + E.warsOf(S, S.player).join(','); if (ws !== warSig) { warSig = ws; buildWarEdge(); } }
   if (warEdge) { ctx.fillStyle = 'rgba(255,40,30,.12)'; ctx.fill(warFill); ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(30,6,4,.8)'; ctx.lineWidth = 6.4 / z; ctx.stroke(warEdge); ctx.strokeStyle = `rgba(255,52,40,${0.85 + 0.15 * Math.sin(now / 400)})`; ctx.lineWidth = 3.6 / z; ctx.stroke(warEdge); }
@@ -2919,10 +3054,11 @@ function draw(now) {
   // move paths of own (and selected) armies
   for (const a of S.armies) {
     if (!a.path.length || !(a.o === S.player || (sel && sel.kind === 'army' && sel.id === a.id))) continue;
-    const [x0, y0] = armyPos(a); ctx.beginPath(); ctx.moveTo(sx(x0), sy(y0)); for (const n of a.path) ctx.lineTo(sx(M.nodes[n].lx), sy(M.nodes[n].ly));
+    const [x0, y0] = armyPos(a); ctx.beginPath(); ctx.moveTo(sx(x0), sy(y0));
+    if (M.rs && a.rp && a.rp.length) for (const j of a.rp) { const [mx, my] = segMid(j); ctx.lineTo(sx(mx), sy(my)); } else for (const n of a.path) ctx.lineTo(sx(M.nodes[n].lx), sy(M.nodes[n].ly));
     const pc = a.o === S.player ? (mode && mode.type === 'move' && mode.id === a.id ? ORDER_COL : MOVE_COL) : 'rgba(255,140,120,.9)';
     ctx.setLineDash([6, 5]); ctx.strokeStyle = 'rgba(10,14,12,.55)'; ctx.lineWidth = (sel && sel.kind === 'army' && sel.id === a.id ? 3 : 2) + 2.5; ctx.stroke(); ctx.strokeStyle = pc; ctx.lineWidth -= 2.5; ctx.stroke(); ctx.setLineDash([]);
-    const L = M.nodes[a.path[a.path.length - 1]]; ctx.beginPath(); ctx.arc(sx(L.lx), sy(L.ly), 5, 0, 7); ctx.fillStyle = pc; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#16201b'; ctx.stroke();
+    const L = M.rs && a.rp && a.rp.length ? (([mx, my]) => ({ lx: mx, ly: my }))(segMid(a.rp[a.rp.length - 1])) : M.nodes[a.path[a.path.length - 1]]; ctx.beginPath(); ctx.arc(sx(L.lx), sy(L.ly), 5, 0, 7); ctx.fillStyle = pc; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#16201b'; ctx.stroke();
   }
   // army tokens
   const still = {}, items = [], dots = [];
@@ -2932,9 +3068,9 @@ function draw(now) {
     const vNode = vis[a.node] || (a.path.length && vis[a.path[0]]);
     if (!vNode) continue;
     if (z < 4.2) { const X = sx(x), Y = sy(y) + (moving ? 0 : 4), own = a.o === S.player; if (own && mode && mode.type === 'move' && mode.id === a.id) { ctx.beginPath(); ctx.arc(X, Y, 11 + 3 * Math.sin(now / 160), 0, 7); ctx.fillStyle = 'rgba(255,154,46,.45)'; ctx.fill(); } ctx.beginPath(); ctx.arc(X, Y, own ? 6 : 4.2, 0, 7); ctx.fillStyle = tokenFill(a); ctx.fill(); ctx.lineWidth = own ? 2.2 : 1; ctx.strokeStyle = own ? '#1d1a14' : E.atWar(S, S.player, a.o) ? '#ff6a4d' : 'rgba(0,0,0,.7)'; ctx.stroke(); if (sel && sel.kind === 'nat' && sel.id === a.o) { ctx.beginPath(); ctx.arc(X, Y, 8.5, 0, 7); ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2.4; ctx.stroke(); } if (E.inBattle(S, a)) { ctx.beginPath(); ctx.arc(X, Y, 8, 0, 7); ctx.strokeStyle = '#ff5a3a'; ctx.lineWidth = 2; ctx.stroke(); } tokens.push({ x: X - 9, y: Y - 9, w: 18, h: 18, kind: 'army', id: a.id }); continue; }
-    if (moving) items.push([a, sx(x), sy(y) + 8]); else (still[a.node] || (still[a.node] = [])).push(a);
+    if (moving) items.push([a, sx(x), sy(y) + 8]); else { const key = M.rs && !a.navy ? 's' + x.toFixed(2) + ',' + y.toFixed(2) : a.node; (still[key] || (still[key] = [])).push(a); }
   }
-  for (const k in still) { const l = still[k], n = M.nodes[+k], w = 34, gap = 3, tot = l.length * w + (l.length - 1) * gap; l.forEach((a, j) => items.push([a, sx(n.lx) - tot / 2 + w / 2 + j * (w + gap), sy(n.ly) + 8])); }
+  for (const k in still) { const l = still[k], w = 34, gap = 3, tot = l.length * w + (l.length - 1) * gap; let cx, cy; if (k[0] === 's') { [cx, cy] = armyPos(l[0]); cx = sx(cx); cy = sy(cy); } else { const n = M.nodes[+k]; cx = sx(n.lx); cy = sy(n.ly) + 8; } l.forEach((a, j) => items.push([a, cx - tot / 2 + w / 2 + j * (w + gap), cy])); }
   items.sort((p, q) => rankOf(p[0]) - rankOf(q[0])); for (const [a, x, y] of items) drawToken(a, x, y);
   // air tokens at bases
   const wb = {}; for (const w of S.wings) { if (!(vis[w.b]) || (z < 4.2 && w.o !== S.player) || (S.pm && w.o !== S.player && !E.atWar(S, S.player, w.o) && !(sel && sel.kind === 'air' && sel.node === w.b))) continue; (wb[w.b] || (wb[w.b] = [])).push(w); }
@@ -2994,7 +3130,7 @@ function provIcons(p) {
   if (P.b.fac) r.push({ k: 'fac' }); if (P.b.rec) r.push({ k: P.b.rec >= 2 ? 'rec2' : 'rec', n: P.b.rec });
   if (P.b.fort) r.push({ k: 'fort', n: P.b.fort }); if (P.b.port) r.push({ k: 'port' }); if (P.b.air) r.push({ k: 'air' });
   if (P.b.prop) r.push({ k: 'prop' });  if (nd.feat.includes('pass')) r.push({ k: 'pass' });
-  if (nd.mrt && nd.mrt.length) r.push({ k: 'mrt' }); if (nd.hosp) r.push({ k: 'hosp' }); if (E.blocked(S, p)) r.push({ k: 'blk' });
+  if (nd.mrt && nd.mrt.length) r.push({ k: 'mrt' }); if (nd.hosp) r.push({ k: 'hosp' });
   return r;
 }
 const ico = (k, sz) => ICONURL[k] ? `<img src="${ICONURL[k]}" width="${sz || 18}" height="${sz || 18}" alt="" style="vertical-align:-4px;margin-right:4px">` : '';
@@ -3060,10 +3196,16 @@ $('zMax').onclick = () => {
   try { if (on && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) { }
   if (on) openSheet(false); posZoom();
 };
+function segAt(x, y) { // the street nearest a tap (within ~4 cells)
+  const R = S.map.rs, cx = (x - ox) / z, cy = (y - oy) / z; let bd = 4 + 14 / z, bi = -1;
+  R.segs.forEach((sg, j) => { if (sg.k < 0) return; const p = sg.p; for (let i = 2; i < p.length; i += 2) { const ax = p[i - 2], ay = p[i - 1], dx = p[i] - ax, dy = p[i + 1] - ay, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((cx - ax) * dx + (cy - ay) * dy) / L)) : 0, d = Math.hypot(cx - ax - t * dx, cy - ay - t * dy); if (d < bd) { bd = d; bi = j; } } });
+  return bi;
+}
 function nodeAt(x, y) { const M = S.map, cx = Math.floor((x - ox) / z), cy = Math.floor((y - oy) / z); if (cx < 0 || cy < 0 || cx >= M.W || cy >= M.H) return -1; return M.cellNode[cy * M.W + cx]; }
 function tap(x, y) {
   if (!S || modalOpen) return;
   const n = nodeAt(x, y);
+  if (mode && mode.type === 'move' && S.map.rs) { const a = S.armies.find(x => x.id === mode.id); if (a && !a.navy) { const j = segAt(x, y); if (j < 0) { toast('點松山區裡的一條路'); return; } const from = a.node, r = E.orderSeg(S, a, j); if (!r.ok) { toast(r.err); return; } setMode(null); toast(`${nodeName(S.map.rs.segs[j].k)}的${['大馬路', '公車道', '巷弄'][S.map.rs.segs[j].c]}：預計 ${gameTime(r.hours)}後抵達（現在速度約 ${realTime(r.hours)}）`); openSheet(true); abandonCheck(from); return; } }
   if (mode) { if (n >= 0) doMode(n); return; }
   for (let i = tokens.length - 1; i >= 0; i--) { const t = tokens[i]; if (x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h) { if (t.kind === 'army') { const same = tokens.filter(q => q.kind === 'army' && Math.abs(q.x - t.x) < 1 && Math.abs(q.y - t.y) < 1); select({ kind: 'army', id: t.id }); } else select({ kind: 'air', node: t.node }); return; } }
   if (n >= 0 && S.map.nodes[n].void) { toast(`${S.map.nodes[n].name}：松山區以外，無法進入`); return; }
@@ -3190,7 +3332,8 @@ function paneSel() {
     const rows = Object.keys(cnt).map(t => `<tr><td>${E.UT[t].name}</td><td class="r num">×${cnt[t].n}</td><td class="r num">${pct(cnt[t].hp / cnt[t].mx * 100)}</td></tr>`).join('');
     const others = S.armies.filter(b => b !== a && b.o === a.o && b.node === a.node && b.navy === a.navy && !b.path.length).length;
     return `<h3><span class="dot" style="background:${N.color}"></span>${nlink(a.o)} ${a.navy ? '艦隊' : '第 ' + a.id + ' 軍'}</h3>
-    <p class="sub">${esc(nodeName(a.node))} · ${armyStatus(a)}</p>
+    <p class="sub">${esc(nodeName(a.node))}${S.map.rs && !a.navy && a.seg >= 0 ? `的${['大馬路', '公車道', '巷弄'][S.map.rs.segs[a.seg].c]}` : ''} · ${armyStatus(a)}</p>
+    ${own && S.map.rs && !a.navy ? `<div class="btns"><button class="btn red" data-act="segblk" ${a.rp && a.rp.length || E.segBlk(S, a.seg) ? 'disabled' : ''}>${E.segBlk(S, a.seg) ? '這條路已封' : '封這條路（金 5）'}</button></div>` : ''}
     ${own ? `<div class="legend"><span><i style="background:${OWN_COL}"></i>你的部隊</span><span><i style="background:${MOVE_COL}"></i>行軍中</span><span><i style="background:${ORDER_COL}"></i>正在下移動命令</span></div>` : ''}
     <table class="t"><tr><td>兵種</td><td class="r">數量</td><td class="r">兵力</td></tr>${rows}</table>
     <p class="sub" style="margin-top:6px">戰力 ${Math.round(E.armyStr(a))}${E.hasScout(a) ? ' · 有偵查兵：視野更遠、能攔截避戰的敵軍' : ''}${E.isHeli(a) ? ' · 全直升機：可直接飛越海面' : ''}${E.isEvasive(a) ? ' · <b style="color:var(--ink)">迴避部隊</b>：可以隨時脫離戰鬥，設成避戰時敵軍逼近會自動撤走，偵查兵也攔不住' : ''}${E.riverFleet(a) ? ' · 可沿河開進內陸' : ''}</p>
@@ -3250,9 +3393,10 @@ function cityInfo(p, own) { // 松山: the real facilities of this 里, its MRT 
   }
   const rl = nd.adj.filter(j => j < M.P && !M.railOnly.has(E.ekey(p, j))).map(j => [j, M.roadLvl.get(E.ekey(p, j)) || 0]);
   const big = rl.filter(x => x[1] === 2).map(x => esc(M.nodes[x[0]].name)), bus = rl.filter(x => x[1] === 1).map(x => esc(M.nodes[x[0]].name));
-  h += `<p class="sub">${big.length ? `大馬路通往 ${big.join('、')}（行軍 −30%）` : ''}${big.length && bus.length ? '；' : ''}${bus.length ? `公車道通往 ${bus.join('、')}（−15%）` : ''}${!big.length && !bus.length ? '只有巷弄相連，行軍沒有加速' : ''}</p>`;
-  if (E.blocked(S, p)) h += `<p class="warnc">已封路，還有 ${P.blk - E.day(S)} 天：外人進出這個里要多花 40% 時間、也不能搭這裡的捷運；守軍防禦 +15%，商家生意 −20%。</p>`;
-  if (own) h += `<div class="btns">${E.blocked(S, p) ? `<button class="btn" data-act="unblock" data-id="${p}">解除封路</button>` : `<button class="btn red" data-act="block" data-id="${p}">封路 ${E.BLOCK_DAYS} 天（金 ${E.BLOCK_COST[0]}、鋼 ${E.BLOCK_COST[1]}、人 ${E.BLOCK_COST[3]}）</button>`}</div>`;
+  h += `<p class="sub">行軍速度：大馬路快 30%、公車道快 15%、巷弄正常；走自己控制的路再快 15%；遇到別人的路障要多花 10 小時拆掉。${big.length ? `大馬路通往 ${big.join('、')}。` : ''}</p>`;
+  const R = M.rs, mine = R.byProv[p].filter(j => S.sego[j] === S.player).length, tot = R.byProv[p].length, bl = R.byProv[p].filter(j => E.segBlk(S, j)).length, border = E.borderSegs(S, p).length;
+  h += `<p class="sub">街道 ${tot} 段，你控制 ${mine} 段${bl ? `，封了 ${bl} 段` : ''}。部隊走過敵方的路就會佔領；佔領的路每天給金錢，自己的路走得快。</p>`;
+  if (own) h += `<div class="btns"><button class="btn red" data-act="block" data-id="${p}" ${S.armies.some(a => a.o === S.player && a.node === p && !a.navy) ? '' : 'disabled'}>封鎖 ${border} 個路口（金 5，要有部隊在里內）</button>${bl ? `<button class="btn" data-act="unblock" data-id="${p}">解除封路</button>` : ''}</div>`;
   return h;
 }
 function seasonNote(nd) {
@@ -3322,7 +3466,7 @@ function paneNat() {
   const vp = E.vpOf(S, S.player), tv = E.totalVP(S);
   const land = S.armies.filter(a => a.o === S.player && !a.navy).reduce((v, a) => v + a.u.length, 0), navy = S.armies.filter(a => a.o === S.player && a.navy).reduce((v, a) => v + a.u.length, 0), air = S.wings.filter(w => w.o === S.player).length;
   const risky = mine.filter(p => S.prov[p].m < 35 || (S.prov[p].c !== S.player && S.prov[p].rs > 45));
-  return `<h3><span class="dot" style="background:${N.color}"></span>${esc(N.name)}</h3><p class="sub">${E.noParty(S) ? `首領 ${esc(N.leader)}（虛構）· ${esc(N.desc)}<br>控制人口 ${popTxt(vp)} / ${popTxt(tv)}（${pct(vp / tv * 100)}）· 同盟合計達 ${Math.round(E.WIN_SHARE * 100)}% 並維持 ${E.HOLD_DAYS} 天即獲勝，否則第 ${E.END_DAY} 天比人口最多的同盟` : S.pm ? `${ptag(S.player)} 首領 ${esc(N.leader)}（虛構）· ${esc(N.desc)}<br>勝利點數 ${vp} / ${tv}（${pct(vp / tv * 100)}）· 同一黨合計達 ${Math.round(E.WIN_SHARE * 100)}%（無黨籍或互助會只要 ${Math.round(E.IND_SHARE * 100)}%）並維持 ${E.HOLD_DAYS} 天即全體勝利，否則第 ${E.END_DAY} 天比點數最多的黨` : `勝利點數 ${vp} / ${tv}（${pct(vp / tv * 100)}）· 達到 50% 立即獲勝，否則第 ${E.END_DAY} 天比排名`}</p>
+  return `<h3><span class="dot" style="background:${N.color}"></span>${esc(N.name)}</h3><p class="sub">${E.noParty(S) ? `首領 ${esc(N.leader)}（虛構）· ${esc(N.desc)}<br>${S.map.rs ? `控制街道 ${E.segsOf(S, S.player)} 段 · ` : ''}控制人口 ${popTxt(vp)} / ${popTxt(tv)}（${pct(vp / tv * 100)}）· 同盟合計達 ${Math.round(E.WIN_SHARE * 100)}% 並維持 ${E.HOLD_DAYS} 天即獲勝，否則第 ${E.END_DAY} 天比人口最多的同盟` : S.pm ? `${ptag(S.player)} 首領 ${esc(N.leader)}（虛構）· ${esc(N.desc)}<br>勝利點數 ${vp} / ${tv}（${pct(vp / tv * 100)}）· 同一黨合計達 ${Math.round(E.WIN_SHARE * 100)}%（無黨籍或互助會只要 ${Math.round(E.IND_SHARE * 100)}%）並維持 ${E.HOLD_DAYS} 天即全體勝利，否則第 ${E.END_DAY} 天比點數最多的黨` : `勝利點數 ${vp} / ${tv}（${pct(vp / tv * 100)}）· 達到 50% 立即獲勝，否則第 ${E.END_DAY} 天比排名`}</p>
   ${meter('國家穩定度', N.stab, mCol(N.stab), N.stab < 15 ? '可能爆發將領兵變' : '')}<p class="sub">影響全國產量。開戰、首都失守、破產會降低；和平與勝利會提高。</p>
   ${meter('戰爭支持度', N.ws, '#c9a14a')}<p class="sub">影響徵兵與戰力。太低時首都失守就會投降。被侵略時會上升，被轟炸、損失部隊會下降。</p>
   ${meter('平均滿意度', avgM, mCol(avgM))}
@@ -3486,8 +3630,9 @@ $('pane').onclick = e => {
   else if (act === 'peace') { const r = E.proposePeace(S, S.player, id); toast(r.msg); }
   else if (act === 'neg') { negModal(id); return; }
   else if (act === 'nap') { const r = E.proposeNap(S, S.player, id); toast(r.msg); }
-  else if (act === 'block') { const err = E.blockRoads(S, S.player, id); toast(err || `已封路 ${E.BLOCK_DAYS} 天`); buildOverlay(); }
-  else if (act === 'unblock') { const err = E.unblockRoads(S, S.player, id); toast(err || '已解除封路'); }
+  else if (act === 'block') { const err = E.blockBorder(S, S.player, id); toast(err || `已封鎖路口 ${E.SEG_BLK_DAYS} 天`); }
+  else if (act === 'unblock') { const err = E.unblockSegs(S, S.player, id); toast(err || '已解除封路'); }
+  else if (act === 'segblk' && a) { const err = E.blockSeg(S, a); toast(err || `已封路 ${E.SEG_BLK_DAYS} 天`); }
   else if (act === 'nat') { viewNation(id); return; }
   else if (act === 'blow') { blowAsk(+b.dataset.id, b.dataset.t); return; }
   else if (act === 'vs') { uiVs = id; }
@@ -3579,7 +3724,7 @@ function startScreen() {
     return `<button class="ncard ${i === pickN ? 'on' : ''}" style="--c:${st.colors[i]}" data-m="n" data-i="${i}"><b>${esc(nm2)}</b><small>${esc(st.desc[i])}${ss ? '' : ` · ${cnt[i]} 省`}</small></button>`; }).join('');
   const mseg = `<div class="seg">${Object.entries(unlocked() ? Object.assign({}, E.MODES, E.HIDDEN_MODES) : E.MODES).map(([k, v]) => `<button data-m="mode" data-i="${k}" class="${k === pickMode ? 'on' : ''}">${v}</button>`).join('')}</div>`;
   const pseg = pm ? `<div class="seg sm">${groups.map((g, k) => `<button data-m="pp" data-i="${k}" class="${k === pickP ? 'on' : ''}">${g.name} ${st.party.filter(x => x === g.i).length}</button>`).join('')}</div>` : '';
-  const howPm = ss ? `<div class="note">隱藏模式：臺北市松山區 33 個里各自成國，國力依各里人口設定。地圖畫出每一條街道（開放街圖），大馬路與公車道行軍較快；可以「封路」擋住外人、關閉捷運站。控制捷運站的里能搭文湖線、松山新店線 3 小時直達下一站。各里依真實設施（派出所、醫院、企業總部、學校、夜市…）有不同加成；只有精忠里的松山機場能起降飛機，北邊和東邊是基隆河（只能開炮艦和驅逐艦）。沒有政黨，可以組「同盟」（最多 ${E.LEAGUE_MAX} 國）。同盟或單一里控制全區 ${Math.round(E.WIN_SHARE * 100)}% 人口並維持 ${E.HOLD_DAYS} 天獲勝；時間到則人口最多的獲勝。里與戰爭純屬虛構，與真實的里長和里民無關。<br><small>里界：內政部村里界圖；人口：松山區公所 99 年底各里人口；街道：© OpenStreetMap 貢獻者；道路等級、設施：臺北市政府開放資料</small></div>` : !pm ? `<div class="note">${pickMode === 'county' ? '22 個縣市各自成國' : '依生活圈與文化歷史分成 10 個地區'}，國力依 2026 年各縣市常住人口與平均家戶所得設定。沒有政黨，可以組「同盟」（最多 ${E.LEAGUE_MAX} 國）。勝利依人口計算：同盟或單一國家控制全臺 ${Math.round(E.WIN_SHARE * 100)}% 人口並維持 ${E.HOLD_DAYS} 天獲勝；時間到則人口最多的獲勝。國家與戰爭純屬虛構。<br><small>人口：主計總處 115 年常住人口；所得：113 年家庭收支調查（金門、連江為估計）</small></div>` : pm ? `<div class="note">架空情境：各國領地依 2026 年 11 月 28 日九合一選舉的縣市長得票分配（得票 20% 以上才有領地），在議會有 3 席以上的政黨可在當地自成一國；各國首領、將領、黨規與戰爭全部是虛構的，與真實人物及政黨的立場或行為無關。</div>` : '';
+  const howPm = ss ? `<div class="note">隱藏模式：臺北市松山區 33 個里各自成國，國力依各里人口設定。地圖畫出每一條街道（開放街圖），部隊站在街道上、沿著路一段一段走，可以點任何一條路當目的地；走過敵方的路就佔領它，佔領的路每天給金錢、自己的路走得快；在敵方的里裡停留半天沒人阻擋就拿下整個里。部隊停在路上就能封路（金 5），別人要多花 10 小時才拆得掉。控制捷運站的里能搭文湖線、松山新店線 3 小時直達下一站。各里依真實設施（派出所、醫院、企業總部、學校、夜市…）有不同加成；只有精忠里的松山機場能起降飛機，北邊和東邊是基隆河（只能開炮艦和驅逐艦）。沒有政黨，可以組「同盟」（最多 ${E.LEAGUE_MAX} 國）。同盟或單一里控制全區 ${Math.round(E.WIN_SHARE * 100)}% 人口並維持 ${E.HOLD_DAYS} 天獲勝；時間到則人口最多的獲勝。里與戰爭純屬虛構，與真實的里長和里民無關。<br><small>里界：內政部村里界圖；人口：松山區公所 99 年底各里人口；街道：© OpenStreetMap 貢獻者；道路等級、設施：臺北市政府開放資料</small></div>` : !pm ? `<div class="note">${pickMode === 'county' ? '22 個縣市各自成國' : '依生活圈與文化歷史分成 10 個地區'}，國力依 2026 年各縣市常住人口與平均家戶所得設定。沒有政黨，可以組「同盟」（最多 ${E.LEAGUE_MAX} 國）。勝利依人口計算：同盟或單一國家控制全臺 ${Math.round(E.WIN_SHARE * 100)}% 人口並維持 ${E.HOLD_DAYS} 天獲勝；時間到則人口最多的獲勝。國家與戰爭純屬虛構。<br><small>人口：主計總處 115 年常住人口；所得：113 年家庭收支調查（金門、連江為估計）</small></div>` : pm ? `<div class="note">架空情境：各國領地依 2026 年 11 月 28 日九合一選舉的縣市長得票分配（得票 20% 以上才有領地），在議會有 3 席以上的政黨可在當地自成一國；各國首領、將領、黨規與戰爭全部是虛構的，與真實人物及政黨的立場或行為無關。</div>` : '';
   showModal(`<div id="start" style="width:100%;display:flex;justify-content:center"><div class="mbox"><h1 class="title">${ss ? '松山區里內戰' : '臺灣內戰'}<small>${ss ? '33 個里依人口割據一方，最多 4 里結成同盟，爭奪全松山區。' : pm ? esc(mInfo.sub) : pickMode === 'county' ? '22 個縣市依人口與資源割據一方，最多 4 國結成同盟，爭奪全臺人口。' : '10 個生活圈依文化與歷史割據一方，最多 4 國結成同盟，爭奪全臺人口。'}</small></h1>
   <div class="sec">模式</div>${mseg}${howPm}${pm ? `<div class="tutin"><div><b>第一次玩？</b><small>跟著教學一步步操作，大約 5 分鐘。</small></div><button class="btn pri" data-m="tut">教學關</button></div>` : ''}<div class="sec">選擇你的勢力</div>${pseg}<div class="ncards ${pm ? 'sm' : ''}">${cards}</div>
   <div class="sec">難度</div><div class="seg">${['簡單', '普通', '困難'].map((t, i) => `<button data-m="d" data-i="${i}" class="${i === pickD ? 'on' : ''}">${t}</button>`).join('')}</div>
@@ -3605,7 +3750,7 @@ function hookSecret() { // the blank box at the bottom of the start screen: the 
   el.addEventListener('input', check); el.addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
 }
 function begin(s2, quiet) {
-  S = s2; sel = null; mode = null; setMode(null); speed = 0; ovl = null; ovlSig = '';
+  S = s2; sel = null; mode = null; setMode(null); speed = 0; ovl = null; ovlSig = ''; segC = null; segSig = '';
   const mk = (S.mapId || 'tieji') + ':' + S.seed; pImg.clear();
   if (!base || base.__key !== mk) { buildBase(); base.__key = mk; }
   buildOverlay(); computeVis(); lastDayN = E.day(S);
@@ -3944,7 +4089,7 @@ window.addEventListener('resize', () => { posZoom(); tutPlace(); rpSize(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 buildIcons(); posZoom(); startScreen(); requestAnimationFrame(loop);
 { const lastV = store.get('tw-ver'); if (lastV !== GAME_VER.v) { if (lastV || slotMeta(0)) toast(`已更新到版本 ${GAME_VER.v}：${GAME_VER.notes.join('、')}`); store.set('tw-ver', GAME_VER.v); } }
-window.__game = { get S() { return S; }, set speed(v) { speed = v; }, select, centerOn, renderPane, openSheet, nodeXY: n => [sx(S.map.nodes[n].lx), sy(S.map.nodes[n].ly)], get z() { return z; }, saveNow, get slot() { return curSlot; } };
+window.__game = { get S() { return S; }, set speed(v) { speed = v; }, select, centerOn, renderPane, openSheet, nodeXY: n => [sx(S.map.nodes[n].lx), sy(S.map.nodes[n].ly)], get z() { return z; }, view: () => ({ z, ox, oy }), saveNow, get slot() { return curSlot; } };
 }
 
 </script>
