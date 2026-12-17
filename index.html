@@ -1833,6 +1833,87 @@ function proposeTrade(s, a, b, t) {
   mv(A, B, t.give); mv(B, A, t.get); for (const it of t.gl) moveLand(s, it, a, b); for (const it of t.tl) moveLand(s, it, b, a);
   const desc = (r, l) => [r.m ? `金 ${r.m}` : '', r.s ? `鋼 ${r.s}` : '', r.o ? `油 ${r.o}` : '', r.p ? `人力 ${r.p}` : '', ...l.map(it => landName(s, it))].filter(Boolean).join('、') || '—';
   log(s, `${A.name} 與 ${B.name} 達成交易：${A.name} 給 ${desc(t.give, t.gl)}，換 ${desc(t.get, t.tl)}`, involves(s, a, b)); return { ok: true, msg: `${B.name} 同意交易` }; }
+/* ---------------- 間諜: intelligence, sabotage, theft and subversion, against counter-intelligence ---------------- */
+const SPY = {
+  intel: { name: '打探情報', cost: 20, days: 2, p: 0.8, d: `看見對方全部部隊、資源、正在生產的東西和將領，維持 20 天` },
+  sabprod: { name: '破壞生產', cost: 40, days: 3, p: 0.6, prov: 1, d: '目標地區停產 5 天（收入和生產都停）' },
+  sabbld: { name: '炸毀設施', cost: 50, days: 4, p: 0.5, prov: 1, d: '目標地區的工業或要塞降一級（松山區則先毀掉一個改建好的設施）' },
+  sabbar: { name: '拆拒馬', cost: 25, days: 2, p: 0.65, prov: 1, rs: 1, d: '拆掉對方在目標里架的所有拒馬' },
+  steal: { name: '竊取物資', cost: 30, days: 3, p: 0.55, d: '偷走對方 15% 金錢、10% 鋼鐵和石油（各有上限）' },
+  unrest: { name: '煽動民心', cost: 35, days: 3, p: 0.6, prov: 1, d: '目標地區滿意度 −25、對方穩定度 −3，佔領地的抵抗也會升高' },
+  turn: { name: '策反將領', cost: 70, days: 5, p: 0.35, gen: 1, d: '對方一名將領投奔你（不帶部隊）' },
+  kill: { name: '暗殺將領', cost: 60, days: 4, p: 0.4, gen: 1, d: '除掉對方一名將領' } };
+const SPY_MAX = 2, INTEL_DAYS = 20, CI_COST = [40, 60, 80], CI_UPK = 0.6, SABPROD_DAYS = 5;
+const ciLevel = (s, n) => (s.nations[n] && s.nations[n].ci) || 0;
+const hasIntel = (s, o, t) => !!(s.intel && (s.intel[o + '>' + t] || 0) >= day(s));
+const intelUntil = (s, o, t) => (s.intel && s.intel[o + '>' + t]) || 0;
+const spyOps = (s, o) => (s.spies || []).filter(x => x.o === o);
+function spyOdds(s, o, t, k, x) { const K = SPY[k]; if (!K) return 0; let p = K.p - 0.12 * ciLevel(s, t) + (hasIntel(s, o, t) && k !== 'intel' ? 0.05 : 0);
+  if (K.gen) { const g = s.gens.find(q => q.id === x); if (g) p -= 0.04 * (g.lvl || 0); }
+  if (K.prov && x >= 0 && s.prov[x] && s.prov[x].c === o) p += 0.1; // locals help you in land that used to be yours
+  return Math.max(0.05, Math.min(0.95, p)); }
+function spyCheck(s, o, t, k, x) {
+  const K = SPY[k], O = s.nations[o], T = s.nations[t]; if (!K) return '沒有這種任務'; if (!T || !T.alive || t === o) return '目標不存在';
+  if (K.rs && !s.map.rs) return '只有松山區有拒馬'; if (spyOps(s, o).length >= SPY_MAX) return `同時最多 ${SPY_MAX} 個任務`;
+  if (O.money < K.cost) return `錢不夠（金 ${K.cost}）`;
+  if (K.prov && !(x >= 0 && s.prov[x] && s.prov[x].o === t)) return '先選對方的一個地區';
+  if (K.gen) { const g = s.gens.find(q => q.id === x); if (!g || g.o !== t || g.st !== 'ok') return '先選對方的一名將領'; }
+  if ((s.spies || []).some(q => q.o === o && q.t === t && q.k === k && q.x === x)) return '這個任務已經在進行了';
+  return null; }
+function sendSpy(s, o, t, k, x) { const err = spyCheck(s, o, t, k, x); if (err) return err; const K = SPY[k];
+  s.nations[o].money -= K.cost; s.spies = s.spies || []; s.spies.push({ id: s.nextId++, o, t, k, x: x ?? -1, d: K.days });
+  if (o === s.player) log(s, `派出間諜：對 ${nm(s, t)}「${K.name}」，${K.days} 天後回報`, false); return null; }
+function buyCI(s, n) { const N = s.nations[n], lv = N.ci || 0; if (lv >= 3) return '反間已經是最高等級'; if (N.money < CI_COST[lv]) return `錢不夠（金 ${CI_COST[lv]}）`; N.money -= CI_COST[lv]; N.ci = lv + 1; return null; }
+function dropCI(s, n) { const N = s.nations[n]; if (!N.ci) return '沒有反間單位'; N.ci--; return null; }
+function spyHit(s, op) { // the mission worked
+  const O = s.nations[op.o], T = s.nations[op.t], M = s.map, d = day(s), K = SPY[op.k], P = op.x >= 0 ? s.prov[op.x] : null, place = op.x >= 0 && M.nodes[op.x] ? M.nodes[op.x].name : '';
+  const me = op.o === s.player, them = op.t === s.player, say = (mine, theirs) => { if (me) log(s, mine, true); else if (them && theirs) log(s, theirs, true); };
+  if (op.k === 'intel') { s.intel = s.intel || {}; s.intel[op.o + '>' + op.t] = d + INTEL_DAYS; say(`間諜回報：已掌握 ${T.name} 的部隊與資源，情報有效到第 ${d + INTEL_DAYS} 天`); }
+  else if (op.k === 'sabprod') { P.sabU = d + SABPROD_DAYS; say(`間諜破壞了 ${T.name} 的 ${place}，停產 ${SABPROD_DAYS} 天`, `${place} 遭到不明人士破壞，停產 ${SABPROD_DAYS} 天`); }
+  else if (op.k === 'sabbld') { let what = '';
+    if (M.rs && convOf(s, op.x).length) { const i = P.cv[P.cv.length - 1], f = M.nodes[op.x].poi[i], C = CONV[f.t]; P.cv = P.cv.slice(0, -1); if (C.to === '碉堡') P.b.fort = Math.max(0, (P.b.fort || 0) - 1); what = `${f.n}（${C.to}）`; }
+    else if ((P.b.fac || 0) > 0) { P.b.fac--; what = '工業'; } else if ((P.b.fort || 0) > 0) { P.b.fort--; what = '要塞'; } else if ((P.b.ref || 0) > 0) { P.b.ref--; what = '煉油廠'; }
+    say(what ? `間諜炸毀了 ${T.name} ${place} 的${what}` : `間諜潛入 ${place}，但沒有找到值得破壞的設施`, what ? `${place} 的${what}被炸毀，兇手不明` : ''); }
+  else if (op.k === 'sabbar') { const n0 = (s.bars || []).length; s.bars = (s.bars || []).filter(b => !(b.o === op.t && M.rs.segs[b.j].k === op.x)); const k = n0 - s.bars.length; s.segv = (s.segv || 0) + 1; say(`間諜拆掉了 ${T.name} 在 ${place} 的 ${k} 組拒馬`, k ? `${place} 的 ${k} 組拒馬被人拆掉了` : ''); }
+  else if (op.k === 'steal') { const m = Math.min(Math.round(Math.max(0, T.money) * 0.15), 200), st = Math.min(Math.round(Math.max(0, T.steel) * 0.1), 60), oi = Math.min(Math.round(Math.max(0, T.oil) * 0.1), 40);
+    T.money -= m; O.money += m; T.steel -= st; O.steel += st; T.oil -= oi; O.oil += oi; say(`間諜從 ${T.name} 偷回金 ${m}、鋼 ${st}、油 ${oi}`, `國庫遭竊：損失金 ${m}、鋼 ${st}、油 ${oi}`); }
+  else if (op.k === 'unrest') { P.m = Math.max(0, P.m - 25); if (P.c !== P.o) P.rs = Math.min(100, (P.rs || 0) + 30); T.stab -= 3; say(`間諜在 ${T.name} 的 ${place} 煽動成功，民心大亂`, `${place} 有人散布謠言，滿意度大跌`); }
+  else if (op.k === 'turn' || op.k === 'kill') { const g = s.gens.find(q => q.id === op.x); if (!g || g.st !== 'ok' || g.o !== op.t) { say(`目標將領已經不在了，間諜無功而返`); return; }
+    const a = s.armies.find(q => q.g === g.id); if (a) a.g = -1; g.a = -1;
+    if (op.k === 'turn') { g.o = op.o; say(`策反成功！${T.name} 的將軍 ${g.name}「${g.nick}」投奔我方`, `將軍 ${g.name}「${g.nick}」叛逃到 ${O.name}`); }
+    else { g.st = 'dead'; say(`暗殺成功：${T.name} 的將軍 ${g.name}「${g.nick}」身亡`, `將軍 ${g.name}「${g.nick}」遭到暗殺`); } } }
+function spyCaught(s, op) { // the agent is caught: the target knows who sent them
+  const O = s.nations[op.o], T = s.nations[op.t], K = SPY[op.k];
+  log(s, `${T.name} 抓到 ${O.name} 派來${K.name}的間諜`, involves(s, op.o, op.t)); T.spiedOn = day(s);
+  if (friendly(s, op.o, op.t)) { O.stab -= 3; if (s.pm && !noParty(s)) trustAdd(s, op.o, -6, op.o === s.player ? '對同黨派間諜被抓' : ''); return; }
+  O.stab -= 1; T.ws += 3;
+  if (op.t !== s.player && !atWar(s, op.t, op.o) && !hasNap(s, op.t, op.o) && T.master < 0 && rnd(s) < ({ aggressive: 0.35, opportunist: 0.2, balanced: 0.12, defensive: 0.05 }[T.pers] || 0.1) && power(s, op.t, true) > power(s, op.o, true) * 0.7) declareWar(s, op.t, op.o); }
+function spyDaily(s) {
+  for (const N of s.nations) if (N.alive && N.ci) { N.money -= CI_UPK * N.ci; if (N.money < 0) { N.ci--; if (N.id === s.player) log(s, '錢不夠，反間單位縮編了一級', true); } }
+  if (!s.spies || !s.spies.length) return;
+  const keep = [];
+  for (const op of s.spies) {
+    if (!s.nations[op.o].alive || !s.nations[op.t].alive) continue;
+    if (--op.d > 0) { keep.push(op); continue; }
+    if ((SPY[op.k].prov && !(s.prov[op.x] && s.prov[op.x].o === op.t))) { if (op.o === s.player) log(s, `目標已經易主，${SPY[op.k].name}任務取消`, false); continue; }
+    if (rnd(s) < spyOdds(s, op.o, op.t, op.k, op.x)) spyHit(s, op);
+    else if (rnd(s) < 0.45 + 0.12 * ciLevel(s, op.t)) spyCaught(s, op);
+    else if (op.o === s.player) log(s, `${SPY[op.k].name}任務失敗，間諜全身而退`, true);
+  }
+  s.spies = keep; }
+function aiSpy(s, n) { // the computer spies too, mostly on whoever it is fighting
+  const N = n, d = day(s), wars = warsOf(s, N.id);
+  if (!N.ci && wars.length && N.money > 160) buyCI(s, N.id); else if ((N.ci || 0) < 2 && N.spiedOn > d - 20 && N.money > 220) buyCI(s, N.id);
+  if ((d + N.id) % 4 || N.money < 120 || spyOps(s, N.id).length >= SPY_MAX || rnd(s) > 0.35) return;
+  let t = -1; if (wars.length) t = wars[Math.floor(rnd(s) * wars.length)];
+  else if (rnd(s) < 0.3) { const near = alive(s).filter(c => c.id !== N.id && !friendly(s, N.id, c.id) && power(s, c.id, true) > power(s, N.id, true) * 0.6); if (near.length) t = near[Math.floor(rnd(s) * near.length)].id; }
+  if (t < 0) return;
+  const war = atWar(s, N.id, t), tp = provsOf(s, t).sort((a, b) => provValue(s, b, t) - provValue(s, a, t)), tg = gensOf(s, t).sort((a, b) => (b.lvl || 0) - (a.lvl || 0));
+  const opts = [['intel', hasIntel(s, N.id, t) ? 0 : 2], ['steal', 2]];
+  if (war) { opts.push(['sabprod', 3], ['unrest', tp.some(p => s.prov[p].c === N.id) ? 2 : 0.5], ['kill', tg.length ? 1 : 0], ['sabbld', 1]); }
+  const k = pickW(s, Object.fromEntries(opts.filter(o => o[1] > 0)));
+  let x = -1; if (SPY[k].prov) x = (k === 'unrest' ? tp.find(p => s.prov[p].c === N.id) : undefined) ?? tp[0] ?? -1; if (SPY[k].gen) x = tg.length ? tg[0].id : -1;
+  if (!spyCheck(s, N.id, t, k, x)) sendSpy(s, N.id, t, k, x); }
 /* ---------------- 條約: mutual defence and open passage, with anyone you are not at war with ---------------- */
 const TREATY_DAYS = 120, TREATY = { def: '共同抵抗條約', pass: '開放通行條約' };
 const treatyUntil = (s, k, a, b) => { const v = s.tr && s.tr[k] && s.tr[k][rkey(a, b)]; return v && v >= day(s) ? v : 0; };
@@ -2418,7 +2499,7 @@ function economy(s) {
     if (P.b.port) r[2] += 0.6; if (P.b.ref) r[2] += 3; // tanker imports through ports; refineries
     let m = (0.5 + P.m / 200) * (0.7 + n.stab * 0.006);
     if (P.c !== P.o) m *= (0.25 + 0.75 * P.cp / 100) * POL[n.policy].prod;
-    if (P.bomb > 0) m *= 0.5; if (P.sab) m = 0;
+    if (P.bomb > 0) m *= 0.5; if (P.sab || (P.sabU || 0) > day(s)) m = 0;
     if (M.nodes[p].terr === 'farm' && season(s) === 2) m *= 1.3;
     if (P.o !== s.player) m *= AI_INC[s.diff];
     const I = inc[P.o]; I[0] += r[0] * m; I[1] += r[1] * m; I[2] += r[2] * m; I[3] += r[3] * m * (0.6 + n.ws / 125);
@@ -2485,7 +2566,7 @@ function cancelBuild(s, n, p, idx) {
 }
 function production(s) {
   for (let p = 0; p < s.prov.length; p++) {
-    const P = s.prov[p]; if (!P.q.length || P.sab) continue;
+    const P = s.prov[p]; if (!P.q.length || P.sab || (P.sabU || 0) > day(s)) continue;
     const slots = Math.min(P.q.length, (P.b.rec || 0) >= 2 ? 2 : 1);
     for (let i = 0; i < slots; i++) P.q[i].l -= 1;
     const done = P.q.filter((it, i) => i < slots && it.l <= 0); if (!done.length) continue;
@@ -2608,7 +2689,7 @@ function aiDaily(s) {
   const d = day(s);
   for (const n of s.nations) {
     if (!n.alive || n.id === s.player || n.capitPending) continue;
-    aiProduce(s, n); aiGenerals(s, n.id); aiBlock(s, n); aiConvert(s, n);
+    aiProduce(s, n); aiGenerals(s, n.id); aiBlock(s, n); aiConvert(s, n); aiSpy(s, n);
     if ((d + n.id) % 2 === 0) aiDiplo(s, n);
   }
 }
@@ -2878,7 +2959,7 @@ function step(s) {
   move(s); autoEvade(s); airPhase(s); combat(s); reinforce(s);
   if (s.t % 6 === 0) aiHourly(s);
   if (s.t % DAY === 0) {
-    supply(s); provinceDaily(s); economy(s); production(s); heal(s); ssDaily(s); nationDaily(s); aiDaily(s); syncGenerals(s);
+    supply(s); provinceDaily(s); economy(s); production(s); heal(s); ssDaily(s); nationDaily(s); spyDaily(s); aiDaily(s); syncGenerals(s);
     if (s.nap) for (const k in s.nap) if (s.nap[k] < day(s)) { const [x, y] = k.split('|').map(Number); delete s.nap[k]; if (involves(s, x, y)) log(s, `與 ${nm(s, x === s.player ? y : x)} 的互不侵犯條約到期`, true); }
     if ((day(s) - 1) % REC_K === 0) recSnap(s);
     if (s.pm) { const L = leadInfo(s), on = L.sh > COAL; if (on !== !!s.coal) { s.coal = on ? L.g : 0; log(s, on ? `${groupName(s, L.g)}控制了${s.map.whole || '全臺'} ${Math.round(L.sh * 100)}% 的${noParty(s) ? '人口' : '勝利點數'}，其他黨派開始聯手對抗` : `各黨勢力重新拉近，反${groupName(s, L.g)}聯盟解散`, true); } }
@@ -2920,14 +3001,14 @@ return { W, H, DAY, YEAR, year, END_DAY, ekey, SS_TRAIT, CONV, convOf, convertCh
   genMap, newGame, step, order, etaHours, dijkstra, pathTo, segHours, canStep,
   declareWar, makePeace, proposePeace, proposeAlly, resolveCapit, queueBuild, cancelBuild, buildCheck,
   cmdSplit, cmdMerge, cmdWing, cmdRebase, cmdEvade, save, load,
-  demolish, tradeLand, landName, landValue, tradeCheck, tradeOdds, proposeTrade, TREATY, TREATY_DAYS, treatyUntil, hasPass, proposeTreaty, cancelTreaty, blkOwner, blkOwners, blkOf, facOwner, hostileNear, takeBlock, officeCheck, BLK_TAKE_H, OFF_TAKE_H, convHas, bridgesOf, bridgeOut, BLOWN_DAYS, BLOWN_H, PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, winShare, holdDays, IND_SHARE, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
+  demolish, SPY, SPY_MAX, INTEL_DAYS, CI_COST, CI_UPK, ciLevel, hasIntel, intelUntil, spyOps, spyOdds, spyCheck, sendSpy, buyCI, dropCI, tradeLand, landName, landValue, tradeCheck, tradeOdds, proposeTrade, TREATY, TREATY_DAYS, treatyUntil, hasPass, proposeTreaty, cancelTreaty, blkOwner, blkOwners, blkOf, facOwner, hostileNear, takeBlock, officeCheck, BLK_TAKE_H, OFF_TAKE_H, convHas, bridgesOf, bridgeOut, BLOWN_DAYS, BLOWN_H, PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, winShare, holdDays, IND_SHARE, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
   rel, atWar, friendly, warsOf, alive, day, provsOf, armyStr, power, vpOf, totalVP, garrison, airSup, dst, log, rnd };
 })();
 if (typeof module !== 'undefined') module.exports = ENG;
 
 </script>
 <script>
-const GAME_VER = {"v": "1.34", "date": "2026/12/17", "notes": ["新增同盟談條件（物資換地、物資互換）", "新增共同抵抗條約、開放通行條約", "介面與平衡小修正"]};
+const GAME_VER = {"v": "1.35", "date": "2026/12/17", "notes": ["新增間諜：打探情報、破壞、竊取、煽動與策反", "可以加強反間，電腦也會派間諜"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2', K = 9;
@@ -3262,6 +3343,7 @@ function computeVis() {
   for (let p = 0; p < M.P; p++) if (E.friendly(S, pl, S.prov[p].o)) mark(p);
   for (const a of S.armies) if (E.friendly(S, pl, a.o)) { mark(a.node); if (a.path.length) mark(a.path[0]); if (E.hasScout(a)) for (const j of M.nodes[a.node].adj) mark(j); }
   for (const w of S.wings) if (w.o === pl && w.m) mark(w.m.n);
+  for (const a of S.armies) if (E.hasIntel(S, pl, a.o)) { vis[a.node] = 1; if (a.path.length) vis[a.path[0]] = 1; } // 間諜情報: their troops are visible everywhere
 }
 const sx = x => ox + x * z, sy = y => oy + y * z;
 // shells arcing between provinces, and aircraft flying their missions
@@ -3611,6 +3693,11 @@ function warBtns(id) { // declare war / negotiate straight from the map
   return `<button class="btn red" data-act="war" data-id="${id}" ${me().master >= 0 ? 'disabled' : ''}>宣戰</button>`;
 }
 function unitSummary(a) { const c = {}; a.u.forEach(u => { c[u.t] = (c[u.t] || 0) + 1; }); return Object.keys(c).map(t => E.UT[t].name + ' ' + c[t]).join('、'); }
+function intelTxt(id) { // what your spies report about nation id
+  const N = S.nations[id], M = S.map, q = {}; for (const p of E.provsOf(S, id)) for (const it of S.prov[p].q) { const nm2 = it.k === 'u' ? E.UT[it.t].name : (E.BLD[it.t] ? E.BLD[it.t].name : it.t); q[nm2] = (q[nm2] || 0) + 1; }
+  const gens = E.gensOf(S, id);
+  return `<div class="force"><b>間諜情報</b>（有效到第 ${E.intelUntil(S, S.player, id)} 天）<small>金 ${Math.round(N.money)} · 鋼 ${Math.round(N.steel)} · 油 ${Math.round(N.oil)} · 人力 ${Math.round(N.mp)} · 反間 ${E.ciLevel(S, id)} 級</small><small>生產中：${Object.keys(q).map(k => `${esc(k)} ×${q[k]}`).join('、') || '沒有'}</small><small>將領：${gens.map(g => `${esc(g.name)}「${esc(g.nick)}」Lv${g.lvl || 0}`).join('、') || '沒有'}</small></div>`;
+}
 function paneNation(id) {
   const N = S.nations[id]; if (!N || !N.alive) { sel = null; return paneSel(); }
   const me2 = id === S.player, [rl, cls] = me2 ? ['你', 'ally'] : relName(id), M = S.map, provs = E.provsOf(S, id), wars = E.warsOf(S, id);
@@ -3622,7 +3709,7 @@ function paneNation(id) {
   <p class="sub">${wars.length ? '交戰中：' + wars.map(e => nlink(e)).join('、') : '目前沒有交戰'}</p>
   <p class="hint" style="font-size:12.5px">地圖上黃框是它的全部領土，黃色外框的方塊是它的部隊。</p>
   ${!me2 && E.hasNap(S, S.player, id) ? `<p class="sub">與你簽有互不侵犯條約，到第 ${E.napUntil(S, S.player, id)} 天</p>` : ''}
-  ${me2 ? '' : forceTxt(id)}
+  ${me2 ? '' : forceTxt(id)}${!me2 && E.hasIntel(S, S.player, id) ? intelTxt(id) : ''}
   <div class="btns">${me2 ? '' : warBtns(id) + (!E.atWar(S, S.player, id) && !E.friendly(S, S.player, id) && !E.hasNap(S, S.player, id) ? `<button class="btn" data-act="nap" data-id="${id}">提議互不侵犯</button>` : '')}<button class="btn" data-act="gocap" data-id="${id}">看首都</button>${me2 ? '' : `<button class="btn" data-act="todip">外交</button>`}</div>
   <div class="sec">部隊（${armies.length} 支 · ${armies.reduce((v, a) => v + a.u.length, 0)} 個單位${wings.length ? ' · 飛機 ' + wings.length + ' 中隊' : ''}）</div>`;
   h += seen.sort((a, b) => E.armyStr(b) - E.armyStr(a)).map(a => `<div class="arow"><span class="dot" style="background:${N.color}"></span><div class="gr"><b>${a.navy ? '艦隊' : '第 ' + a.id + ' 軍'}</b> · <a class="nl" data-act="goto" data-id="${a.node < M.P ? a.node : a.node}">${esc(M.nodes[a.node].name)}</a><small>${esc(unitSummary(a))} · 戰力 ${Math.round(E.armyStr(a))}${a.path.length ? ' · 前往 ' + esc(M.nodes[a.path[a.path.length - 1]].name) : ''}${E.inBattle(S, a) ? ' · <span class="badc">交戰中</span>' : ''}</small></div><button class="btn" data-act="pick" data-id="${a.id}">選取</button></div>`).join('');
@@ -3844,13 +3931,13 @@ function paneDip() {
   const others = E.alive(S).filter(n => n.id !== S.player).sort((a, b) => S.pm ? ((gk(a) > gk(b)) - (gk(a) < gk(b)) || E.vpOf(S, b.id) - E.vpOf(S, a.id)) : E.vpOf(S, b.id) - E.vpOf(S, a.id));
   const myP = E.power(S, S.player, false) || 1;
   let lastG = '';
-  return `<p class="sub">${E.noParty(S) ? '宣戰會讓穩定度 −2。同盟成員不能互相宣戰，可以「談條件」用金錢、物資交換土地。不同同盟的軍隊不能通過彼此領土，除非簽了開放通行條約；簽了共同抵抗條約的一方被攻擊時，另一方會自動對攻擊者宣戰。條約效期 ' + E.TREATY_DAYS + ' 天。' : S.pm ? '宣戰會讓穩定度 −2；只有退黨後攻擊原本同黨的國家才算無正當理由宣戰，穩定度 −8。同黨、同互助會不能互相宣戰；不同陣營的軍隊不能通過彼此領土。被攻擊時，同黨與盟友會收到求援，自己決定要不要參戰。' : '無正當理由宣戰會讓穩定度 −8。盟友會在你被攻擊時參戰。'}</p>` + others.map(n => {
+  return spyDesk() + `<p class="sub">${E.noParty(S) ? '宣戰會讓穩定度 −2。同盟成員不能互相宣戰，可以「談條件」用金錢、物資交換土地。不同同盟的軍隊不能通過彼此領土，除非簽了開放通行條約；簽了共同抵抗條約的一方被攻擊時，另一方會自動對攻擊者宣戰。條約效期 ' + E.TREATY_DAYS + ' 天。' : S.pm ? '宣戰會讓穩定度 −2；只有退黨後攻擊原本同黨的國家才算無正當理由宣戰，穩定度 −8。同黨、同互助會不能互相宣戰；不同陣營的軍隊不能通過彼此領土。被攻擊時，同黨與盟友會收到求援，自己決定要不要參戰。' : '無正當理由宣戰會讓穩定度 −8。盟友會在你被攻擊時參戰。'}</p>` + others.map(n => {
     let head = ''; if (S.pm) { const g = E.groupOf(S, n.id); if (g !== lastG) { lastG = g; head = `<div class="sec">${esc(g[0] === 'n' ? '無黨籍' : E.groupName(S, g))}</div>`; } }
     const [rl, cls] = relName(n.id), war = E.atWar(S, S.player, n.id), ally = E.friendly(S, S.player, n.id), ratio = E.power(S, n.id, false) / myP;
     const pup = n.master >= 0 ? `（${esc(S.nations[n.master].name)}的傀儡）` : '';
     const opp = S.pm && E.opposed(S, S.player, n.id);
     return head + `<div class="row"><span class="dot" style="background:${n.color}"></span><div class="gr"><b>${nlink(n.id)}</b> <span class="chip ${cls}">${rl}</span><small>${S.pm && n.leader ? '首領 ' + esc(n.leader) + ' · ' : ''}${E.PERS[n.pers] || ''} · 勝利點數 ${E.vpOf(S, n.id)} · 軍力約你的 ${ratio.toFixed(1)} 倍 · 穩定 ${Math.round(n.stab)}${pup}${n.rebelOf >= 0 ? ' · 新興國家' : ''}</small>
-    <div class="btns" style="margin:6px 0 0">${war ? `<button class="btn pri" data-act="neg" data-id="${n.id}">談判停戰</button>` : ally ? `${E.noParty(S) && E.sameBloc(S, S.player, n.id) ? `<button class="btn pri" data-act="trade" data-id="${n.id}">談條件</button>` : ''}<button class="btn" data-act="hlpT" data-id="${n.id}">請求派兵</button><button class="btn" data-act="hlpJ" data-id="${n.id}" ${E.warsOf(S, S.player).length ? '' : 'disabled'}>請求參戰</button>` : `<button class="btn red" data-act="war" data-id="${n.id}" ${me().master >= 0 ? 'disabled' : ''}>宣戰</button><button class="btn" data-act="ally" data-id="${n.id}">${opp ? '提議結盟（違反黨規）' : '提議結盟'}</button>${E.hasNap(S, S.player, n.id) ? `<button class="btn" disabled>條約到第 ${E.napUntil(S, S.player, n.id)} 天</button>` : `<button class="btn" data-act="nap" data-id="${n.id}">提議互不侵犯</button>`}${E.noParty(S) ? ['def', 'pass'].map(k => { const u2 = E.treatyUntil(S, k, S.player, n.id); return u2 ? `<button class="btn" data-act="trx" data-t="${k}" data-id="${n.id}">終止${E.TREATY[k]}（到第 ${u2} 天）</button>` : `<button class="btn" data-act="tr" data-t="${k}" data-id="${n.id}">提議${E.TREATY[k]}</button>`; }).join('') : ''}`}<button class="btn" data-act="gocap" data-id="${n.id}">看首都</button></div></div></div>`;
+    <div class="btns" style="margin:6px 0 0">${war ? `<button class="btn pri" data-act="neg" data-id="${n.id}">談判停戰</button>` : ally ? `${E.noParty(S) && E.sameBloc(S, S.player, n.id) ? `<button class="btn pri" data-act="trade" data-id="${n.id}">談條件</button>` : ''}<button class="btn" data-act="hlpT" data-id="${n.id}">請求派兵</button><button class="btn" data-act="hlpJ" data-id="${n.id}" ${E.warsOf(S, S.player).length ? '' : 'disabled'}>請求參戰</button>` : `<button class="btn red" data-act="war" data-id="${n.id}" ${me().master >= 0 ? 'disabled' : ''}>宣戰</button><button class="btn" data-act="ally" data-id="${n.id}">${opp ? '提議結盟（違反黨規）' : '提議結盟'}</button>${E.hasNap(S, S.player, n.id) ? `<button class="btn" disabled>條約到第 ${E.napUntil(S, S.player, n.id)} 天</button>` : `<button class="btn" data-act="nap" data-id="${n.id}">提議互不侵犯</button>`}${E.noParty(S) ? ['def', 'pass'].map(k => { const u2 = E.treatyUntil(S, k, S.player, n.id); return u2 ? `<button class="btn" data-act="trx" data-t="${k}" data-id="${n.id}">終止${E.TREATY[k]}（到第 ${u2} 天）</button>` : `<button class="btn" data-act="tr" data-t="${k}" data-id="${n.id}">提議${E.TREATY[k]}</button>`; }).join('') : ''}`}<button class="btn" data-act="spy" data-id="${n.id}">派間諜${E.hasIntel(S, S.player, n.id) ? '（有情報）' : ''}</button><button class="btn" data-act="gocap" data-id="${n.id}">看首都</button></div></div></div>`;
   }).join('');
 }
 let uiVs = -1;
@@ -3965,6 +4052,9 @@ $('pane').onclick = e => {
   else if (act === 'tr') { const r = E.proposeTreaty(S, S.player, id, b.dataset.t); toast(r.msg); }
   else if (act === 'trx') { const err = E.cancelTreaty(S, S.player, id, b.dataset.t); toast(err || '條約已終止'); }
   else if (act === 'trade') { tradeT = null; tradeModal(id); return; }
+  else if (act === 'spy') { spyT = null; spyModal(id); return; }
+  else if (act === 'ciup') { const e2 = E.buyCI(S, S.player); toast(e2 || '反間等級提高了'); }
+  else if (act === 'cidn') { const e2 = E.dropCI(S, S.player); toast(e2 || '反間縮編一級'); }
   else if (act === 'barfront') { const err = E.barFront(S, S.player, id); toast(err || `開始架拒馬（${E.BAR_BUILD_H} 小時）`); }
   else if (act === 'bar' && a) { const err = E.buildBar(S, a, +b.dataset.v); toast(err || `開始架拒馬（${E.BAR_BUILD_H} 小時，部隊要留在這個里）`); }
   else if (act === 'barpick' && a) { const err = E.pickBar(S, a); toast(err || '拒馬收起來了，可以帶到別處再架'); }
@@ -3985,6 +4075,36 @@ $('pane').onclick = e => {
   renderPane(true); renderHud();
 };
 let negT = null;
+function spyDesk() { // counter-intelligence and the missions under way
+  const N = me(), lv = N.ci || 0, ops = E.spyOps(S, S.player);
+  return `<div class="sec">間諜與反間</div><p class="sub">反間等級 <b>${lv}</b>／3${lv ? `（每天金 ${(E.CI_UPK * lv).toFixed(1)}）：對方間諜成功率 −${lv * 12}%、更容易被抓` : '：沒有反間，對方間諜比較容易得手'}。同時最多派 ${E.SPY_MAX} 個間諜任務；間諜被抓會傷感情，對方可能因此宣戰。</p>
+  <div class="btns"><button class="btn" data-act="ciup" ${lv >= 3 ? 'disabled' : ''}>${lv >= 3 ? '反間已滿級' : `加強反間（金 ${E.CI_COST[lv]}）`}</button>${lv ? '<button class="btn" data-act="cidn">縮編反間</button>' : ''}</div>
+  ${ops.length ? `<p class="sub">進行中：${ops.map(o => `對 ${esc(S.nations[o.t].name)}「${E.SPY[o.k].name}」，還要 ${o.d} 天`).join('；')}</p>` : ''}`;
+}
+let spyT = null;
+function spyModal(id) { // choose a mission against nation id
+  if (!spyT || spyT.id !== id) spyT = { id, k: 'intel', x: -1 };
+  const t = spyT, N = S.nations[id], M = S.map, K = E.SPY[t.k];
+  if (!N || !N.alive) { spyT = null; closeModal(); return; }
+  const kinds = Object.keys(E.SPY).filter(k => !E.SPY[k].rs || M.rs);
+  if (K.prov && !(t.x >= 0 && S.prov[t.x] && S.prov[t.x].o === id)) t.x = -1;
+  if (K.gen && !E.gensOf(S, id).some(g => g.id === t.x)) t.x = -1;
+  const provs = E.provsOf(S, id).sort((a, b) => (S.prov[b].c === S.player) - (S.prov[a].c === S.player) || M.nodes[b].vp - M.nodes[a].vp).slice(0, 14), gens = E.gensOf(S, id);
+  const pick = K.prov ? (provs.length ? `<div class="chips">${provs.map(p => `<button class="chip tog ${t.x === p ? 'on' : ''}" data-m="x" data-p="${p}">${esc(M.nodes[p].name)}${S.prov[p].c === S.player ? '（原本是你的）' : ''}</button>`).join('')}</div>` : '<p class="hint">對方沒有地區。</p>')
+    : K.gen ? (gens.length ? `<div class="chips">${gens.map(g => `<button class="chip tog ${t.x === g.id ? 'on' : ''}" data-m="x" data-p="${g.id}">${esc(g.name)}「${esc(g.nick)}」Lv${g.lvl || 0}</button>`).join('')}</div>` : '<p class="hint">對方沒有將領。</p>') : '';
+  const err = E.spyCheck(S, S.player, id, t.k, t.x), odds = Math.round(E.spyOdds(S, S.player, id, t.k, t.x) * 100);
+  showModal(`<div class="mbox"><h2>對 ${esc(N.name)} 派間諜</h2><p class="sub">對方反間等級 ${E.ciLevel(S, id)}${E.hasIntel(S, S.player, id) ? ` · 你的情報有效到第 ${E.intelUntil(S, S.player, id)} 天` : ''}。任務失敗時間諜可能被抓，對方會知道是你派的。</p>
+  <div class="chips">${kinds.map(k => `<button class="chip tog ${t.k === k ? 'on' : ''}" data-m="k" data-p="${k}">${E.SPY[k].name}</button>`).join('')}</div>
+  <p class="sub"><b>${K.name}</b>：${esc(K.d)}<br>花費金 ${K.cost} · ${K.days} 天後回報 · 成功率約 ${odds}%</p>
+  ${K.prov ? '<div class="sec">目標地區</div>' : K.gen ? '<div class="sec">目標將領</div>' : ''}${pick}
+  ${err ? `<div class="odds r">${esc(err)}</div>` : ''}
+  <div class="btns"><button class="btn pri" data-m="send" ${err ? 'disabled' : ''}>派出間諜</button><button class="btn" data-m="x0">取消</button></div></div>`, (k, b) => {
+    if (k === 'x0') { spyT = null; closeModal(); return; }
+    if (k === 'k') { t.k = b.dataset.p; t.x = -1; spyModal(id); return; }
+    if (k === 'x') { t.x = +b.dataset.p; spyModal(id); return; }
+    if (k === 'send') { const e2 = E.sendSpy(S, S.player, id, t.k, t.x); toast(e2 || `間諜出發了，${K.days} 天後回報`); if (!e2) { spyT = null; closeModal(); renderPane(true); renderHud(); } else spyModal(id); }
+  });
+}
 let tradeT = null;
 function tradeModal(id) { // 同盟談條件: trade money, goods and land with an alliance member
   if (!tradeT || tradeT.id !== id) tradeT = { id, give: { m: 0, s: 0, o: 0, p: 0 }, get: { m: 0, s: 0, o: 0, p: 0 }, gl: [], tl: [] };
