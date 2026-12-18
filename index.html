@@ -81,12 +81,20 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
 #zoom button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:rgba(22,32,27,.88);font-size:15px;font-weight:700}
 #movebar{position:fixed;left:10px;right:10px;z-index:6;background:#efe9dc;color:#16201b;border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.4);font-weight:500}
 #movebar[hidden]{display:none}
+body.newson #toasts{top:186px}
+#news{position:fixed;top:110px;left:50%;right:auto;width:min(92vw,460px);transform:translateX(-50%);z-index:7}#news[hidden]{display:none}#news.in{animation:newsIn .35s ease forwards}@keyframes newsIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translateX(-50%)}}
+#news.good{box-shadow:0 0 0 1px rgba(120,220,140,.5),0 8px 26px rgba(0,0,0,.5)}#news.bad{box-shadow:0 0 0 1px rgba(255,110,100,.55),0 8px 26px rgba(0,0,0,.5)}
+#zSnd.on{color:#ffd34d}
+#overFx{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center;animation:ovIn 3.8s ease forwards}#overFx[hidden]{display:none}
+#overFx b{font:900 88px/1.1 "Noto Serif TC","Noto Serif CJK TC","Source Han Serif TC",serif;letter-spacing:.1em;text-shadow:0 0 30px rgba(0,0,0,.9),0 0 4px #000}#overFx span{margin-top:10px;font-size:15px;color:#f3e9d4;text-shadow:0 1px 6px #000;padding:0 20px}
+#overFx.win b{color:#ffe08a}#overFx.lose b{color:#e9e2d6}#overFx.lose{background:radial-gradient(circle,rgba(0,0,0,.15),rgba(0,0,0,.65))}
+@keyframes ovIn{0%{opacity:0;transform:scale(1.25)}14%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
 #movebar button{margin-left:auto;height:40px;padding:0 14px;white-space:nowrap;flex:none;border-radius:9px;border:0;background:#16201b;color:#efe9dc;font-weight:700}
 </style>
-<div id="toasts"></div>
+<div id="toasts"></div><div id="news" class="nar" hidden></div><div id="overFx" hidden></div>
 <div id="tut" hidden></div>
-<div id="replay" hidden><div class="rp-stage"><canvas id="rpC"></canvas><div id="rpHud"></div><div id="rpStat"></div><div id="rpTick"></div><div id="rpBig" hidden></div><div id="rpCap" hidden></div><div id="rpSiege" hidden></div><div id="rpCard" hidden></div><canvas id="rpMini" width="128" height="178"></canvas><div class="rp-note">戰局回顧・依本局紀錄重現</div><div id="rpFin" hidden></div><div id="rpOpen" hidden></div><div id="rpEnd" hidden></div></div><div class="rp-prog"><div id="rpProg"></div><div id="rpTicks"></div></div><div class="rp-ctl"><button data-r="play">暫停</button><button data-r="1">1×</button><button data-r="2">2×</button><button data-r="4">4×</button><button data-r="again">重播</button><button data-r="end">略過</button></div></div>
-<div id="zoom"><button id="zIn" aria-label="放大">＋</button><button id="zOut" aria-label="縮小">－</button><button id="zFit" aria-label="全圖" style="font-size:12px">全圖</button><button id="zCap" aria-label="回首都" style="font-size:12px">首都</button><button id="zMax" aria-label="全螢幕" style="font-size:11px;line-height:1.1">全螢幕</button></div>
+<div id="replay" hidden><div class="rp-stage"><canvas id="rpC"></canvas><div id="rpHud"></div><div id="rpStat"></div><div id="rpTick"></div><div id="rpBig" hidden></div><div id="rpCap" hidden></div><div id="rpSiege" hidden></div><div id="rpCard" hidden></div><canvas id="rpMini" width="128" height="178"></canvas><div class="rp-note">戰局回顧・依本局紀錄重現</div><div id="rpVigW" hidden><canvas id="rpVig"></canvas><small>模擬情境</small><b id="rpVigT"></b></div><div id="rpNar" class="nar" hidden></div><div id="rpFin" hidden></div><div id="rpOpen" hidden></div><div id="rpEnd" hidden></div></div><div class="rp-prog"><div id="rpProg"></div><div id="rpTicks"></div></div><div class="rp-ctl"><button data-r="play">暫停</button><button data-r="1">1×</button><button data-r="2">2×</button><button data-r="4">4×</button><button data-r="again">重播</button><button data-r="snd">音效開</button><button data-r="end">略過</button></div></div>
+<div id="zoom"><button id="zIn" aria-label="放大">＋</button><button id="zOut" aria-label="縮小">－</button><button id="zFit" aria-label="全圖" style="font-size:12px">全圖</button><button id="zCap" aria-label="回首都" style="font-size:12px">首都</button><button id="zMax" aria-label="全螢幕" style="font-size:11px;line-height:1.1">全螢幕</button><button id="zSnd" aria-label="音效" style="font-size:12px">音效</button></div>
 <div id="movebar" hidden><span id="moveTxt">點選目的地</span><button id="moveCancel">取消</button></div>
 
 <style>
@@ -165,7 +173,7 @@ body.max #hud .r2,body.max #hud .r3{display:none}
 #rpStat{position:absolute;right:12px;top:12px;width:122px;font-size:11px;text-shadow:0 1px 3px #000;pointer-events:none}
 .rs{display:grid;grid-template-columns:1fr auto;align-items:baseline;margin-bottom:5px}.rs span{color:#cfc7b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rs b{font:700 15px "Noto Sans TC",sans-serif;margin-left:4px}.rs b small{font-size:10px;color:#b9b2a4}
 .rs i{grid-column:1/3;display:block;height:3px;background:rgba(255,255,255,.14);margin-top:2px}.rs i em{display:block;height:100%}.rs.me span{color:#fff;font-weight:700}.rs-n{font-size:9.5px;color:#9b9486;text-align:right;letter-spacing:.08em}
-#rpTick{position:absolute;left:0;right:0;top:124px;text-align:center;font-size:12.5px;color:#f3e7cf;text-shadow:0 1px 4px #000;letter-spacing:.06em;pointer-events:none}
+#rpTick{position:absolute;left:0;right:0;top:186px;text-align:center;font-size:12.5px;color:#f3e7cf;text-shadow:0 1px 4px #000;letter-spacing:.06em;pointer-events:none}
 #rpBig{position:absolute;left:7%;top:27%;font:900 96px/1 "Noto Serif TC","Noto Serif CJK TC","Source Han Serif TC",serif;color:#f6efe2;text-shadow:0 0 22px rgba(0,0,0,.85),0 0 3px #000;pointer-events:none;opacity:0}
 #rpBig.in{animation:rpBig 4.3s ease-out forwards}
 @keyframes rpBig{0%{opacity:0;transform:scale(1.3);filter:blur(8px)}14%{opacity:1;transform:scale(1);filter:blur(0)}78%{opacity:1}100%{opacity:0;transform:scale(.97)}}
@@ -191,6 +199,20 @@ body.max #hud .r2,body.max #hud .r3{display:none}
 .rp-prog{position:relative;height:4px;background:#1b2420;border-radius:2px;overflow:hidden}#rpProg{height:100%;background:linear-gradient(90deg,#7d1f26,#c8323a);width:0}
 #rpTicks{position:absolute;inset:0;pointer-events:none}#rpTicks i{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,226,180,.75)}#rpTicks i.sur{background:rgba(160,200,255,.7)}
 #replay [hidden]{display:none!important}
+.nar{position:absolute;left:4%;right:4%;top:118px;z-index:3;display:flex;gap:9px;align-items:flex-start;padding:9px 12px;border-radius:6px;background:rgba(8,12,16,.82);border:1px solid rgba(255,255,255,.12);box-shadow:0 8px 26px rgba(0,0,0,.5);pointer-events:none;font-size:14px;line-height:1.55;color:#f3ecdf;opacity:0}
+.nar.in{animation:narIn .35s ease forwards}.nar.out{animation:narOut .6s ease forwards}@keyframes narIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1}}@keyframes narOut{from{opacity:1}to{opacity:0}}
+.nar i{flex:none;font-style:normal;font-size:11px;font-weight:800;letter-spacing:.08em;padding:3px 7px;border-radius:4px;margin-top:2px}
+.nar.news i{background:#c8323a;color:#fff}.nar.news{border-left:3px solid #c8323a}
+.nar.field i{background:#e08a2e;color:#1b1209}.nar.field i::before{content:'● ';color:#b0170f}.nar.field{border-left:3px solid #e08a2e}
+.nar.hist{background:linear-gradient(120deg,rgba(58,44,28,.92),rgba(30,23,16,.92));border-color:rgba(210,170,110,.45);font-family:"Noto Serif TC","Noto Serif CJK TC","Source Han Serif TC",serif;letter-spacing:.06em}.nar.hist i{background:#d6b06a;color:#2a1e10}
+.nar.fun i{background:#3f9a5a;color:#fff}.nar.fun{border-left:3px solid #3f9a5a}
+#rpVigW{position:absolute;left:4%;right:4%;bottom:118px;height:min(30%,230px);border-radius:6px;overflow:hidden;border:1px solid rgba(255,255,255,.2);box-shadow:0 10px 34px rgba(0,0,0,.7);pointer-events:none;opacity:0;background:#000}
+#rpVigW.in{animation:vigIn ease forwards}@keyframes vigIn{0%{opacity:0;transform:scale(.96)}10%{opacity:1;transform:none}90%{opacity:1}100%{opacity:0}}
+#rpVig{display:block;width:100%;height:100%}#rpVigW::after{content:'';position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.55),transparent 18%,transparent 82%,rgba(0,0,0,.55));pointer-events:none}
+#rpVigW small{position:absolute;left:9px;top:6px;font-size:10px;letter-spacing:.2em;color:rgba(255,255,255,.7);z-index:1}#rpVigW b{position:absolute;right:10px;top:4px;font-size:12px;color:#f6ead2;z-index:1;text-shadow:0 1px 3px #000}
+.rp-pick{display:flex;gap:10px;margin-top:22px;pointer-events:auto}.rp-pick button{min-width:128px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#f3e9d4;font-weight:800;font-size:15px;display:flex;flex-direction:column;gap:3px;align-items:center}.rp-pick button small{font-size:10.5px;font-weight:400;color:#cfc4ae;letter-spacing:0}
+.rp-pick button:last-child{background:#c8323a;border-color:#c8323a}.rp-auto{margin-top:10px;font-size:11px;color:#9c9484;letter-spacing:.05em}
+#rpOpen.choose{pointer-events:auto;animation:none;opacity:1}#rpOpen.out{animation:rpOut 1.7s ease forwards}@keyframes rpOut{0%{opacity:1}60%{opacity:1}100%{opacity:0}}
 #rpOpen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(4,8,12,.78),rgba(3,6,10,.94));text-align:center;pointer-events:none;opacity:0}
 #rpOpen.in{animation:rpOpen 2.6s ease forwards}@keyframes rpOpen{0%{opacity:0;letter-spacing:.3em}18%{opacity:1;letter-spacing:.12em}78%{opacity:1}100%{opacity:0}}
 #rpOpen small{font-size:11px;letter-spacing:.4em;color:#b9b2a4}#rpOpen b{font:900 40px/1.25 "Noto Serif TC","Noto Serif CJK TC","Source Han Serif TC",serif;color:#f3e9d4;margin:8px 0 6px;text-shadow:0 0 24px rgba(0,0,0,.9)}
@@ -2206,11 +2228,12 @@ function recEndBattles(s, all) {
     const def = b.def >= 0 && ids.includes(b.def) ? b.def : ids.sort((x, y) => b.own[y] - b.own[x])[0];
     const att = ids.filter(x => x !== def).sort((x, y) => b.own[y] - b.own[x])[0];
     if (att === undefined) continue;
-    R.bat.push({ d: b.d, e: day(s), n: b.n, a: att, b: def, an: s.nations[att].name, bn: s.nations[def].name, lost: b.lost, cap: land && holder !== b.def && holder === att });
+    const rb = { d: b.d, e: day(s), n: b.n, a: att, b: def, an: s.nations[att].name, bn: s.nations[def].name, lost: b.lost, cap: land && holder !== b.def && holder === att }; R.bat.push(rb);
+    R.nb = (R.nb || 0) + 1; R.newB = (R.newB || []).concat([rb]).slice(-8); // for the live commentary
   }
   if (R.bat.length > 80) { R.bat.sort((x, y) => y.lost - x.lost); R.bat.length = 60; }
 }
-function recEvent(s, e) { if (s.tut) return; const R = recInit(s); e.d = day(s); R.ev.push(e); if (R.ev.length > 300) R.ev.shift(); }
+function recEvent(s, e) { if (s.tut) return; const R = recInit(s); e.d = day(s); R.ev.push(e); if (R.ev.length > 300) R.ev.shift(); R.ne = (R.ne || 0) + 1; }
 /* ---------------- long-range fire: artillery, gunboats and battleships support a battle being fought in the next province ---------------- */
 const RANGED = { art: 0.6, gb: 0.75, bb: 0.6 }, K_RNG = 0.1;
 function rangedFire(s, dmg, groups) {
@@ -3046,7 +3069,237 @@ if (typeof module !== 'undefined') module.exports = ENG;
 
 </script>
 <script>
-const GAME_VER = {"v": "1.39", "date": "2026/12/18", "notes": ["將領與首領改用一般的臺灣人名（舊存檔載入時也會自動改名）"]};
+/* ================= 特效・音效・戰地解說 =================
+   Shared by the live map and the end-of-game replay.
+   SND: synthesized sounds (no files), FXL: particle layer anchored to map coordinates,
+   NAR: commentary lines in four rotating voices, VIG: drawn close-up scenes of a battle. */
+
+/* ---------- sound: everything is synthesized with WebAudio ---------- */
+const SND = (() => {
+  let ac = null, out = null, noise = null, on = true; const last = {};
+  try { on = localStorage.getItem('tieji-sound') !== '0'; } catch (e) {}
+  function ctx() {
+    if (!on) return null;
+    if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ac = new A();
+      const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; out = ac.createGain(); out.gain.value = 0.5; out.connect(comp); comp.connect(ac.destination);
+      noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    if (ac.state === 'suspended') ac.resume(); return ac;
+  }
+  const ok = (k, ms) => { const t = performance.now(); if (last[k] && t - last[k] < ms) return false; last[k] = t; return true; };
+  function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
+  function noiseHit(t, dur, freq, q, peak, type = 'lowpass') { const s = ac.createBufferSource(); s.buffer = noise; s.playbackRate.value = 0.7 + Math.random() * 0.6; const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = ac.createGain(); env(g, t, 0.005, peak, dur); s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random() * 1.2); s.stop(t + dur + 0.1); return f; }
+  function tone(t, f0, f1, dur, peak, type = 'sine', a = 0.01) { const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur); const g = ac.createGain(); env(g, t, a, peak, dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + a + dur + 0.05); }
+  return {
+    get on() { return on; },
+    set(v) { on = !!v; try { localStorage.setItem('tieji-sound', on ? '1' : '0'); } catch (e) {} if (on) ctx(); else if (ac) ac.suspend(); },
+    unlock() { if (on) ctx(); },
+    boom(v = 1, far = 0) { // an explosion: a filtered noise burst over a falling thump
+      if (!ctx() || !ok('boom', 70)) return; const t = ac.currentTime + 0.01, k = Math.max(0.15, Math.min(1, v)) * (1 - far * 0.7);
+      const f = noiseHit(t, 0.9 + v * 0.6, 900 - far * 500, 0.7, 0.9 * k); f.frequency.exponentialRampToValueAtTime(120, t + 0.8);
+      tone(t, 110, 32, 0.7 + v * 0.3, 0.8 * k); },
+    shot(far = 0) { // a gun firing
+      if (!ctx() || !ok('shot', 90)) return; const t = ac.currentTime + 0.005, k = 1 - far * 0.7; noiseHit(t, 0.18, 2400, 0.9, 0.45 * k, 'bandpass'); tone(t, 160, 60, 0.22, 0.5 * k); },
+    whistle() { if (!ctx() || !ok('whistle', 500)) return; const t = ac.currentTime + 0.01; tone(t, 1500 + Math.random() * 300, 420, 0.75, 0.07, 'sine', 0.05); },
+    drum(n = 3) { // slow war drum
+      if (!ctx() || !ok('drum', 400)) return; const t = ac.currentTime + 0.02; for (let i = 0; i < n; i++) { tone(t + i * 0.42, 90, 48, 0.5, 0.75); noiseHit(t + i * 0.42, 0.12, 300, 1, 0.25); } },
+    gong() { // a captured town: a low bell
+      if (!ctx() || !ok('gong', 600)) return; const t = ac.currentTime + 0.02; for (const [f, p] of [[196, 0.28], [294.4, 0.14], [392.9, 0.1], [523, 0.06]]) tone(t, f, f * 0.995, 2.2, p, 'sine', 0.005); },
+    fanfare() { // victory: brass arpeggio and a held chord
+      if (!ctx() || !ok('fan', 2000)) return; const t = ac.currentTime + 0.05;
+      const note = (f, s, d, p = 0.16) => { for (const det of [-4, 4]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, t + s); lp.frequency.linearRampToValueAtTime(2600, t + s + 0.15); const g = ac.createGain(); env(g, t + s, 0.04, p, d); o.connect(lp); lp.connect(g); g.connect(out); o.start(t + s); o.stop(t + s + d + 0.1); } };
+      note(392, 0, 0.22); note(392, 0.24, 0.12); note(523.3, 0.4, 0.3); note(659.3, 0.75, 0.3); note(784, 1.1, 1.6, 0.18); note(523.3, 1.1, 1.6, 0.12); note(659.3, 1.1, 1.6, 0.1);
+      for (let i = 0; i < 3; i++) { tone(t + 1.1 + i * 0.12, 120, 50, 0.4, 0.6); } },
+    dirge() { // defeat: a low minor chord and distant drums
+      if (!ctx() || !ok('dirge', 2000)) return; const t = ac.currentTime + 0.05;
+      for (const f of [110, 130.8, 164.8]) { const o = ac.createOscillator(); o.type = 'triangle'; o.frequency.value = f; const g = ac.createGain(); env(g, t, 0.6, 0.12, 2.8); o.connect(g); g.connect(out); o.start(t); o.stop(t + 3.6); }
+      for (let i = 0; i < 3; i++) tone(t + 0.4 + i * 0.9, 70, 40, 0.8, 0.55); },
+    tick() { if (!ctx() || !ok('tick', 45)) return; const t = ac.currentTime; noiseHit(t, 0.02, 3800, 2, 0.04, 'bandpass'); },
+  };
+})();
+['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => SND.unlock(), { once: true, capture: true }));
+
+/* ---------- particle layer: positions in map units, sizes in screen pixels ---------- */
+class FXL {
+  constructor() { this.p = []; this.sh = 0; }
+  get busy() { return this.p.length > 0; }
+  add(q) { if (this.p.length < 520) this.p.push(q); }
+  // wx, wy: map point; s: size in css px
+  boom(wx, wy, s = 1, col) {
+    const T = performance.now(), c = col || '255,170,70';
+    this.add({ k: 'flash', wx, wy, t: T, life: 260, r: 34 * s });
+    this.add({ k: 'ring', wx, wy, t: T, life: 520, r: 42 * s });
+    this.add({ k: 'fire', wx, wy, t: T, life: 650, r: 16 * s, c });
+    this.add({ k: 'scorch', wx, wy, t: T, life: 5200, r: 9 * s });
+    const n = Math.round(10 + 10 * s); for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = (60 + Math.random() * 170) * s; this.add({ k: 'spark', wx, wy, dx: 0, dy: 0, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60 * s, t: T, life: 380 + Math.random() * 420, r: 1.2 + Math.random() * 1.4 }); }
+    for (let i = 0; i < 5 + 3 * s; i++) { const a = Math.random() * Math.PI * 2, v = (8 + Math.random() * 22) * s; this.add({ k: 'smoke', wx, wy, dx: Math.cos(a) * 6 * s, dy: Math.sin(a) * 4 * s, vx: Math.cos(a) * v, vy: -14 - Math.random() * 18, t: T + Math.random() * 160, life: 1600 + Math.random() * 1400, r: (7 + Math.random() * 7) * s }); }
+    this.sh = Math.min(9, this.sh + 2.2 * s);
+  }
+  // a shell flying from map point A to B; it explodes on landing
+  shell(ax, ay, bx, by, s = 1, onLand) { const T = performance.now(), d = Math.hypot(bx - ax, by - ay); this.add({ k: 'muzzle', wx: ax, wy: ay, t: T, life: 170, r: 10 * s }); this.add({ k: 'shell', ax, ay, bx, by, t: T, life: 650 + Math.min(900, d * 18), h: 30 + Math.min(70, d * 4), s, onLand }); }
+  firework(wx, wy, col, s = 1) { const T = performance.now(), n = 46; this.add({ k: 'flash', wx, wy, t: T, life: 240, r: 26 * s, c: col });
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + Math.random() * 0.1, v = (110 + Math.random() * 60) * s; this.add({ k: 'star', wx, wy, dx: 0, dy: 0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: T, life: 1300 + Math.random() * 500, r: 1.8, c: col }); } }
+  flag(wx, wy, col) { this.add({ k: 'flag', wx, wy, t: performance.now(), life: 2600, c: col }); }
+  ash(W, H) { const T = performance.now(); for (let i = 0; i < 3; i++) this.add({ k: 'ash', sx: Math.random() * W, sy: -10, vx: (Math.random() - 0.5) * 12, vy: 18 + Math.random() * 22, t: T, life: 7000, r: 1 + Math.random() * 1.6 }); }
+  shake(now) { if (this.sh < 0.05) return [0, 0]; const a = this.sh; return [Math.sin(now / 23) * a, Math.cos(now / 31) * a * 0.8]; }
+  // X, Y: map → screen (device px); dp: device pixel ratio
+  draw(g, X, Y, dp, now, dt) {
+    this.sh *= Math.exp(-dt / 160); const keep = [];
+    g.save();
+    for (const q of this.p) {
+      const age = now - q.t; if (age < 0) { keep.push(q); continue; } if (age > q.life) { if (q.k === 'shell' && q.onLand) q.onLand(q); continue; } keep.push(q);
+      const f = age / q.life, a = 1 - f;
+      if (q.k === 'shell') { const e = f, x = X(q.ax + (q.bx - q.ax) * e), y = Y(q.ay + (q.by - q.ay) * e) - Math.sin(e * Math.PI) * q.h * dp, x0 = X(q.ax + (q.bx - q.ax) * Math.max(0, e - 0.08)), y0 = Y(q.ay + (q.by - q.ay) * Math.max(0, e - 0.08)) - Math.sin(Math.max(0, e - 0.08) * Math.PI) * q.h * dp;
+        g.globalCompositeOperation = 'lighter'; const lg = g.createLinearGradient(x0, y0, x, y); lg.addColorStop(0, 'rgba(255,190,90,0)'); lg.addColorStop(1, 'rgba(255,240,200,.95)'); g.strokeStyle = lg; g.lineWidth = 2.2 * dp; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x, y); g.stroke();
+        g.fillStyle = '#fff6dc'; g.beginPath(); g.arc(x, y, 1.8 * dp, 0, 7); g.fill(); continue; }
+      if (q.k === 'ash') { q.sx += q.vx * dt / 1000; q.sy += q.vy * dt / 1000; g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgba(200,195,185,${0.55 * Math.min(1, a * 3)})`; g.beginPath(); g.arc(q.sx * dp, q.sy * dp, q.r * dp, 0, 7); g.fill(); continue; }
+      if (q.vx !== undefined) { q.dx += q.vx * dt / 1000; q.dy += q.vy * dt / 1000; if (q.k === 'spark' || q.k === 'star') { q.vy += (q.k === 'star' ? 60 : 260) * dt / 1000; q.vx *= 0.985; q.vy *= 0.985; } else { q.vx *= 0.97; q.vy *= 0.985; } }
+      const x = X(q.wx) + (q.dx || 0) * dp, y = Y(q.wy) + (q.dy || 0) * dp, r = q.r * dp;
+      if (q.k === 'flash') { g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(x, y, 0, x, y, r * (0.6 + f)); gr.addColorStop(0, `rgba(255,255,240,${a})`); gr.addColorStop(0.4, `rgba(${q.c || '255,200,120'},${0.6 * a})`); gr.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = gr; g.fillRect(x - r * 1.6, y - r * 1.6, r * 3.2, r * 3.2); }
+      else if (q.k === 'muzzle') { g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(255,250,220,${a})`); gr.addColorStop(1, 'rgba(255,160,60,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+      else if (q.k === 'fire') { g.globalCompositeOperation = 'lighter'; const rr = r * (0.7 + f * 1.4), gr = g.createRadialGradient(x, y - f * 8 * dp, 0, x, y - f * 8 * dp, rr); gr.addColorStop(0, `rgba(255,236,170,${0.9 * a})`); gr.addColorStop(0.45, `rgba(${q.c},${0.7 * a})`); gr.addColorStop(1, 'rgba(120,30,10,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr - f * 8 * dp, rr * 2, rr * 2); }
+      else if (q.k === 'ring') { g.globalCompositeOperation = 'source-over'; g.strokeStyle = `rgba(255,235,200,${0.55 * a * a})`; g.lineWidth = 2 * dp * a; g.beginPath(); g.arc(x, y, r * (0.25 + f), 0, 7); g.stroke(); }
+      else if (q.k === 'scorch') { g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgba(20,12,8,${0.35 * Math.min(1, a * 2)})`; g.beginPath(); g.ellipse(x, y, r, r * 0.6, 0, 0, 7); g.fill(); }
+      else if (q.k === 'spark') { g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,${180 + 60 * a | 0},90,${a})`; g.beginPath(); g.arc(x, y, r * dp * 0.8, 0, 7); g.fill(); }
+      else if (q.k === 'star') { g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(${q.c},${a})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = `rgba(255,255,255,${0.7 * a})`; g.beginPath(); g.arc(x, y, r * 0.45, 0, 7); g.fill(); }
+      else if (q.k === 'smoke') { g.globalCompositeOperation = 'source-over'; const rr = r * (0.6 + f * 1.6), al = 0.32 * Math.min(1, f * 6) * a; const gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, `rgba(70,64,58,${al})`); gr.addColorStop(1, 'rgba(60,56,50,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+      else if (q.k === 'flag') { g.globalCompositeOperation = 'source-over'; const up = Math.min(1, f * 3), pole = 22 * dp, fy = y - pole * up, al = Math.min(1, a * 4);
+        g.globalAlpha = al; g.strokeStyle = '#efe6d2'; g.lineWidth = 1.6 * dp; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - pole); g.stroke();
+        const wv = Math.sin(now / 120) * 2 * dp; g.fillStyle = `rgb(${q.c})`; g.beginPath(); g.moveTo(x, fy); g.quadraticCurveTo(x + 8 * dp, fy - 2 * dp + wv, x + 15 * dp, fy + wv * 0.5); g.lineTo(x + 15 * dp, fy + 9 * dp + wv * 0.5); g.quadraticCurveTo(x + 8 * dp, fy + 7 * dp + wv, x, fy + 9 * dp); g.closePath(); g.fill(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 0.8 * dp; g.stroke(); g.globalAlpha = 1; }
+    }
+    g.restore(); this.p = keep;
+  }
+}
+
+/* ---------- commentary: four voices take turns ---------- */
+const NAR = (() => {
+  const ST = [{ k: 'news', tag: '快訊' }, { k: 'field', tag: '前線連線' }, { k: 'hist', tag: '史筆' }, { k: 'fun', tag: '場邊講評' }];
+  const pick = (arr, seed) => arr[Math.abs(seed | 0) % arr.length];
+  const CN = n => n <= 10 ? '零一二三四五六七八九十'[n] : n < 20 ? '十' + '零一二三四五六七八九'[n - 10].replace('零', '') : String(n);
+  const yearTx = d => `第${CN(Math.floor((d - 1) / 150) + 1)}年`, seasonTx = d => ['春', '夏', '秋', '冬'][Math.min(3, Math.floor(((d - 1) % 150) / 37.5))];
+  const short = n => (n || '').replace(/^無黨籍・/, '');
+  function battle(si, b, place, kind) { // b: { an, bn, lost, d, e, cap }, kind: sea | siege | street | field | city
+    const st = ST[si % 4], an = short(b.an), bn = short(b.bn), days = Math.max(1, b.e - b.d), L = b.lost, sd = b.d * 7 + L, Y = yearTx(b.d), S2 = seasonTx(b.d);
+    const sea = kind === 'sea', cap = b.cap, long = days >= 5;
+    const T = {
+      news: sea ? [`快訊！${place}爆發海戰，${an}與${bn}的艦隊正面交火，雙方折損 ${L} 個單位。`, `最新消息，${an}艦隊在${place}攔截${bn}，海面上火光不斷。`]
+        : cap ? [`快訊！${an}部隊攻破${place}，${bn}守軍撤出，${place}正式易主。`, `插播一則重要新聞：${place}失守！${an}的旗幟已經升起，雙方共折損 ${L} 個單位。`]
+        : [`最新消息，${an}猛攻${place}${days > 1 ? ' ' + days + ' 天' : ''}，${bn}守軍頂住了。`, `快訊，${bn}在${place}擋下${an}的攻勢，前線暫時穩住。`],
+      field: sea ? [`我現在在${place}外海的船上，砲聲震得甲板都在抖，${an}的艦隊還在逼近。`, `這裡是${place}海域，水柱一根接一根，我們只能先躲進船艙。`]
+        : kind === 'street' ? [`我在${place}的巷子裡，子彈從頭上飛過，${an}正一條街一條街往前推。`, `這裡是${place}，拒馬後面是${bn}的人，轉角就是${an}，大家都壓低身子。`]
+        : cap ? [`我現在在${place}前線，砲聲停了，街上插的已經是${an}的旗子。`, `${place}剛剛淪陷，${bn}的部隊正往後撤，現場一片煙霧。`]
+        : long ? [`圍城第 ${days} 天，${place}城裡的補給越來越少，但${bn}還沒有打算投降。`, `這裡是${place}，${an}已經圍了 ${days} 天，砲擊從清晨就沒停過。`]
+        : [`這裡是${place}，${bn}的弟兄們還守在陣地裡，對面${an}一波接一波地衝。`, `我在${place}前線，雙方剛交火結束，${bn}守住了。`],
+      hist: sea ? [`${Y}${S2}，${an}與${bn}戰於${place}，舟師相接，死傷${L}。`]
+        : cap ? [`${Y}${S2}，${an}伐${bn}，戰於${place}，${bn}師敗績，${place}遂陷。`, `${Y}${S2}，${an}拔${place}，${bn}退守。`]
+        : [`${Y}${S2}，${an}攻${place}，${bn}堅守${days > 1 ? CN(Math.min(days, 99)) + '日' : ''}，${an}不克而還。`, `${Y}${S2}，${an}犯${place}，${bn}拒之。`],
+      fun: sea ? [`兩支艦隊在${place}比誰的砲比較大聲，魚都嚇跑了。`, `${place}的海鷗表示：今天不適合出門。`]
+        : cap ? [`${an}：「借過一下。」${place}：「蛤？」——就這樣換人做了。`, `${place}的里長默默把門牌換成${an}的顏色。`]
+        : [`${an}在${place}門口撞了${days > 1 ? days + ' 天' : '一整天'}的牆，${bn}表示：門有鎖。`, `${bn}守${place}守得像在排隊買限量版，誰都別想插隊。`],
+    };
+    return { tag: st.tag, k: st.k, text: pick(T[st.k], sd) };
+  }
+  function surrender(si, e) { const st = ST[si % 4], an = short(e.an), bn = short(e.bn), sd = e.d;
+    const T = { news: [`快訊！${bn}宣布向${an}投降，勢力版圖再度改寫。`], field: [`${bn}的總部剛升起白旗，${an}的部隊正在接管。`], hist: [`${yearTx(e.d)}${seasonTx(e.d)}，${bn}降於${an}。`], fun: [`${bn}按下了「投降」鍵，${an}收到一份大禮包。`] };
+    return { tag: st.tag, k: st.k, text: pick(T[st.k], sd) }; }
+  function opening(si, mapName, n0, me) { const st = ST[si % 4];
+    const T = { news: `各位觀眾晚安，這裡是戰局回顧特別報導。${n0} 股勢力，誰能笑到最後？`, field: `這裡是${mapName}，空氣裡已經聞得到火藥味。${n0} 股勢力，各自磨刀。`, hist: `${mapName}之亂，始於第一年春，群雄 ${n0} 家並起。`, fun: `今天的參賽者有 ${n0} 組，${me}也在其中，請大家掌聲鼓勵。` };
+    return { tag: st.tag, k: st.k, text: T[st.k] }; }
+  function finale(si, win, me, place) { const st = ST[si % 4];
+    const T = win ? { news: `最新消息：${me}統一${place}，戰事正式結束！`, field: `我現在在${me}的指揮部，大家把帽子丟上天，這場仗打完了。`, hist: `${me}遂定${place}，海內稍安。`, fun: `恭喜${me}！獎品是一整個${place}，請自行搬回家。` }
+      : { news: `本台消息，戰事告一段落，${me}未能撐到最後。`, field: `煙還沒散，${me}的旗子已經收起來了。`, hist: `${me}兵敗，其事遂寢。`, fun: `${me}：「下一局，下一局一定。」` };
+    return { tag: st.tag, k: st.k, text: T[st.k] }; }
+  function capture(si, an, bn, place, seed) { const st = ST[si % 4];
+    const T = { news: [`快訊！${an}攻下${place}。`, `${place}易主，${an}接管了${bn}的據點。`], field: [`我在${place}，${an}的部隊剛進城。`, `${place}的${bn}守軍撤走了，現在是${an}的天下。`], hist: [`${an}取${place}。`], fun: [`${place}換老闆了，新老闆是${an}。`] };
+    return { tag: st.tag, k: st.k, text: pick(T[st.k], seed) }; }
+  return { ST, battle, surrender, opening, finale, capture };
+})();
+// type a commentary line into an element, letter by letter
+function narType(el, line, ms = 30) {
+  if (!el) return; clearInterval(el._ty); el.hidden = false; el.className = 'nar ' + line.k + (el.id === 'news' ? '' : ''); el.innerHTML = `<i>${line.tag}</i><span></span>`; const sp = el.lastChild; let i = 0;
+  el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
+  clearTimeout(el._fade); el._fade = setTimeout(() => el.classList.add('out'), line.text.length * ms + 4200); // fade out once it has been read
+  el._ty = setInterval(() => { i++; sp.textContent = line.text.slice(0, i); if (i % 2 === 0) SND.tick(); if (i >= line.text.length) clearInterval(el._ty); }, ms);
+}
+
+/* ---------- close-up scenes drawn for a battle ---------- */
+const VIG = (() => {
+  const rnd = s => { let h = s >>> 0; return () => ((h = (Math.imul(h, 1664525) + 1013904223) >>> 0) / 4294967296); };
+  function soldier(g, x, y, s, col, run, fire, face = 1) { // a small figure with a rifle
+    const bob = run ? Math.abs(Math.sin(run)) * 2 * s : 0; g.save(); g.translate(x, y - bob); g.scale(face, 1);
+    g.fillStyle = '#121212'; g.beginPath(); g.arc(0, -15 * s, 3.2 * s, 0, 7); g.fill(); g.fillRect(-2.6 * s, -12 * s, 5.2 * s, 8 * s);
+    const lg = run ? Math.sin(run) * 4 * s : 0; g.strokeStyle = '#121212'; g.lineWidth = 2.2 * s; g.beginPath(); g.moveTo(-1 * s, -4 * s); g.lineTo(-1 * s - lg, 3 * s); g.moveTo(1 * s, -4 * s); g.lineTo(1 * s + lg, 3 * s); g.stroke();
+    g.strokeStyle = '#121212'; g.lineWidth = 1.6 * s; g.beginPath(); g.moveTo(-1 * s, -9 * s); g.lineTo(9 * s, -11 * s); g.stroke();
+    g.fillStyle = col; g.fillRect(-2.6 * s, -11 * s, 5.2 * s, 2.2 * s); // armband in the side's colour
+    if (fire) { g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(10 * s, -11 * s, 0, 10 * s, -11 * s, 6 * s); gr.addColorStop(0, 'rgba(255,245,200,1)'); gr.addColorStop(1, 'rgba(255,150,40,0)'); g.fillStyle = gr; g.fillRect(4 * s, -17 * s, 12 * s, 12 * s); g.globalCompositeOperation = 'source-over'; }
+    g.restore(); }
+  function tank(g, x, y, s, col, face = 1, fire) { g.save(); g.translate(x, y); g.scale(face, 1); g.fillStyle = '#151515';
+    g.beginPath(); g.roundRect ? g.roundRect(-16 * s, -6 * s, 32 * s, 8 * s, 4 * s) : g.rect(-16 * s, -6 * s, 32 * s, 8 * s); g.fill(); g.fillRect(-11 * s, -12 * s, 20 * s, 7 * s); g.fillRect(6 * s, -10.5 * s, 16 * s, 2.4 * s); g.fillStyle = col; g.fillRect(-9 * s, -11 * s, 6 * s, 3 * s);
+    if (fire) { g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(23 * s, -9.3 * s, 0, 23 * s, -9.3 * s, 9 * s); gr.addColorStop(0, '#fff6d0'); gr.addColorStop(1, 'rgba(255,140,40,0)'); g.fillStyle = gr; g.fillRect(14 * s, -18 * s, 18 * s, 18 * s); g.globalCompositeOperation = 'source-over'; }
+    g.restore(); }
+  function ship(g, x, y, s, col, face = 1, fire) { g.save(); g.translate(x, y); g.scale(face, 1); g.fillStyle = '#141414';
+    g.beginPath(); g.moveTo(-40 * s, -6 * s); g.lineTo(44 * s, -6 * s); g.lineTo(34 * s, 6 * s); g.lineTo(-34 * s, 6 * s); g.closePath(); g.fill();
+    g.fillRect(-12 * s, -16 * s, 22 * s, 10 * s); g.fillRect(-4 * s, -26 * s, 6 * s, 10 * s); g.fillRect(16 * s, -11 * s, 10 * s, 5 * s); g.fillRect(24 * s, -9.6 * s, 12 * s, 2 * s); g.fillRect(-30 * s, -11 * s, 10 * s, 5 * s);
+    g.fillStyle = col; g.fillRect(-1 * s, -34 * s, 9 * s, 6 * s); g.strokeStyle = '#141414'; g.lineWidth = 1.2 * s; g.beginPath(); g.moveTo(-1 * s, -26 * s); g.lineTo(-1 * s, -35 * s); g.stroke();
+    if (fire) { g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(38 * s, -9 * s, 0, 38 * s, -9 * s, 14 * s); gr.addColorStop(0, '#fff6d0'); gr.addColorStop(0.4, 'rgba(255,170,60,.8)'); gr.addColorStop(1, 'rgba(255,100,30,0)'); g.fillStyle = gr; g.fillRect(24 * s, -23 * s, 28 * s, 28 * s); g.globalCompositeOperation = 'source-over'; }
+    g.restore(); }
+  function sky(g, w, h, top, bot) { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, top); gr.addColorStop(1, bot); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
+  function bursts(g, list, now, w, h) { for (const b of list) { const age = (now - b.t) / b.life; if (age < 0 || age > 1) continue; const a = 1 - age, r = b.r * (0.5 + age * 1.3);
+      g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(b.x, b.y, 0, b.x, b.y, r); gr.addColorStop(0, `rgba(255,245,210,${a})`); gr.addColorStop(0.35, `rgba(255,160,60,${0.8 * a})`); gr.addColorStop(1, 'rgba(200,60,20,0)'); g.fillStyle = gr; g.fillRect(b.x - r, b.y - r, r * 2, r * 2);
+      g.globalCompositeOperation = 'source-over'; const sr = r * (1 + age * 1.6); const sg = g.createRadialGradient(b.x, b.y - age * 30, 0, b.x, b.y - age * 30, sr); sg.addColorStop(0, `rgba(55,50,46,${0.5 * a})`); sg.addColorStop(1, 'rgba(50,46,42,0)'); g.fillStyle = sg; g.fillRect(b.x - sr, b.y - age * 30 - sr, sr * 2, sr * 2); } }
+  // st: per-beat state; o: { kind, ac, dc (css colours), cap, seed }; f: 0..1 through the beat
+  function draw(g, w, h, now, f, st, o) {
+    const R = st.R || (st.R = rnd(o.seed)), s = h / 190;
+    st.b = st.b || []; st.next = st.next || now;
+    const groundY = h * 0.8, win = o.cap ? 1 : 0;
+    if (o.kind === 'sea') {
+      sky(g, w, h, '#1c2433', '#3b3a3c'); g.fillStyle = 'rgba(255,190,120,.18)'; g.fillRect(0, h * 0.38, w, 4 * s);
+      const sea = g.createLinearGradient(0, h * 0.45, 0, h); sea.addColorStop(0, '#16303f'); sea.addColorStop(1, '#0a1820'); g.fillStyle = sea; g.fillRect(0, h * 0.45, w, h);
+      g.strokeStyle = 'rgba(160,200,220,.18)'; g.lineWidth = 1.2 * s; for (let i = 0; i < 14; i++) { const y = h * 0.5 + i * 8 * s, ph = now / 600 + i; g.beginPath(); for (let x = 0; x <= w; x += 12 * s) g.lineTo(x, y + Math.sin(x / (20 * s) + ph) * 1.6 * s); g.stroke(); }
+      const bob = t => Math.sin(now / 700 + t) * 2.5 * s;
+      const fireA = (now % 1300) < 120, fireD = ((now + 600) % 1500) < 120;
+      ship(g, w * (0.18 + f * 0.08), h * 0.6 + bob(0), s * 1.2, o.ac, 1, fireA); ship(g, w * 0.8, h * 0.64 + bob(2), s * 1.1, o.dc, -1, fireD);
+      if (now > st.next) { st.next = now + 260 + R() * 420; const left = R() < 0.55; st.b.push({ x: left ? w * (0.62 + R() * 0.3) : w * (0.1 + R() * 0.3), y: h * (0.6 + R() * 0.12), t: now, life: 900, r: 16 * s, water: 1 }); if (R() < 0.5) SND.boom(0.4, 0.6); }
+      for (const b of st.b) { const age = (now - b.t) / b.life; if (age < 0 || age > 1) continue; const a = 1 - age, hgt = 46 * s * Math.sin(Math.min(1, age * 2.2) * Math.PI / 2) * a; g.fillStyle = `rgba(220,235,240,${0.75 * a})`; g.beginPath(); g.ellipse(b.x, b.y - hgt / 2, 5 * s * (1 + age), hgt / 2 + 1, 0, 0, 7); g.fill(); }
+      st.b = st.b.filter(b => now - b.t < b.life); return; }
+    // land scenes
+    const dusk = ['#2a1f2b', '#6b3b2a'], night = ['#101826', '#2b2f3a'], day = ['#3c5a73', '#b9a27e'];
+    const [t0, t1] = o.kind === 'street' ? night : o.kind === 'city' ? dusk : day; sky(g, w, h, t0, t1);
+    if (o.kind === 'field' || o.kind === 'mountain') {
+      g.fillStyle = o.kind === 'mountain' ? '#3a4150' : '#4a5146'; g.beginPath(); g.moveTo(0, h * 0.55); for (let x = 0; x <= w; x += 20 * s) g.lineTo(x, h * (0.55 - (o.kind === 'mountain' ? 0.25 : 0.08) * Math.abs(Math.sin(x / (w * 0.21) + o.seed)))); g.lineTo(w, h); g.lineTo(0, h); g.fill();
+      g.fillStyle = '#2c3127'; g.beginPath(); g.moveTo(0, h * 0.68); for (let x = 0; x <= w; x += 16 * s) g.lineTo(x, h * (0.68 - 0.05 * Math.sin(x / (w * 0.13) + 1.7))); g.lineTo(w, h); g.lineTo(0, h); g.fill();
+    } else if (o.kind === 'city') {
+      const r2 = rnd(o.seed + 3); g.fillStyle = '#1b1716'; let x = 0; st.bld = st.bld || []; if (!st.bld.length) while (x < w) { const bw = (18 + r2() * 30) * s, bh = (40 + r2() * 90) * s; st.bld.push([x, bw, bh, r2()]); x += bw + 2 * s; }
+      for (const [bx, bw, bh, q] of st.bld) { g.fillStyle = '#1b1716'; g.fillRect(bx, groundY - bh, bw, bh); for (let yy = groundY - bh + 6 * s; yy < groundY - 8 * s; yy += 9 * s) for (let xx = bx + 4 * s; xx < bx + bw - 4 * s; xx += 7 * s) if (((xx * 7 + yy * 3 + q * 100) | 0) % 5 < 2) { g.fillStyle = `rgba(255,${200 + q * 40 | 0},120,${0.45 + 0.3 * Math.sin(now / 900 + xx)})`; g.fillRect(xx, yy, 2.6 * s, 3.4 * s); } }
+    } else { // street: two rows of buildings to a vanishing point, barricades in the middle
+      const vx = w * 0.5, vy = h * 0.42; g.fillStyle = '#16181d'; g.beginPath(); g.moveTo(0, 0); g.lineTo(vx - 30 * s, vy); g.lineTo(vx - 30 * s, groundY * 0.98); g.lineTo(0, h); g.fill(); g.beginPath(); g.moveTo(w, 0); g.lineTo(vx + 30 * s, vy); g.lineTo(vx + 30 * s, groundY * 0.98); g.lineTo(w, h); g.fill();
+      for (let i = 0; i < 9; i++) { const k = i / 9, yl = vy + (h - vy) * k * 0.9; g.fillStyle = `rgba(255,214,140,${0.25 + 0.2 * Math.sin(now / 700 + i)})`; g.fillRect((vx - 30 * s) * (1 - k) * 0.7 + 6 * s, yl - 20 * s * (1 - k * 0.5), 6 * s * (0.4 + k), 8 * s * (0.4 + k)); g.fillRect(w - ((vx - 30 * s) * (1 - k) * 0.7 + 6 * s) - 6 * s * (0.4 + k), yl - 20 * s * (1 - k * 0.5), 6 * s * (0.4 + k), 8 * s * (0.4 + k)); }
+      g.strokeStyle = '#7a6a52'; g.lineWidth = 2.4 * s; for (let i = -1; i <= 1; i++) { const bx = vx + i * 34 * s, by = groundY - 6 * s; g.beginPath(); g.moveTo(bx - 10 * s, by - 10 * s); g.lineTo(bx + 10 * s, by + 6 * s); g.moveTo(bx + 10 * s, by - 10 * s); g.lineTo(bx - 10 * s, by + 6 * s); g.stroke(); }
+    }
+    g.fillStyle = o.kind === 'street' ? '#0f1012' : '#191b16'; g.fillRect(0, groundY, w, h - groundY);
+    // shells and explosions land on the defenders' side; later in the beat they reach the town
+    if (now > st.next) { st.next = now + 200 + R() * 380; st.b.push({ x: w * (0.5 + R() * 0.45), y: groundY - R() * (o.kind === 'city' ? 70 : 20) * s, t: now + 420, life: 900, r: (24 + R() * 22) * s }); st.inc = st.inc || []; st.inc.push({ t: now, x: w * (0.05 + R() * 0.2), tx: st.b[st.b.length - 1].x, ty: st.b[st.b.length - 1].y }); if (R() < 0.45) SND.boom(0.5, 0.5); }
+    (st.inc || []).forEach(q => { const age = (now - q.t) / 420; if (age < 0 || age > 1) return; const x = q.x + (q.tx - q.x) * age, y = h * 0.3 + (q.ty - h * 0.3) * age - Math.sin(age * Math.PI) * 30 * s; g.fillStyle = '#ffe9b0'; g.beginPath(); g.arc(x, y, 1.6 * s, 0, 7); g.fill(); });
+    st.inc = (st.inc || []).filter(q => now - q.t < 500);
+    bursts(g, st.b, now, w, h); st.b = st.b.filter(b => now - b.t < b.life + 500);
+    // attackers advance from the left; if the place falls they reach the far side
+    const adv = Math.min(1, f * 1.25) * (win ? 1 : 0.55), n = 8, fs = s * 1.55;
+    if (o.kind === 'field' || o.kind === 'mountain') tank(g, w * (0.02 + adv * 0.33), groundY + 6 * s, s * 1.9, o.ac, 1, (now % 1700) < 110);
+    for (let i = 0; i < n; i++) { const r3 = rnd(o.seed + i * 13)(), x = w * (0.04 + adv * 0.4) + i * 19 * s - (r3 * 24 * s), y = groundY + 4 * s + (i % 3) * 7 * s; soldier(g, x, y, fs * (0.85 + (i % 3) * 0.12), o.ac, adv < 1 ? now / 110 + i : 0, ((now / 90 + i * 37) | 0) % 23 === 0); }
+    const hold = win ? Math.max(0, 1 - Math.max(0, f - 0.55) * 3) : 1, m = Math.round(5 * hold);
+    for (let i = 0; i < m; i++) { const x = w * 0.88 - i * 20 * s, y = groundY + 4 * s + (i % 2) * 7 * s; g.fillStyle = '#3d362c'; g.fillRect(x - 12 * s, y - 11 * s, 24 * s, 11 * s); g.fillStyle = '#4c4436'; for (let k = 0; k < 3; k++) g.fillRect(x - 12 * s + k * 8 * s, y - 14 * s, 7 * s, 4 * s); soldier(g, x, y - 3 * s, fs, o.dc, 0, ((now / 80 + i * 29) | 0) % 19 === 0, -1); }
+    // tracers
+    g.strokeStyle = 'rgba(255,230,150,.6)'; g.lineWidth = 1.4 * s; for (let i = 0; i < 4; i++) { const p = ((now / 240 + i * 0.29) % 1), x0 = w * (0.12 + adv * 0.4), x1 = w * 0.86, y = groundY - 12 * s - i * 4 * s; g.beginPath(); g.moveTo(x0 + (x1 - x0) * p, y); g.lineTo(x0 + (x1 - x0) * Math.min(1, p + 0.05), y); g.stroke(); }
+    // the flag at the end
+    if (f > 0.72) { const up = Math.min(1, (f - 0.72) * 5), fx = w * (o.kind === 'city' ? 0.7 : 0.82), roof = o.kind === 'city' && st.bld ? st.bld.find(q => q[0] <= fx && fx <= q[0] + q[1]) : null, fy0 = roof ? groundY - roof[2] : groundY - 12 * s, pole = 34 * s, col = win ? o.ac : o.dc;
+      g.strokeStyle = '#ddd2bc'; g.lineWidth = 2 * s; g.beginPath(); g.moveTo(fx, fy0); g.lineTo(fx, fy0 - pole); g.stroke(); const fy = fy0 - pole * (0.35 + 0.65 * up), wv = Math.sin(now / 140) * 2 * s;
+      g.fillStyle = col; g.beginPath(); g.moveTo(fx, fy); g.quadraticCurveTo(fx + 10 * s, fy - 3 * s + wv, fx + 20 * s, fy + wv); g.lineTo(fx + 20 * s, fy + 12 * s + wv); g.quadraticCurveTo(fx + 10 * s, fy + 9 * s + wv, fx, fy + 12 * s); g.fill(); }
+  }
+  return { draw };
+})();
+
+</script>
+<script>
+const GAME_VER = {"v": "1.40", "date": "2026/12/18", "notes": ["勝負更有臨場感：砲擊與爆炸特效、四種口吻輪流解說、模擬情境特寫、音效（右側「音效」可關）", "戰局回顧可選快速版或完整版"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2', K = 9;
@@ -3519,6 +3772,7 @@ function draw(now) {
     ctx.font = '700 14px "Noto Sans TC",sans-serif'; const lb = n.name, tw = ctx.measureText(lb).width + 16, ly = y - r0 - 16;
     rr(ctx, x - tw / 2, ly - 12, tw, 24, 12); ctx.fillStyle = '#ff9a2e'; ctx.fill(); ctx.fillStyle = '#1a1206'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lb, x, ly + 0.5);
   }
+  if (MFX.busy) { const [shx, shy] = MFX.shake(now); ctx.save(); ctx.setTransform(Math.min(2, window.devicePixelRatio || 1), 0, 0, Math.min(2, window.devicePixelRatio || 1), shx * 0.5, shy * 0.5); MFX.draw(ctx, sx, sy, 1, now, Math.min(100, now - (draw.lt || now))); ctx.restore(); } draw.lt = now; // explosions, shells and flags over everything
 }
 /* ---------- facility pictograms ---------- */
 const ICON = {}, ICONURL = {};
@@ -3619,6 +3873,49 @@ cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', e
 cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
 $('zIn').onclick = () => zoomAt(1.4, cv.clientWidth / 2, cv.clientHeight / 2);
 $('zOut').onclick = () => zoomAt(1 / 1.4, cv.clientWidth / 2, cv.clientHeight / 2);
+/* ---------- live effects: explosions over battles, shells, captured towns, commentary ---------- */
+const MFX = new FXL(); let fxT = -1, fxOwn = null, fxSndT = 0, newsQ = [], newsBusy = 0, newsSeen = null, newsI = 0;
+function sndBtn() { const b = $('zSnd'); if (b) { b.textContent = SND.on ? '音效' : '靜音'; b.classList.toggle('on', SND.on); } }
+$('zSnd').onclick = () => { SND.set(!SND.on); sndBtn(); toast(SND.on ? '音效已開啟（砲聲、爆炸、號角）' : '音效已關閉'); };
+function onScreen(x, y, m = 40) { return x > -m && y > -m && x < cv.clientWidth + m && y < cv.clientHeight + m; }
+function liveFx() { // once per game hour: explosions where battles rage, shells in the air, flags over captured towns
+  if (!S || S.tut || !vis) return; const M = S.map, t = S.t; if (t === fxT) return; const first = fxT < 0; fxT = t;
+  const mineAt = n => S.armies.some(a => a.o === S.player && a.node === n && !a.dead);
+  let loud = 0;
+  for (const k in (S.battle || {})) { const n = +k, nd = M.nodes[n]; if (!vis[n] || !nd) continue; const x = sx(nd.lx), y = sy(nd.ly); if (!onScreen(x, y)) continue;
+    const r = Math.max(0.75, Math.min(1.6, z * 0.09)), cnt = 1 + (Math.random() < 0.5 ? 1 : 0), sp = M.rs ? 6 : 2.6;
+    for (let i = 0; i < cnt; i++) MFX.boom(nd.lx + (Math.random() - 0.5) * sp, nd.ly + (Math.random() - 0.5) * sp * 0.75, (0.5 + Math.random() * 0.4) * r);
+    if (mineAt(n)) loud = Math.max(loud, 1); else loud = Math.max(loud, 0.35); }
+  for (const sh of (S.shots || [])) { if (!(sh.o === S.player || vis[sh.t])) continue; const a = M.nodes[sh.f], b = M.nodes[sh.t], ax = sh.fx ?? a.lx, ay = sh.fy ?? a.ly, bx = (sh.tx ?? b.lx) + (Math.random() - 0.5) * 1.4, by = (sh.ty ?? b.ly) + (Math.random() - 0.5) * 1.1;
+    if (!onScreen(sx(ax), sy(ay), 200) && !onScreen(sx(bx), sy(by), 200)) continue; MFX.shell(ax, ay, bx, by, 0.8, () => MFX.boom(bx, by, 0.5)); if (sh.o === S.player) loud = Math.max(loud, 0.7); }
+  if (loud && speed > 0 && performance.now() - fxSndT > 650 / Math.min(2, speed)) { fxSndT = performance.now(); SND.boom(0.35 + 0.4 * loud, 1 - loud); if (Math.random() < 0.4) SND.shot(1 - loud); }
+  const own = S.prov.map(P => P.o);
+  if (fxOwn && fxOwn.length === own.length && !first) for (let p = 0; p < M.P; p++) { if (own[p] === fxOwn[p]) continue; const nd = M.nodes[p], me2 = own[p] === S.player || fxOwn[p] === S.player;
+    if (vis[p] && onScreen(sx(nd.lx), sy(nd.ly))) { MFX.boom(nd.lx, nd.ly, me2 ? 1 : 0.6); MFX.flag(nd.lx, nd.ly, rgb2(own[p])); }
+    if (me2) { SND.gong(); newsPush(NAR.capture(newsI++, (S.nations[own[p]] || {}).name || '?', (S.nations[fxOwn[p]] || {}).name || '?', nd.name, p + t), own[p] === S.player ? 'good' : 'bad'); } }
+  fxOwn = own; liveNews();
+}
+function newsPush(line, tone) { newsQ.push({ ...line, tone }); if (newsQ.length > 3) newsQ.shift(); }
+function liveNews() { // battles, fallen capitals and surrenders become one-line reports in rotating voices
+  const R = S.rec; if (!R) return; if (!newsSeen) { newsSeen = { nb: R.nb || 0, ne: R.ne || 0 }; return; }
+  if ((R.nb || 0) > newsSeen.nb) { const fresh = (R.newB || []).slice(-Math.min(8, (R.nb || 0) - newsSeen.nb)); newsSeen.nb = R.nb || 0;
+    for (const b of fresh) { const me2 = b.a === S.player || b.b === S.player; if (!me2 && b.lost < 25) continue; const nd = S.map.nodes[b.n]; if (!nd) continue;
+      newsPush(NAR.battle(newsI++, b, nd.name, nd.sea ? 'sea' : S.map.rs ? 'street' : 'city'), me2 ? ((b.cap ? b.a : b.b) === S.player ? 'good' : 'bad') : ''); } }
+  if ((R.ne || 0) > newsSeen.ne) { const n = Math.min(R.ev.length, (R.ne || 0) - newsSeen.ne), fresh = R.ev.slice(-n); newsSeen.ne = R.ne || 0;
+    for (const e of fresh) { const me2 = e.a === S.player || e.b === S.player; if (e.k === 'sur') { newsPush(NAR.surrender(newsI++, e), me2 ? (e.a === S.player ? 'good' : 'bad') : ''); if (me2) SND.drum(3); }
+      else if (e.k === 'cap' && me2) { newsPush(NAR.capture(newsI++, e.an, e.bn, (S.map.nodes[e.n] || {}).name || '首都', e.d), e.a === S.player ? 'good' : 'bad'); } } }
+  newsShow();
+}
+function newsShow() { const el = $('news'); if (!el || newsBusy > performance.now() || !newsQ.length) return; const L = newsQ.shift(); newsBusy = performance.now() + 4600;
+  narType(el, L, 28); document.body.classList.add('newson'); el.classList.toggle('good', L.tone === 'good'); el.classList.toggle('bad', L.tone === 'bad'); clearTimeout(el._hide); el._hide = setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.hidden = true; el.classList.remove('out'); document.body.classList.remove('newson'); newsShow(); }, 600); }, 4000); }
+function overCeremony(done) { // the moment the war ends: fireworks and brass, or smoke and drums
+  const o = S.over || {}, el = $('overFx'), M = S.map, cap = M.nodes[me().cap] || M.nodes[0], win = !!o.win;
+  el.innerHTML = `<b>${win ? '勝利' : o.reason ? '戰敗' : '終戰'}</b><span>${esc(win ? `${E.groupName(S, E.groupOf(S, S.player))} 贏得了這場戰爭` : o.reason || '戰局結束')}</span>`; el.className = win ? 'win' : 'lose'; el.hidden = false;
+  if (win) { SND.fanfare(); const mine = E.provsOf(S, S.player).concat(...E.alive(S).filter(n => n.id !== S.player && E.friendly(S, S.player, n.id)).map(n => E.provsOf(S, n.id))).slice(0, 40); const cols = [rgb2(S.player), '255,214,110', '255,255,255'];
+    for (let k = 0; k < 12; k++) setTimeout(() => { const p = mine[Math.floor(Math.random() * mine.length)] ?? me().cap, nd = M.nodes[p] || cap; MFX.firework(nd.lx + (Math.random() - 0.5) * 3, nd.ly - 2 - Math.random() * 3, cols[k % 3], 1); SND.boom(0.2, 0.8); }, 150 + k * 260); }
+  else { SND.dirge(); for (let k = 0; k < 6; k++) setTimeout(() => MFX.boom(cap.lx + (Math.random() - 0.5) * 4, cap.ly + (Math.random() - 0.5) * 3, 0.9), k * 380); }
+  centerOn(me().cap ?? 0, Math.max(z, 6)); setTimeout(() => { el.hidden = true; done(); }, win ? 3800 : 3200);
+}
 $('zFit').onclick = () => fit();
 $('zCap').onclick = () => centerOn(me().cap, Math.max(z, 7));
 $('zMax').onclick = () => {
@@ -4286,11 +4583,11 @@ function loop(now) {
     acc += dt * speed; let n = 0; let changed = false;
     while (acc >= 1 && n < 10) { E.step(S); acc -= 1; n++; changed = true; if (S.pending.length || S.over) break; }
     if (changed) {
-      computeVis(); renderHud(); renderPane(false);
+      computeVis(); renderHud(); renderPane(false); liveFx();
       const d = E.day(S); if (d !== lastDayN) { lastDayN = d; saveNow(); }
     }
   } else acc = 0;
-  if (S) { while (S.toasts.length) { const t = S.toasts.shift(); if (!S.pm || t.includes(me().name) || t.includes('你') || t.includes('黨中央') || t.includes('黨大會') || /^(各黨|.*控制)/.test(t)) toast(t); } handlePending(); if (S.over && !modalOpen && !S.overShown) { S.overShown = true; speed = 0; renderHud(); startReplay(showOver); } }
+  if (S) { while (S.toasts.length) { const t = S.toasts.shift(); if (!S.pm || t.includes(me().name) || t.includes('你') || t.includes('黨中央') || t.includes('黨大會') || /^(各黨|.*控制)/.test(t)) toast(t); } handlePending(); if (S.over && !modalOpen && !S.overShown) { S.overShown = true; speed = 0; renderHud(); overCeremony(() => startReplay(showOver)); } newsShow(); }
   draw(now); tutTick(now);
   requestAnimationFrame(loop);
 }
@@ -4479,23 +4776,27 @@ function startReplay(done) {
     hg.clearRect(0, 0, terrHi.width, terrHi.height); hg.imageSmoothingEnabled = false; hg.filter = 'blur(2.6px)'; hg.drawImage(terr, 0, 0, terrHi.width, terrHi.height); hg.filter = 'none'; // crisp borders, just the corners rounded
     gg2.clearRect(0, 0, glow.width, glow.height); gg2.filter = 'blur(1.4px)'; gg2.drawImage(edge, 0, 0); gg2.filter = 'none';
   };
-  // the story beats: the six costliest battles, plus a few surrenders as cards
-  const bat = R.bat.slice().sort((a, b) => b.lost - a.lost).slice(0, 6);
-  const beats = bat.map(b => ({ t: b.d, k: 'battle', b, dur: Math.max(1, b.e - b.d), capFell: R.ev.some(e => e.k === 'cap' && e.n === b.n && Math.abs(e.d - b.e) <= 4) }));
-  const surs = R.ev.filter(e => e.k === 'sur'), mine = surs.filter(e => e.a === S.player || e.b === S.player);
-  const pickS = (mine.length ? mine : surs).filter((e, i, arr) => arr.length <= 3 || i === 0 || i === arr.length - 1 || i === Math.floor(arr.length / 2)).slice(0, 3);
-  for (const e of pickS) if (!beats.some(b => Math.abs(b.t - e.d) < 12)) beats.push({ t: e.d, k: 'card', e });
-  beats.sort((a, b) => a.t - b.t);
-  const d0 = R.d[0], d1 = R.d[R.d.length - 1], secs = Math.max(22, Math.min(46, (d1 - d0) * 0.06));
-  RP = { R, M, D: d0, d0, d1, dps: (d1 - d0) / secs / 1000, mult: 1, play: true, last: 0, si: -1, bi: 0, beat: null, cam: { x: CROP.w / 2, y: CROP.h / 2, z: 1 }, flashes: [], ti: 0, tickT: 0,
-    cv, cx, terr: terrHi, glow, relief: rpRelief(M), lights: rpLights(M), streets: rpStreets(M), pos, paint, area, cells, beats, done, prevOwn: null, fin: false, outline: {},
-    prevTerr: mk(terrHi.width, terrHi.height), mixTerr: mk(terrHi.width, terrHi.height), fadeT: -1e9, lab: new Map(), hold: 0 };
-  $('replay').hidden = false; for (const id of ['rpEnd', 'rpCard', 'rpCap', 'rpBig', 'rpSiege', 'rpFin']) $(id).hidden = true; $('rpTick').textContent = '';
-  $('rpTicks').innerHTML = beats.map(b => `<i class="${b.k === 'battle' ? '' : 'sur'}" style="left:${((b.t - d0) / Math.max(1, d1 - d0) * 100).toFixed(1)}%"></i>`).join('');
+  const d0 = R.d[0], d1 = R.d[R.d.length - 1];
+  RP = { R, M, D: d0, d0, d1, dps: 0, mult: 1, play: true, last: 0, si: -1, bi: 0, beat: null, cam: { x: CROP.w / 2, y: CROP.h / 2, z: 1 }, flashes: [], ti: 0, tickT: 0,
+    cv, cx, terr: terrHi, glow, relief: rpRelief(M), lights: rpLights(M), streets: rpStreets(M), pos, paint, area, cells, beats: [], done, prevOwn: null, fin: false, outline: {},
+    prevTerr: mk(terrHi.width, terrHi.height), mixTerr: mk(terrHi.width, terrHi.height), fadeT: -1e9, lab: new Map(), hold: 0, fx: new FXL(), nar: 0, full: null };
+  $('replay').hidden = false; for (const id of ['rpEnd', 'rpCard', 'rpCap', 'rpBig', 'rpSiege', 'rpFin', 'rpNar', 'rpVigW']) $(id).hidden = true; $('rpTick').textContent = '';
   rpOpening(); rpCtl(); requestAnimationFrame(rpFrame);
 }
+function rpPlan(full) { // the story beats: the costliest battles, plus a few surrenders as cards
+  const P = RP, R = P.R; P.full = full;
+  const bat = R.bat.slice().sort((a, b) => b.lost - a.lost).slice(0, full ? 10 : 5);
+  const beats = bat.map((b, r) => ({ t: b.d, k: 'battle', b, r, dur: Math.max(1, b.e - b.d), capFell: R.ev.some(e => e.k === 'cap' && e.n === b.n && Math.abs(e.d - b.e) <= 4) }));
+  const surs = R.ev.filter(e => e.k === 'sur'), mine = surs.filter(e => e.a === S.player || e.b === S.player), nS = full ? 4 : 2;
+  const pickS = (mine.length ? mine : surs).filter((e, i, arr) => arr.length <= nS || i === 0 || i === arr.length - 1 || (full && i === Math.floor(arr.length / 2)) || (full && i === Math.floor(arr.length / 3))).slice(0, nS);
+  for (const e of pickS) if (!beats.some(b => Math.abs(b.t - e.d) < 12)) beats.push({ t: e.d, k: 'card', e });
+  beats.sort((a, b) => a.t - b.t);
+  const secs = full ? Math.max(45, Math.min(80, (P.d1 - P.d0) * 0.12)) : Math.max(22, Math.min(40, (P.d1 - P.d0) * 0.06));
+  P.beats = beats; P.dps = (P.d1 - P.d0) / secs / 1000;
+  $('rpTicks').innerHTML = beats.map(b => `<i class="${b.k === 'battle' ? '' : 'sur'}" style="left:${((b.t - P.d0) / Math.max(1, P.d1 - P.d0) * 100).toFixed(1)}%"></i>`).join('');
+}
 function rpSize() { if (!RP) return; const cv = RP.cv, dp = Math.min(2.5, devicePixelRatio || 1), w = Math.round(cv.clientWidth * dp), h = Math.round(cv.clientHeight * dp); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
-function rpCtl() { if (!RP) return; for (const b of document.querySelectorAll('#replay [data-r]')) { const r = b.dataset.r; b.classList.toggle('on', r === String(RP.mult)); if (r === 'play') b.textContent = RP.play ? '暫停' : '播放'; } }
+function rpCtl() { if (!RP) return; for (const b of document.querySelectorAll('#replay [data-r]')) { const r = b.dataset.r; if (r === 'snd') { b.textContent = SND.on ? '音效開' : '靜音'; b.classList.toggle('on', SND.on); continue; } b.classList.toggle('on', r === String(RP.mult)); if (r === 'play') b.textContent = RP.play ? '暫停' : '播放'; } }
 function rpPlace(b) { const nd = S.map.nodes[b.n]; return nd.name; }
 function rpOutline(p) { // province border as a path in crop coordinates
   if (RP.outline[p]) return RP.outline[p];
@@ -4506,7 +4807,7 @@ function rpOutline(p) { // province border as a path in crop coordinates
   return (RP.outline[p] = P);
 }
 function rpBeatStart(bt, now) {
-  const P = RP, sp = Math.sqrt(P.mult); bt.t0 = now; bt.len = (bt.k === 'battle' ? 4300 : 2800) / sp; P.beat = bt;
+  const P = RP, sp = Math.sqrt(P.mult); bt.t0 = now; bt.len = (bt.k === 'battle' ? (P.full ? 6800 : (bt.r < 2 ? 5600 : 4300)) : (P.full ? 3600 : 2800)) / sp; P.beat = bt;
   if (bt.k === 'battle') {
     const b = bt.b, nd = S.map.nodes[b.n], sea = !!nd.sea, ch = sea ? '海' : bt.capFell || b.cap ? '破' : bt.dur >= 5 ? '圍' : '戰';
     for (const id of ['rpBig', 'rpCap']) $(id).style.animationDuration = bt.len + 'ms';
@@ -4514,24 +4815,51 @@ function rpBeatStart(bt, now) {
     $('rpCap').innerHTML = `<small>${sea ? '海戰' : bt.dur >= 5 ? '圍城' : '攻防'}　第 ${b.d}${b.e > b.d ? `–${b.e}` : ''} 天</small><b>${esc(rpPlace(b))}</b><span>${esc(b.an)} 進攻 ${esc(b.bn)}</span><em>${b.cap ? '城破，換了主人' : sea ? '雙方艦隊激戰' : '守軍撐住了'}・雙方損失 ${b.lost} 個單位</em>`;
     $('rpCap').hidden = false; $('rpCap').classList.remove('in'); void $('rpCap').offsetWidth; $('rpCap').classList.add('in');
     $('rpSiege').hidden = bt.dur < 3;
+    const kind = sea ? 'sea' : P.M.rs ? 'street' : (nd.city || bt.dur >= 5 || b.cap) ? 'city' : (nd.terr === 'mountain' || nd.terr === 'hill' || nd.terr === 'forest') ? 'mountain' : 'field';
+    narType($('rpNar'), NAR.battle(P.nar++, { ...b, cap: b.cap || bt.capFell }, rpPlace(b), kind));
+    bt.vig = (P.full || bt.r < 2) ? { kind, ac: (S.nations[b.a] || {}).color || '#c33', dc: (S.nations[b.b] || {}).color || '#36c', cap: !!(b.cap || bt.capFell), seed: b.d * 31 + b.n } : null;
+    if (bt.vig) { const W2 = $('rpVigW'); W2.hidden = false; W2.classList.remove('in'); void W2.offsetWidth; W2.classList.add('in'); W2.style.animationDuration = bt.len + 'ms';
+      $('rpVigT').textContent = { sea: '海戰', street: '巷戰', city: bt.dur >= 5 ? '圍城戰' : '攻城戰', mountain: '山地戰', field: '野戰' }[kind] + '・' + rpPlace(b); bt.vs = {}; }
+    bt.nextShell = now + 500; SND.whistle();
   } else {
     const e = bt.e, ch = (e.bn || '?').replace(/^無黨籍・/, '')[0];
     $('rpCard').innerHTML = `<div class="rc-ch">${esc(ch)}</div><div class="rc-t"><small>投降　第 ${e.d} 天</small><b>${esc(e.bn)}</b><span>向 ${esc(e.an)} 投降</span></div>`;
     $('rpCard').style.animationDuration = bt.len + 'ms'; $('rpCard').hidden = false; $('rpCard').classList.remove('in'); void $('rpCard').offsetWidth; $('rpCard').classList.add('in');
+    narType($('rpNar'), NAR.surrender(P.nar++, e)); SND.drum(3);
   }
 }
 function rpOpening() { // a title card before the map starts moving
   const R = RP.R, n0 = new Set([...R.own[0]].map(c => c.charCodeAt(0) - 48)).size, me = E.groupName(S, E.groupOf(S, S.player)), N = S.nations[S.player];
-  $('rpOpen').innerHTML = `<small>戰局回顧</small><b>${esc(S.map.name || '臺灣內戰')}</b><span>第 ${RP.d0} 天起・${n0} 個勢力割據</span><em><i style="background:${N ? N.color : '#999'}"></i>你：${esc(me)}</em>`;
-  $('rpOpen').hidden = false; $('rpOpen').classList.remove('in'); void $('rpOpen').offsetWidth; $('rpOpen').classList.add('in'); RP.hold = performance.now() + 2600;
+  const choose = RP.full === null;
+  $('rpOpen').innerHTML = `<small>戰局回顧</small><b>${esc(S.map.name || '臺灣內戰')}</b><span>第 ${RP.d0} 天起・${n0} 個勢力割據</span><em><i style="background:${N ? N.color : '#999'}"></i>你：${esc(me)}</em>${choose ? `<div class="rp-pick"><button data-r="quick">快速版<small>約半分鐘</small></button><button data-r="full">完整版<small>約一分鐘，有情境特寫</small></button></div><small class="rp-auto">8 秒後自動播快速版</small>` : ''}`;
+  $('rpOpen').hidden = false; $('rpOpen').classList.toggle('choose', choose); $('rpOpen').classList.remove('in', 'out'); void $('rpOpen').offsetWidth; if (!choose) $('rpOpen').classList.add('in');
+  RP.hold = performance.now() + (choose ? 8000 : 2600); if (!choose) rpNarOpen();
 }
-function rpBeatEnd() { const P = RP; P.beat = null; for (const id of ['rpBig', 'rpCap', 'rpSiege', 'rpCard']) $(id).hidden = true; }
+function rpNarOpen() { const R = RP.R, n0 = new Set([...R.own[0]].map(c => c.charCodeAt(0) - 48)).size; setTimeout(() => { if (RP && !$('replay').hidden) narType($('rpNar'), NAR.opening(RP.nar++, S.map.name || '臺灣內戰', n0, E.groupName(S, E.groupOf(S, S.player)))); }, 300); }
+function rpGo(full) { // the title card's choice
+  if (!RP) return; rpPlan(full); $('rpOpen').classList.remove('choose'); $('rpOpen').querySelector('.rp-pick')?.remove(); $('rpOpen').querySelector('.rp-auto')?.remove();
+  RP.hold = performance.now() + 1700; $('rpOpen').classList.remove('in'); void $('rpOpen').offsetWidth; $('rpOpen').classList.add('out');
+  rpNarOpen(); SND.drum(2);
+}
+function rpShell(bt, now) { // a shell from the attacker's side into the battle; it bursts where it lands
+  const P = RP, b = bt.b, M = P.M, nd = M.nodes[b.n]; bt.nextShell = now + (P.full ? 240 : 320) + Math.random() * 380;
+  let tx, ty; const [cx0, cy0] = P.pos(b.n);
+  if (b.n < M.P && P.area[b.n] > 0) { P.cellsOf = P.cellsOf || {}; let L = P.cellsOf[b.n]; if (!L) { L = []; for (let i = 0; i < P.cells.length; i++) if (P.cells[i] === b.n) L.push(i); P.cellsOf[b.n] = L; } const c = L[Math.floor(Math.random() * L.length)]; tx = c % CROP.w + Math.random(); ty = Math.floor(c / CROP.w) + Math.random(); }
+  else { tx = cx0 + (Math.random() - 0.5) * 8; ty = cy0 + (Math.random() - 0.5) * 6; }
+  const lab = rpLabels(P.si).find(l => l.o === b.a), sea = !!nd.sea, fromDef = sea && Math.random() < 0.45;
+  let ax, ay; if (lab && !fromDef && Math.hypot(lab.x - cx0, lab.y - cy0) > 3) { const d = Math.hypot(lab.x - cx0, lab.y - cy0), k = Math.min(1, 14 / d); ax = cx0 + (lab.x - cx0) * k; ay = cy0 + (lab.y - cy0) * k; }
+  else { const a = (bt.ang ?? (bt.ang = Math.random() * Math.PI * 2)) + (fromDef ? Math.PI : 0) + (Math.random() - 0.5) * 0.6; ax = cx0 + Math.cos(a) * 12; ay = cy0 + Math.sin(a) * 12; }
+  ax += (Math.random() - 0.5) * 3; ay += (Math.random() - 0.5) * 3;
+  const big = Math.random() < 0.3; P.fx.shell(ax, ay, tx, ty, 1, () => { if (!RP) return; RP.fx.boom(tx, ty, big ? 1.5 : 0.95); if (big) SND.boom(0.9, 0.1); else SND.boom(0.45, 0.45); });
+  if (Math.random() < 0.5) SND.shot(0.6);
+}
+function rpBeatEnd() { const P = RP; P.beat = null; for (const id of ['rpBig', 'rpCap', 'rpSiege', 'rpCard', 'rpVigW']) $(id).hidden = true; $('rpNar').classList.add('out'); }
 function rpFrame(now) {
   if (!RP || $('replay').hidden) return;
   const P = RP, R = P.R, dt = P.last ? Math.min(100, now - P.last) : 0; P.last = now;
   rpSize();
   // time
-  if (P.hold && now > P.hold) { P.hold = 0; $('rpOpen').hidden = true; }
+  if (P.hold && now > P.hold) { if (P.full === null) { rpGo(false); } else { P.hold = 0; $('rpOpen').hidden = true; } }
   if (P.play && !P.hold) {
     if (P.beat) { if (now - P.beat.t0 > P.beat.len) rpBeatEnd(); else P.D = Math.min(P.d1, P.D + dt * P.dps * P.mult * 0.04); }
     else if (P.D < P.d1) {
@@ -4545,7 +4873,8 @@ function rpFrame(now) {
   if (i !== P.si) { const prev = P.si >= 0 ? R.own[P.si] : null; P.si = i;
     if (prev) { const pg = P.prevTerr.getContext('2d'); pg.clearRect(0, 0, P.prevTerr.width, P.prevTerr.height); if (now - P.fadeT < 380) pg.drawImage(P.mixTerr, 0, 0); else pg.drawImage(P.terr, 0, 0); P.fadeT = now; } // territories cross-fade instead of snapping
     P.paint(R.own[i]);
-    if (prev && Math.abs(i - (P.siPrev ?? i)) <= 2) for (let p = 0; p < P.M.P; p++) if (prev.charCodeAt(p) !== R.own[i].charCodeAt(p) && P.area[p] > 0) P.flashes.push({ p, t: now, o: R.own[i].charCodeAt(p) - 48 });
+    if (prev && Math.abs(i - (P.siPrev ?? i)) <= 2) { let nb = 0; for (let p = 0; p < P.M.P; p++) if (prev.charCodeAt(p) !== R.own[i].charCodeAt(p) && P.area[p] > 0) { const o2 = R.own[i].charCodeAt(p) - 48, o1 = prev.charCodeAt(p) - 48; P.flashes.push({ p, t: now, o: o2 });
+      if (nb++ < 3 && P.area[p] > 4) { const [x, y] = P.pos(p); P.fx.boom(x, y, 0.55); P.fx.flag(x, y, rgb2(o2)); if (o2 === S.player || o1 === S.player) SND.gong(); } } }
     P.siPrev = i; }
   P.flashes = P.flashes.filter(f => now - f.t < 1100);
   // camera
@@ -4556,7 +4885,8 @@ function rpFrame(now) {
   const k = 1 - Math.exp(-dt / (tgt === home ? 420 : 300));
   if (!P.cam.z || P.cam.z === 1) P.cam = { ...home };
   P.cam.x += (tgt.x - P.cam.x) * k; P.cam.y += (tgt.y - P.cam.y) * k; P.cam.z += (tgt.z - P.cam.z) * k;
-  const z = P.cam.z, ox = W / 2 - P.cam.x * z, oy = H * 0.5 - P.cam.y * z, X = x => ox + x * z, Y = y => oy + y * z;
+  const [shx, shy] = P.fx.shake(now), z = P.cam.z, ox = W / 2 - P.cam.x * z + shx * dp, oy = H * 0.5 - P.cam.y * z + shy * dp, X = x => ox + x * z, Y = y => oy + y * z;
+  if (P.beat && P.beat.k === 'battle' && P.play && now > P.beat.nextShell && now - P.beat.t0 < P.beat.len * 0.9) rpShell(P.beat, now);
   // map: relief × territory colour, glowing borders, city lights
   cx.globalCompositeOperation = 'source-over'; cx.fillStyle = '#070d15'; cx.fillRect(0, 0, W, H);
   cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high';
@@ -4594,6 +4924,10 @@ function rpFrame(now) {
     cx.save(); cx.translate(X(x), Y(y)); cx.rotate(now / 6000); cx.setLineDash([6 * dp, 7 * dp]); cx.strokeStyle = `rgba(235,235,225,${0.55 * inA})`; cx.lineWidth = 1.3 * dp; cx.beginPath(); cx.arc(0, 0, rad, 0, 7); cx.stroke(); cx.restore();
     if (P.beat.dur >= 3) $('rpSiege').innerHTML = `第 <b>${Math.max(1, Math.min(P.beat.dur, Math.ceil(P.beat.dur * Math.min(1, age * 1.4))))}</b> 天<small>${b.cap ? '城破' : '仍在堅守'}</small>`;
   }
+  if (P.ashT && now < P.ashT && Math.random() < 0.5) P.fx.ash(cv.clientWidth, cv.clientHeight);
+  P.fx.draw(cx, X, Y, dp, now, dt); // shells, explosions, smoke, fireworks
+  if (P.beat && P.beat.vig && !$('rpVigW').hidden) { const vc = $('rpVig'), vw = vc.clientWidth, vh = vc.clientHeight, vd = Math.min(2, devicePixelRatio || 1); if (vw && (vc.width !== Math.round(vw * vd) || vc.height !== Math.round(vh * vd))) { vc.width = Math.round(vw * vd); vc.height = Math.round(vh * vd); }
+    const vg2 = vc.getContext('2d'); vg2.setTransform(vd, 0, 0, vd, 0, 0); VIG.draw(vg2, vw, vh, now, Math.min(1, (now - P.beat.t0) / P.beat.len), P.beat.vs, P.beat.vig); }
   // names of the biggest powers, drifting with their land
   { const tg = new Map(rpLabels(i).map(l => [l.o, l])), kk = 1 - Math.exp(-dt / 420), fa = Math.min(1, dt / 380), boxes = [], dim = P.beat ? 0.3 : 1;
     tg.forEach((t, o) => { if (!P.lab.has(o)) P.lab.set(o, { o, x: t.x, y: t.y, a: 0, sh: t.sh }); });
@@ -4639,7 +4973,11 @@ function rpFinale() {
   const nSur = R.ev.filter(e => e.k === 'sur').length, nBat = R.bat.length;
   $('rpFin').innerHTML = `<div class="rf-a ${o.win ? 'win' : ''}">${o.win ? '勝' : o.reason ? '敗' : '終'}</div><div class="rf-b">${o.win ? `${esc(myName)}，贏下了${S.map.id === 'songshan' ? '松山區' : '這座島'}。` : o.reason ? '這一局，旗沒有插到最後。' : '回顧結束。'}</div><div class="rf-c">${o.reason ? esc(o.reason) : ''}</div><div class="rf-d">${Math.min(E.END_DAY, RP.d1)} 天・${nBat} 場大戰・${nSur} 國投降</div>`;
   $('rpFin').hidden = false; $('rpFin').classList.remove('in'); void $('rpFin').offsetWidth; $('rpFin').classList.add('in');
-  RP.play = false; rpCtl(); setTimeout(() => { if (RP) rpEnd(); }, 3600 / Math.sqrt(RP.mult));
+  RP.play = false; rpCtl(); narType($('rpNar'), NAR.finale(RP.nar++, !!o.win, myName, S.map.id === 'songshan' ? '松山區' : '全臺'));
+  if (o.win) { SND.fanfare(); const mine = rpLabels(RP.si).filter(l => E.friendly(S, S.player, l.o)), pts = mine.length ? mine : rpLabels(RP.si).slice(0, 3); const cols = [rgb2(S.player), '255,214,110', '255,255,255'];
+    for (let k = 0; k < 9; k++) setTimeout(() => { if (!RP) return; const p0 = pts[k % pts.length] || { x: CROP.w / 2, y: CROP.h / 2 }; RP.fx.firework(p0.x + (Math.random() - 0.5) * 30, p0.y + (Math.random() - 0.5) * 30, cols[k % 3]); SND.boom(0.25, 0.7); }, 200 + k * 380); }
+  else { SND.dirge(); RP.ashT = performance.now() + 4000; }
+  setTimeout(() => { if (RP) rpEnd(); }, (o.win ? 4400 : 4000) / Math.sqrt(RP.mult));
 }
 function rpEnd() {
   if (!RP) return; const o = S.over || {}, top = RP.R.bat.slice().sort((a, b) => b.lost - a.lost).slice(0, 5);
@@ -4664,16 +5002,18 @@ function rpChart() { // share of each leading side over the whole game, with the
 }
 $('replay').onclick = e => {
   const b = e.target.closest('[data-r]'); if (!b || !RP) return; const r = b.dataset.r;
+  if (r === 'quick' || r === 'full') { rpGo(r === 'full'); return; }
+  if (r === 'snd') { SND.set(!SND.on); rpCtl(); sndBtn(); return; }
   if (r === 'play') { RP.play = !RP.play; RP.last = 0; }
   else if (r === '1' || r === '2' || r === '4') RP.mult = +r;
-  else if (r === 'again') { rpBeatEnd(); Object.assign(RP, { D: RP.d0, play: true, bi: 0, ti: 0, si: -1, siPrev: undefined, fin: false, flashes: [], shLast: '', hudLast: '', last: 0, fadeT: -1e9, lab: new Map() }); for (const id of ['rpEnd', 'rpFin']) $(id).hidden = true; rpOpening(); requestAnimationFrame(rpFrame); }
-  else if (r === 'end') { $('replay').hidden = true; rpBeatEnd(); const d = RP.done; RP = null; d(); return; }
+  else if (r === 'again') { rpBeatEnd(); Object.assign(RP, { D: RP.d0, play: true, bi: 0, ti: 0, si: -1, siPrev: undefined, fin: false, flashes: [], shLast: '', hudLast: '', last: 0, fadeT: -1e9, lab: new Map(), fx: new FXL(), nar: 0, ashT: 0 }); for (const id of ['rpEnd', 'rpFin', 'rpNar']) $(id).hidden = true; rpOpening(); requestAnimationFrame(rpFrame); }
+  else if (r === 'end') { $('replay').hidden = true; rpBeatEnd(); $('rpNar').hidden = true; const d = RP.done; RP = null; d(); return; }
   rpCtl();
 };
 
 window.addEventListener('resize', () => { posZoom(); tutPlace(); rpSize(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
-buildIcons(); posZoom(); startScreen(); requestAnimationFrame(loop);
+buildIcons(); posZoom(); sndBtn(); startScreen(); requestAnimationFrame(loop);
 { const lastV = store.get('tw-ver'); if (lastV !== GAME_VER.v) { if (lastV || slotMeta(0)) toast(`已更新到版本 ${GAME_VER.v}：${GAME_VER.notes.join('、')}`); store.set('tw-ver', GAME_VER.v); } }
 window.__game = { get S() { return S; }, set speed(v) { speed = v; }, select, centerOn, renderPane, openSheet, nodeXY: n => [sx(S.map.nodes[n].lx), sy(S.map.nodes[n].ly)], get z() { return z; }, view: () => ({ z, ox, oy }), saveNow, get slot() { return curSlot; } };
 }
