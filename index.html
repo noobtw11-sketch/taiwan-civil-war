@@ -93,7 +93,7 @@ body.newson #toasts{top:186px}
 </style>
 <div id="toasts"></div><div id="news" class="nar" hidden></div><div id="overFx" hidden></div>
 <div id="tut" hidden></div>
-<div id="replay" hidden><div class="rp-stage"><canvas id="rpC"></canvas><div id="rpHud"></div><div id="rpStat"></div><div id="rpTick"></div><div id="rpBig" hidden></div><div id="rpCap" hidden></div><div id="rpSiege" hidden></div><div id="rpCard" hidden></div><canvas id="rpMini" width="128" height="178"></canvas><div class="rp-note">戰局回顧・依本局紀錄重現</div><div id="rpVigW" hidden><canvas id="rpVig"></canvas><small>模擬情境</small><b id="rpVigT"></b></div><div id="rpNar" class="nar" hidden></div><div id="rpFin" hidden></div><div id="rpOpen" hidden></div><div id="rpEnd" hidden></div></div><div class="rp-prog"><div id="rpProg"></div><div id="rpTicks"></div></div><div class="rp-ctl"><button data-r="play">暫停</button><button data-r="1">1×</button><button data-r="2">2×</button><button data-r="4">4×</button><button data-r="again">重播</button><button data-r="snd">音效開</button><button data-r="end">略過</button></div></div>
+<div id="replay" hidden><div class="rp-stage"><canvas id="rpC"></canvas><div id="rpHud"></div><div id="rpStat"></div><div id="rpTick"></div><div id="rpBig" hidden></div><div id="rpCap" hidden></div><div id="rpSiege" hidden></div><div id="rpCard" hidden></div><div id="rpTurn" hidden></div><canvas id="rpMini" width="128" height="178"></canvas><div class="rp-note">戰局回顧・依本局紀錄重現</div><div id="rpVigW" hidden><canvas id="rpVig"></canvas><small>模擬情境</small><b id="rpVigT"></b></div><div id="rpNar" class="nar" hidden></div><div id="rpFin" hidden></div><div id="rpOpen" hidden></div><div id="rpEnd" hidden></div></div><div class="rp-prog"><div id="rpProg"></div><div id="rpTicks"></div></div><div class="rp-ctl"><button data-r="play">暫停</button><button data-r="1">1×</button><button data-r="2">2×</button><button data-r="4">4×</button><button data-r="again">重播</button><button data-r="snd">音效開</button><button data-r="end">略過</button></div></div>
 <div id="zoom"><button id="zIn" aria-label="放大">＋</button><button id="zOut" aria-label="縮小">－</button><button id="zFit" aria-label="全圖" style="font-size:12px">全圖</button><button id="zCap" aria-label="回首都" style="font-size:12px">首都</button><button id="zMax" aria-label="全螢幕" style="font-size:11px;line-height:1.1">全螢幕</button><button id="zSnd" aria-label="音效" style="font-size:12px">音效</button></div>
 <div id="movebar" hidden><span id="moveTxt">點選目的地</span><button id="moveCancel">取消</button></div>
 
@@ -186,6 +186,13 @@ body.max #hud .r2,body.max #hud .r3{display:none}
 #rpSiege b{font:900 52px/1 "Noto Serif TC","Noto Serif CJK TC","Source Han Serif TC",serif;margin:0 3px}#rpSiege small{display:block;font-size:10.5px;color:#b9b2a4;border-top:1px solid rgba(255,190,120,.6);padding-top:3px;margin-top:4px;letter-spacing:.1em}
 #rpCard{position:absolute;left:5%;right:5%;top:33%;display:flex;gap:16px;align-items:center;background:linear-gradient(120deg,rgba(52,38,24,.95),rgba(22,18,14,.95));border:1px solid rgba(210,170,110,.55);border-radius:4px;padding:18px 16px;opacity:0;box-shadow:0 12px 40px rgba(0,0,0,.65);pointer-events:none}
 #rpCard.in{animation:rpFade 2.8s ease forwards}
+#rpCard.war{background:linear-gradient(120deg,rgba(78,20,20,.95),rgba(26,12,12,.95));border-color:rgba(240,110,100,.6)}#rpCard.war .rc-ch{color:#ffe9e2;background:radial-gradient(circle at 40% 35%,#b0362e,#40100e);border-color:rgba(255,150,130,.7);outline-color:rgba(255,150,130,.25)}#rpCard.war .rc-t small{color:#e7a89a}
+#rpTurn{position:absolute;left:4%;right:4%;bottom:18px;z-index:2;padding:11px 14px 10px;border-radius:6px;background:linear-gradient(120deg,rgba(66,50,16,.95),rgba(24,19,10,.95));border:1px solid rgba(255,210,110,.7);box-shadow:0 0 0 1px rgba(255,210,110,.18),0 12px 36px rgba(0,0,0,.7),0 0 26px rgba(255,190,80,.22);opacity:0;pointer-events:none}
+#rpTurn.in{animation:rpFade 6s ease forwards}#rpTurn>small{display:block;font-size:11px;letter-spacing:.26em;color:#f0c870;font-weight:800}
+#rpTurn>b{display:block;font:900 19px/1.4 "Noto Serif TC","Noto Serif CJK TC","Source Han Serif TC",serif;color:#fff3d6;margin:3px 0 7px}
+.rt-row{display:flex;gap:12px;align-items:center}#rpTurnC{flex:1;min-width:0;height:46px;display:block;border-bottom:1px solid rgba(255,220,150,.25)}
+.rt-row span{flex:none;font-size:11.5px;color:#e9dcc0;text-align:right;line-height:1.35}.rt-row span b{display:block;font:900 20px "Noto Serif TC","Noto Serif CJK TC",serif;color:#fff}.rt-row span.up b{color:#ffe08a}.rt-row span.dn b{color:#ff9a8a}.rt-row span small{display:block;font-size:10.5px;color:#bba98a}
+#rpBig.gold{color:#ffe3a0;text-shadow:0 0 26px rgba(255,180,60,.75),0 0 3px #000}
 .rc-ch{flex:none;width:80px;height:80px;display:grid;place-items:center;font:900 54px "Noto Serif TC","Noto Serif CJK TC","Source Han Serif TC",serif;color:#f6e8ca;background:radial-gradient(circle at 40% 35%,#8a6538,#3a2816);border:1px solid rgba(240,200,140,.65);outline:1px solid rgba(240,200,140,.25);outline-offset:6px}
 .rc-t small{display:block;font-size:11px;letter-spacing:.24em;color:#c9b08a}.rc-t b{display:block;font:900 23px/1.35 "Noto Serif TC","Noto Serif CJK TC","Source Han Serif TC",serif;color:#f6ecd8}.rc-t span{display:block;font:700 17px "Noto Serif TC","Noto Serif CJK TC","Source Han Serif TC",serif;color:#e8d6b4;margin-top:2px}
 #rpMini{position:absolute;right:12px;bottom:16px;width:64px;height:89px;opacity:.9;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.3)}
@@ -195,9 +202,9 @@ body.max #hud .r2,body.max #hud .r3{display:none}
 .rf-a{font:900 128px/1 "Noto Serif TC","Noto Serif CJK TC","Source Han Serif TC",serif;color:#efe6d4;text-shadow:0 0 26px rgba(0,0,0,.8)}.rf-a.win{color:#f3d58a;text-shadow:0 0 34px rgba(255,200,90,.55)}
 .rf-b{font:700 21px/1.5 "Noto Serif TC","Noto Serif CJK TC","Source Han Serif TC",serif;margin-top:16px;letter-spacing:.06em}.rf-c{font-size:13px;color:#b9b2a4;margin-top:10px;line-height:1.6}.rf-d{font-size:12px;letter-spacing:.18em;color:#9b9486;margin-top:16px}
 #rpEnd{position:absolute;inset:8px;background:rgba(14,23,20,.96);border:1px solid var(--line);border-radius:14px;padding:14px 16px;overflow:auto}#rpEnd h2{margin:0 0 6px}
-.rbat{padding:7px 0;border-bottom:1px solid var(--line)}.rbat small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
+.rbat{padding:7px 0;border-bottom:1px solid var(--line)}.rturn{margin:4px 0 2px;padding:9px 11px;border-radius:8px;border:1px solid rgba(255,205,100,.55);background:linear-gradient(120deg,rgba(90,68,20,.35),rgba(40,30,10,.25))}.rturn b{display:block;font-size:14.5px;line-height:1.45}.rturn small{display:block;margin-top:3px;font-size:12.5px;color:#f0d68c}.rturn.dn small{color:#f3a596}.rwar{display:flex;gap:9px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.rwar>i{flex:none;width:10px;height:10px;border-radius:3px}.rwar b{font-size:14px}.rwar small{display:block;color:var(--mute);font-size:12.5px;margin-top:1px}.rbat small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
 .rp-prog{position:relative;height:4px;background:#1b2420;border-radius:2px;overflow:hidden}#rpProg{height:100%;background:linear-gradient(90deg,#7d1f26,#c8323a);width:0}
-#rpTicks{position:absolute;inset:0;pointer-events:none}#rpTicks i{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,226,180,.75)}#rpTicks i.sur{background:rgba(160,200,255,.7)}
+#rpTicks{position:absolute;inset:0;pointer-events:none}#rpTicks i{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,226,180,.75)}#rpTicks i.sur{background:rgba(160,200,255,.7)}#rpTicks i.war{background:rgba(255,100,85,.9)}#rpTicks i.turn{width:4px;margin-left:-2px;background:#ffd66e;box-shadow:0 0 6px #ffc240}
 #replay [hidden]{display:none!important}
 .nar{position:absolute;left:4%;right:4%;top:118px;z-index:3;display:flex;gap:9px;align-items:flex-start;padding:9px 12px;border-radius:6px;background:rgba(8,12,16,.82);border:1px solid rgba(255,255,255,.12);box-shadow:0 8px 26px rgba(0,0,0,.5);pointer-events:none;font-size:14px;line-height:1.55;color:#f3ecdf;opacity:0}
 .nar.in{animation:narIn .35s ease forwards}.nar.out{animation:narOut .6s ease forwards}@keyframes narIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1}}@keyframes narOut{from{opacity:1}to{opacity:0}}
@@ -1003,7 +1010,11 @@ function isHeli(a) { return !a.navy && a.u.length > 0 && a.u.every(u => UT[u.t].
 function hasScout(a) { return a.u.some(u => UT[u.t].scout); }
 function riverFleet(a) { return a.navy && a.u.length > 0 && a.u.every(u => UT[u.t].river); }
 function isEvasive(a) { return !a.navy && a.u.length > 0 && a.u.every(u => UT[u.t].ev); }
-function setRel(s, a, b, v) { const k = rkey(a, b); if (v === 'peace') delete s.rel[k]; else s.rel[k] = v; }
+function setRel(s, a, b, v) { const k = rkey(a, b), was = s.rel[k]; if (v === 'peace') delete s.rel[k]; else s.rel[k] = v;
+  const me = s.player >= 0 ? s.player : s.watch ?? -1; // s.watch: the side to record while the AI plays it (simulations)
+  if ((a === me || b === me) && s.nations[a] && s.nations[b] && !s.tut) { // the player's wars go into the record for the replay
+    const k2 = v === 'war' && was !== 'war' ? 'war' : v !== 'war' && was === 'war' ? 'peace' : ''; if (!k2) return;
+    const e = { k: k2, a, b, an: s.nations[a].name, bn: s.nations[b].name }; recEvent(s, e); const R = recInit(s); (R.pw || (R.pw = [])).push(e); if (R.pw.length > 200) R.pw.shift(); } }
 function alive(s) { return s.nations.filter(n => n.alive); }
 function warsOf(s, a) { return s.nations.filter(n => n.alive && atWar(s, a, n.id)).map(n => n.id); }
 function day(s) { return Math.floor(s.t / DAY) + 1; }
@@ -2194,7 +2205,7 @@ function dmgTaken(g, defending) { if (!g) return 1; let f = 1 - 0.05 * g.def; if
 
 /* ---------------- replay recording (for the end-of-game review) ---------------- */
 const REC_K = 3, ch = v => String.fromCharCode(48 + v);
-function recInit(s) { return s.rec || (s.rec = { k: REC_K, d: [], own: [], arm: [], sh: [], g: {}, bat: [], ev: [], bt: {} }); }
+function recInit(s) { return s.rec || (s.rec = { k: REC_K, d: [], own: [], arm: [], sh: [], g: {}, bat: [], ev: [], bt: {}, pw: [] }); }
 function recSnap(s) {
   if (s.tut) return; const R = recInit(s), d = day(s);
   if (R.d.length && R.d[R.d.length - 1] === d) return;
@@ -3211,7 +3222,17 @@ const NAR = (() => {
   function capture(si, an, bn, place, seed) { const st = ST[si % 4];
     const T = { news: [`快訊！${an}攻下${place}。`, `${place}易主，${an}接管了${bn}的據點。`], field: [`我在${place}，${an}的部隊剛進城。`, `${place}的${bn}守軍撤走了，現在是${an}的天下。`], hist: [`${an}取${place}。`], fun: [`${place}換老闆了，新老闆是${an}。`] };
     return { tag: st.tag, k: st.k, text: pick(T[st.k], seed) }; }
-  return { ST, battle, surrender, opening, finale, capture };
+  function war(si, e, me) { const st = ST[si % 4], an = e.a === me ? '我方' : short(e.an), bn = e.b === me ? '我方' : short(e.bn), sd = e.d;
+    const T = { news: [`快訊！${an}正式向${bn}宣戰，戰火再起。`, `插播：${an}與${bn}的談判破裂，雙方進入戰爭狀態。`], field: [`我在${e.b === me ? '我方' : bn}邊境，${an}的部隊已經越過邊界了。`, `邊境的哨站剛剛傳來砲聲，${an}和${bn}開打了。`],
+      hist: [`${yearTx(e.d)}${seasonTx(e.d)}，${an}伐${bn}。`, `${yearTx(e.d)}${seasonTx(e.d)}，${an}與${bn}絕好，兵戈遂起。`], fun: [`${an}傳了一句「我們不適合」給${bn}，然後就開打了。`, `${an}對${bn}說：「你過來啊！」對方真的過來了。`] };
+    return { tag: st.tag, k: st.k, text: pick(T[st.k], sd) }; }
+  function turn(si, t) { const st = ST[si % 4], up = t.dlt > 0, Y = yearTx(t.d), S2 = seasonTx(t.d);
+    const T = { news: `回顧整場戰爭，真正的轉捩點在第 ${t.d} 天：${t.what}。之後我方勢力從 ${t.a0}% ${up ? '升到' : '掉到'} ${t.a1}%。`,
+      field: `如果要我選一個關鍵時刻，就是第 ${t.d} 天，${t.what}。${up ? '從那天起，弟兄們越打越順。' : '從那天起，前線就再也守不住了。'}`,
+      hist: `論曰：${up ? '其興' : '其衰'}也，在${Y}${S2}${t.place ? '之' + t.place : ''}。${t.what}，勢遂${up ? '盛' : '頹'}。`,
+      fun: up ? `第 ${t.d} 天，${t.what}——我方勢力線從這裡開始一路往上衝，比股票還刺激。` : `第 ${t.d} 天，${t.what}——我方勢力線從這裡開始溜滑梯，一路滑到底。` };
+    return { tag: st.tag, k: st.k, text: T[st.k] }; }
+  return { ST, battle, surrender, opening, finale, capture, war, turn };
 })();
 // type a commentary line into an element, letter by letter
 function narType(el, line, ms = 30) {
@@ -3299,7 +3320,7 @@ const VIG = (() => {
 
 </script>
 <script>
-const GAME_VER = {"v": "1.40", "date": "2026/12/18", "notes": ["勝負更有臨場感：砲擊與爆炸特效、四種口吻輪流解說、模擬情境特寫、音效（右側「音效」可關）", "戰局回顧可選快速版或完整版"]};
+const GAME_VER = {"v": "1.41", "date": "2026/12/18", "notes": ["戰局回顧加入「宣戰」片段：我方向誰宣戰、誰向我方宣戰", "回顧會找出本局的轉捩點，並在結算頁標出我方的每一場戰爭與結果"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2', K = 9;
@@ -4780,7 +4801,7 @@ function startReplay(done) {
   RP = { R, M, D: d0, d0, d1, dps: 0, mult: 1, play: true, last: 0, si: -1, bi: 0, beat: null, cam: { x: CROP.w / 2, y: CROP.h / 2, z: 1 }, flashes: [], ti: 0, tickT: 0,
     cv, cx, terr: terrHi, glow, relief: rpRelief(M), lights: rpLights(M), streets: rpStreets(M), pos, paint, area, cells, beats: [], done, prevOwn: null, fin: false, outline: {},
     prevTerr: mk(terrHi.width, terrHi.height), mixTerr: mk(terrHi.width, terrHi.height), fadeT: -1e9, lab: new Map(), hold: 0, fx: new FXL(), nar: 0, full: null };
-  $('replay').hidden = false; for (const id of ['rpEnd', 'rpCard', 'rpCap', 'rpBig', 'rpSiege', 'rpFin', 'rpNar', 'rpVigW']) $(id).hidden = true; $('rpTick').textContent = '';
+  $('replay').hidden = false; for (const id of ['rpEnd', 'rpCard', 'rpCap', 'rpBig', 'rpSiege', 'rpFin', 'rpNar', 'rpVigW', 'rpTurn']) $(id).hidden = true; $('rpTick').textContent = '';
   rpOpening(); rpCtl(); requestAnimationFrame(rpFrame);
 }
 function rpPlan(full) { // the story beats: the costliest battles, plus a few surrenders as cards
@@ -4790,24 +4811,82 @@ function rpPlan(full) { // the story beats: the costliest battles, plus a few su
   const surs = R.ev.filter(e => e.k === 'sur'), mine = surs.filter(e => e.a === S.player || e.b === S.player), nS = full ? 4 : 2;
   const pickS = (mine.length ? mine : surs).filter((e, i, arr) => arr.length <= nS || i === 0 || i === arr.length - 1 || (full && i === Math.floor(arr.length / 2)) || (full && i === Math.floor(arr.length / 3))).slice(0, nS);
   for (const e of pickS) if (!beats.some(b => Math.abs(b.t - e.d) < 12)) beats.push({ t: e.d, k: 'card', e });
+  const T = P.turn = rpTurnPoint(); // the turning point gets its own beat, replacing the battle or card it is built on
+  if (T && !T.flat) { for (let q = beats.length - 1; q >= 0; q--) if ((T.b && beats[q].b === T.b) || (beats[q].k === 'card' && Math.abs(beats[q].t - T.d) <= 3)) beats.splice(q, 1);
+    beats.push({ t: T.d, k: 'turn', T, b: T.b, n: T.n, r: 0, dur: T.b ? Math.max(1, T.b.e - T.b.d) : 0 }); }
+  const groups = []; for (const e of rpWars().filter(e => e.k === 'war')) { const g = groups[groups.length - 1]; if (g && e.d - g[g.length - 1].d <= 3) g.push(e); else groups.push([e]); } // declarations a few days apart become one card
+  const reb = id => { const N = S.nations[id]; return N && (N.rebelOf >= 0 || N.civ); }, opp = e => e.a === S.player ? e.b : e.a;
+  const gs = groups.map((g, gi) => ({ g, gi, s: (gi === 0 ? 3 : 0) + (g.some(e => !reb(opp(e))) ? 2 : 0) - gi * 0.01 })).sort((a, b) => b.s - a.s).slice(0, full ? 6 : 3).sort((a, b) => a.gi - b.gi);
+  for (const { g } of gs) { if (T && !T.flat && T.k === 'war' && g.includes(T.e)) continue; if (beats.some(b => (b.k === 'card' || b.k === 'war') && Math.abs(b.t - g[0].d) < 3)) continue;
+    beats.push({ t: g[0].d - 0.01, k: 'war', list: g, ids: new Set(g.map(opp)), n: -1 }); }
   beats.sort((a, b) => a.t - b.t);
   const secs = full ? Math.max(45, Math.min(80, (P.d1 - P.d0) * 0.12)) : Math.max(22, Math.min(40, (P.d1 - P.d0) * 0.06));
   P.beats = beats; P.dps = (P.d1 - P.d0) / secs / 1000;
-  $('rpTicks').innerHTML = beats.map(b => `<i class="${b.k === 'battle' ? '' : 'sur'}" style="left:${((b.t - P.d0) / Math.max(1, P.d1 - P.d0) * 100).toFixed(1)}%"></i>`).join('');
+  $('rpTicks').innerHTML = beats.map(b => `<i class="${b.k === 'battle' ? '' : b.k === 'card' ? 'sur' : b.k}" style="left:${((b.t - P.d0) / Math.max(1, P.d1 - P.d0) * 100).toFixed(1)}%"></i>`).join('');
+}
+function rpWars() { const R = RP.R; return (R.pw || R.ev.filter(e => e.k === 'war' || e.k === 'peace')).filter(e => e.a === S.player || e.b === S.player); }
+function rpNm(id, name) { return id === S.player ? '我方' : (name || (S.nations[id] || {}).name || '?').replace(/^無黨籍・/, ''); }
+function rpTurnPoint() { // the stretch where our share of the land moved most decisively, and the event that set it off
+  const P = RP, R = P.R, M = P.M, me = S.player, o = S.over || {}, N0 = R.own.length; if (N0 < 3) return null;
+  const mySur = R.ev.filter(e => e.k === 'sur' && e.b === me).map(e => e.d)[0], cut = mySur ? R.d.findIndex(d => d >= mySur - 1) : -1; let n = cut > 2 ? cut : N0;
+  const w = []; let tot = 0; for (let p = 0; p < M.P; p++) { const x = S.pv ? S.pv[p] : (M.nodes[p].vp || 1); w.push(x); tot += x; }
+  const v = R.own.map(s2 => { let a = 0; for (let p = 0; p < M.P; p++) if (s2.charCodeAt(p) - 48 === me) a += w[p]; return a / Math.max(1e-9, tot) * 100; });
+  const span = R.d[N0 - 1] - R.d[0], W = Math.max(12, Math.min(45, Math.round(span * 0.07)));
+  const scan = mode => { let best = null; for (let i = 0, j = 0; i < n - 1; i++) { if (j < i) j = i; while (j < n - 1 && R.d[j] < R.d[i] + W) j++; if (j <= i) continue; const dl = v[j] - v[i], sc = mode ? dl * mode : Math.abs(dl); if (!best || sc > best.sc) best = { i, j, dl, sc }; } return best; };
+  let best = scan(o.win ? 1 : o.reason ? -1 : 0); if (!best || best.sc < 1.5) best = scan(0);
+  if ((!best || Math.abs(best.dl) < 1.5) && n < N0) { n = N0; best = scan(o.win ? 1 : o.reason ? -1 : 0); }
+  if (!best || Math.abs(best.dl) < 1.5) return { flat: true, v };
+  const sg = Math.sign(best.dl), kW = Math.max(1, Math.round(W / Math.max(1, R.k || 1))); // widen to the nearby low and high, so the numbers cover the whole swing
+  for (let k = best.j; k <= Math.min(n - 1, best.j + kW); k++) if ((v[k] - v[best.j]) * sg > 0.3) best.j = k;
+  for (let k = best.i; k >= Math.max(0, best.i - kW); k--) if ((v[best.i] - v[k]) * sg > 0.3) best.i = k;
+  best.dl = v[best.j] - v[best.i];
+  let dc = R.d[best.i + 1], bs = -1e9; for (let k = best.i; k < best.j; k++) { const st = (v[k + 1] - v[k]) * sg; if (st > bs) { bs = st; dc = R.d[k + 1]; } }
+  const lo = R.d[best.i] - 6, hi = R.d[best.j] + 2, cand = [];
+  const good = (won) => (sg > 0) === won; // only events that push our share the way it actually went
+  for (const b of R.bat) { if (b.e < lo || b.d > hi) continue; const mine = b.a === me || b.b === me;
+    if (mine && !good(b.a === me ? !!b.cap : !b.cap)) continue; const s2 = mine ? 35 + Math.min(40, b.lost) + (b.cap ? 25 : 0) : Math.min(15, b.lost * 0.3); cand.push({ s: s2 - Math.abs(b.e - dc) * 0.5, k: 'bat', b, d: b.d }); }
+  for (const e of [...R.ev.filter(e => e.k === 'cap' || e.k === 'sur'), ...rpWars().filter(e => e.k === 'war')]) { if (e.d < lo || e.d > hi || (e.a !== me && e.b !== me)) continue;
+    if (e.k === 'sur' && e.b === me && n < N0) continue; if (e.k !== 'war' && !good(e.a === me)) continue;
+    const s2 = e.k === 'sur' ? 105 : e.k === 'cap' ? 85 : 45 + (good(e.a === me) ? 5 : 0); cand.push({ s: s2 - Math.abs(e.d - dc) * 0.5, k: e.k, e, d: e.d }); }
+  { const oi = R.own[best.i], oj = R.own[best.j], moved = new Map(); // who took our land over the stretch (or whose land we took)
+    for (let p = 0; p < M.P; p++) { const x0 = oi.charCodeAt(p) - 48, x1 = oj.charCodeAt(p) - 48; if (x0 === x1) continue; const ot = sg < 0 ? (x0 === me ? x1 : -1) : (x1 === me ? x0 : -1); if (ot < 0) continue;
+      const m = moved.get(ot) || { c: 0, w: 0, p: -1, pw: -1 }; m.c++; m.w += w[p]; if (w[p] > m.pw) { m.pw = w[p]; m.p = p; } moved.set(ot, m); }
+    const top = [...moved.entries()].sort((a, b) => b[1].w - a[1].w)[0];
+    if (top) { const [ot, m] = top, nO = rpNm(ot), reb = S.nations[ot] && S.nations[ot].rebelOf === me, pc = rpWars().find(e => e.k === 'peace' && e.d >= lo && e.d <= hi && (e.a === ot || e.b === ot));
+      const what = sg < 0 ? (pc ? `我方與${nO}議和，交出 ${m.c} 處地盤` : reb ? `${nO}起事，帶走我方 ${m.c} 處地盤` : `${nO}接連奪走我方 ${m.c} 處地盤`) : `我方從${nO}手上拿下 ${m.c} 處地盤`;
+      cand.push({ s: pc ? 80 : 58, k: 'land', d: pc ? pc.d : dc, what, n: m.p }); } }
+  cand.sort((a, b) => b.s - a.s); const c = cand[0]; let what = '前線的拉鋸突然被打破', place = '', node = -1, b = null, e = null;
+  if (c && c.k === 'bat') { b = c.b; node = b.n; place = rpPlace(b); const A = rpNm(b.a, b.an), B = rpNm(b.b, b.bn);
+    what = M.nodes[b.n].sea ? `${place}海戰，${A}與${B}的艦隊決戰` : b.cap ? `${A}在${place}之戰擊敗${B}，拿下${place}` : `${place}之戰，${B}擋住了${A}的進攻`; }
+  else if (c && c.k === 'land') { what = c.what; node = c.n; place = node >= 0 && M.nodes[node] ? M.nodes[node].name : ''; }
+  else if (c) { e = c.e; const A = rpNm(e.a, e.an), B = rpNm(e.b, e.bn), op = S.nations[e.a === me ? e.b : e.a];
+    node = e.k === 'war' ? (op && op.cap >= 0 ? op.cap : -1) : e.n ?? -1; place = e.k !== 'war' && node >= 0 && M.nodes[node] ? M.nodes[node].name : '';
+    what = e.k === 'sur' ? `${B}向${A}投降` : e.k === 'cap' ? `${A}攻陷${B}的首都${place}` : `${A}向${B}宣戰`; }
+  const f = x => x < 10 ? x.toFixed(1).replace(/\.0$/, '') : String(Math.round(x));
+  return { d: c ? c.d : dc, a0: f(v[best.i]), a1: f(v[best.j]), d0: R.d[best.i], d1: R.d[best.j], dlt: best.dl, what, place, n: node, b, e, k: c ? c.k : 'none', v };
+}
+function rpSpark(cv, T, hi) { // our share over the game, the turning stretch picked out in gold
+  const R = RP.R, dp = Math.min(2.5, devicePixelRatio || 1), w = cv.clientWidth || 140, h = cv.clientHeight || 46; cv.width = w * dp; cv.height = h * dp; const g = cv.getContext('2d'); g.scale(dp, dp);
+  const v = T.v, mx = Math.max(5, ...v) * 1.1, d0 = R.d[0], d1 = Math.max(d0 + 1, R.d[R.d.length - 1]), X = d => 2 + (d - d0) / (d1 - d0) * (w - 4), Y = x => h - 3 - x / mx * (h - 8);
+  g.fillStyle = 'rgba(255,205,90,.18)'; g.fillRect(X(T.d0), 0, Math.max(2, X(T.d1) - X(T.d0)), h);
+  g.strokeStyle = `rgb(${rgb2(S.player)})`; g.lineWidth = 1.6; g.lineJoin = 'round'; g.beginPath(); v.forEach((x, k) => k ? g.lineTo(X(R.d[k]), Y(x)) : g.moveTo(X(R.d[k]), Y(x))); g.stroke();
+  g.strokeStyle = '#ffd36a'; g.lineWidth = 2.6; g.beginPath(); for (let k = 0; k < v.length; k++) if (R.d[k] >= T.d0 && R.d[k] <= T.d1) { if (R.d[k] === T.d0 || k === 0) g.moveTo(X(R.d[k]), Y(v[k])); else g.lineTo(X(R.d[k]), Y(v[k])); } g.stroke();
+  if (hi) { g.setLineDash([3, 3]); g.strokeStyle = 'rgba(255,220,140,.9)'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(T.d), 0); g.lineTo(X(T.d), h); g.stroke(); g.setLineDash([]); }
 }
 function rpSize() { if (!RP) return; const cv = RP.cv, dp = Math.min(2.5, devicePixelRatio || 1), w = Math.round(cv.clientWidth * dp), h = Math.round(cv.clientHeight * dp); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
 function rpCtl() { if (!RP) return; for (const b of document.querySelectorAll('#replay [data-r]')) { const r = b.dataset.r; if (r === 'snd') { b.textContent = SND.on ? '音效開' : '靜音'; b.classList.toggle('on', SND.on); continue; } b.classList.toggle('on', r === String(RP.mult)); if (r === 'play') b.textContent = RP.play ? '暫停' : '播放'; } }
 function rpPlace(b) { const nd = S.map.nodes[b.n]; return nd.name; }
-function rpOutline(p) { // province border as a path in crop coordinates
+function rpOutline(p) { // province border as a path in crop coordinates; all of them are traced in one pass
   if (RP.outline[p]) return RP.outline[p];
-  const P = new Path2D(), c = RP.cells, W = CROP.w;
-  for (let y = 0; y < CROP.h; y++) for (let x = 0; x < W; x++) { if (c[y * W + x] !== p) continue;
-    if (x + 1 >= W || c[y * W + x + 1] !== p) { P.moveTo(x + 1, y); P.lineTo(x + 1, y + 1); } if (x === 0 || c[y * W + x - 1] !== p) { P.moveTo(x, y); P.lineTo(x, y + 1); }
-    if (y + 1 >= CROP.h || c[(y + 1) * W + x] !== p) { P.moveTo(x, y + 1); P.lineTo(x + 1, y + 1); } if (y === 0 || c[(y - 1) * W + x] !== p) { P.moveTo(x, y); P.lineTo(x + 1, y); } }
-  return (RP.outline[p] = P);
+  const c = RP.cells, W = CROP.w, O = RP.outline;
+  for (let y = 0; y < CROP.h; y++) for (let x = 0; x < W; x++) { const q = c[y * W + x]; if (q < 0) continue; const P = O[q] || (O[q] = new Path2D());
+    if (x + 1 >= W || c[y * W + x + 1] !== q) { P.moveTo(x + 1, y); P.lineTo(x + 1, y + 1); } if (x === 0 || c[y * W + x - 1] !== q) { P.moveTo(x, y); P.lineTo(x, y + 1); }
+    if (y + 1 >= CROP.h || c[(y + 1) * W + x] !== q) { P.moveTo(x, y + 1); P.lineTo(x + 1, y + 1); } if (y === 0 || c[(y - 1) * W + x] !== q) { P.moveTo(x, y); P.lineTo(x + 1, y); } }
+  return O[p] || (O[p] = new Path2D());
 }
 function rpBeatStart(bt, now) {
-  const P = RP, sp = Math.sqrt(P.mult); bt.t0 = now; bt.len = (bt.k === 'battle' ? (P.full ? 6800 : (bt.r < 2 ? 5600 : 4300)) : (P.full ? 3600 : 2800)) / sp; P.beat = bt;
+  const P = RP, sp = Math.sqrt(P.mult); bt.t0 = now; bt.len = (bt.k === 'battle' ? (P.full ? 6800 : (bt.r < 2 ? 5600 : 4300)) : bt.k === 'turn' ? (P.full ? 7600 : 6200) : (P.full ? 3600 : 2800)) / sp; P.beat = bt;
+  $('rpBig').classList.remove('gold');
   if (bt.k === 'battle') {
     const b = bt.b, nd = S.map.nodes[b.n], sea = !!nd.sea, ch = sea ? '海' : bt.capFell || b.cap ? '破' : bt.dur >= 5 ? '圍' : '戰';
     for (const id of ['rpBig', 'rpCap']) $(id).style.animationDuration = bt.len + 'ms';
@@ -4821,8 +4900,22 @@ function rpBeatStart(bt, now) {
     if (bt.vig) { const W2 = $('rpVigW'); W2.hidden = false; W2.classList.remove('in'); void W2.offsetWidth; W2.classList.add('in'); W2.style.animationDuration = bt.len + 'ms';
       $('rpVigT').textContent = { sea: '海戰', street: '巷戰', city: bt.dur >= 5 ? '圍城戰' : '攻城戰', mountain: '山地戰', field: '野戰' }[kind] + '・' + rpPlace(b); bt.vs = {}; }
     bt.nextShell = now + 500; SND.whistle();
+  } else if (bt.k === 'turn') {
+    const T = bt.T, up = T.dlt > 0, el = $('rpTurn');
+    el.innerHTML = `<small>本局轉捩點　第 ${T.d} 天</small><b>${esc(T.what)}</b><div class="rt-row"><canvas id="rpTurnC"></canvas><span class="${up ? 'up' : 'dn'}">${up ? '▲' : '▼'} 我方勢力<b>${T.a0}% → ${T.a1}%</b><small>第 ${T.d0}–${T.d1} 天</small></span></div>`;
+    el.style.animationDuration = bt.len + 'ms'; el.hidden = false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); rpSpark($('rpTurnC'), T, true);
+    $('rpBig').textContent = '轉'; $('rpBig').style.animationDuration = bt.len + 'ms'; $('rpBig').hidden = false; $('rpBig').classList.add('gold'); $('rpBig').classList.remove('in'); void $('rpBig').offsetWidth; $('rpBig').classList.add('in');
+    narType($('rpNar'), NAR.turn(P.nar++, T)); SND.gong(); setTimeout(() => SND.drum(2), 500);
+    if (T.b) { bt.nextShell = now + 700; SND.whistle(); }
+  } else if (bt.k === 'war') {
+    const L = bt.list, me = S.player, mine = L.every(e => e.a === me), theirs = L.every(e => e.b === me), opps = L.map(e => rpNm(e.a === me ? e.b : e.a, e.a === me ? e.bn : e.an));
+    const nm = opps.slice(0, 3).join('、') + (opps.length > 3 ? ` 等 ${opps.length} 方` : '');
+    $('rpCard').innerHTML = `<div class="rc-ch">戰</div><div class="rc-t"><small>宣戰　第 ${L[0].d} 天</small><b>${mine ? '我方 → ' + esc(nm) : theirs ? esc(nm) + ' → 我方' : '我方 ⚔ ' + esc(nm)}</b><span>${mine ? `我方向 ${esc(nm)} 宣戰` : theirs ? `${esc(nm)} 向我方宣戰` : `我方與 ${esc(nm)} 開戰`}</span></div>`;
+    $('rpCard').classList.add('war'); $('rpCard').style.animationDuration = bt.len + 'ms'; $('rpCard').hidden = false; $('rpCard').classList.remove('in'); void $('rpCard').offsetWidth; $('rpCard').classList.add('in');
+    narType($('rpNar'), NAR.war(P.nar++, L[0], me)); SND.drum(4); setTimeout(() => SND.whistle(), 350);
   } else {
     const e = bt.e, ch = (e.bn || '?').replace(/^無黨籍・/, '')[0];
+    $('rpCard').classList.remove('war');
     $('rpCard').innerHTML = `<div class="rc-ch">${esc(ch)}</div><div class="rc-t"><small>投降　第 ${e.d} 天</small><b>${esc(e.bn)}</b><span>向 ${esc(e.an)} 投降</span></div>`;
     $('rpCard').style.animationDuration = bt.len + 'ms'; $('rpCard').hidden = false; $('rpCard').classList.remove('in'); void $('rpCard').offsetWidth; $('rpCard').classList.add('in');
     narType($('rpNar'), NAR.surrender(P.nar++, e)); SND.drum(3);
@@ -4853,7 +4946,7 @@ function rpShell(bt, now) { // a shell from the attacker's side into the battle;
   const big = Math.random() < 0.3; P.fx.shell(ax, ay, tx, ty, 1, () => { if (!RP) return; RP.fx.boom(tx, ty, big ? 1.5 : 0.95); if (big) SND.boom(0.9, 0.1); else SND.boom(0.45, 0.45); });
   if (Math.random() < 0.5) SND.shot(0.6);
 }
-function rpBeatEnd() { const P = RP; P.beat = null; for (const id of ['rpBig', 'rpCap', 'rpSiege', 'rpCard', 'rpVigW']) $(id).hidden = true; $('rpNar').classList.add('out'); }
+function rpBeatEnd() { const P = RP; P.beat = null; for (const id of ['rpBig', 'rpCap', 'rpSiege', 'rpCard', 'rpVigW', 'rpTurn']) $(id).hidden = true; $('rpNar').classList.add('out'); }
 function rpFrame(now) {
   if (!RP || $('replay').hidden) return;
   const P = RP, R = P.R, dt = P.last ? Math.min(100, now - P.last) : 0; P.last = now;
@@ -4862,10 +4955,10 @@ function rpFrame(now) {
   if (P.hold && now > P.hold) { if (P.full === null) { rpGo(false); } else { P.hold = 0; $('rpOpen').hidden = true; } }
   if (P.play && !P.hold) {
     if (P.beat) { if (now - P.beat.t0 > P.beat.len) rpBeatEnd(); else P.D = Math.min(P.d1, P.D + dt * P.dps * P.mult * 0.04); }
-    else if (P.D < P.d1) {
-      P.D = Math.min(P.d1, P.D + dt * P.dps * P.mult);
-      const nb = P.beats[P.bi]; if (nb && P.D >= nb.t) { P.bi++; P.D = nb.t; rpBeatStart(nb, now); }
-      if (P.D >= P.d1 && !P.fin) { P.fin = true; rpFinale(); }
+    else if (!P.fin) { // every beat plays before the finale, even one on the last day
+      const D0 = P.D; P.D = Math.min(P.d1, P.D + dt * P.dps * P.mult);
+      const nb = P.beats[P.bi]; if (nb && P.D >= nb.t) { P.bi++; if (D0 < nb.t) P.D = nb.t; rpBeatStart(nb, now); }
+      else if (P.D >= P.d1) { P.fin = true; rpFinale(); }
     }
   }
   // snapshot, capture flashes
@@ -4881,12 +4974,12 @@ function rpFrame(now) {
   const cv = P.cv, cx = P.cx, W = cv.width, H = cv.height, dp = W / Math.max(1, cv.clientWidth);
   const z0 = Math.min(W / CROP.w, (H * 0.92) / CROP.h), drift = P.fin ? 0 : 1, home = { x: CROP.w / 2 + 6 + 1.6 * Math.sin(now / 9000) * drift, y: CROP.h / 2 + 4 + 1.2 * Math.cos(now / 11000) * drift, z: z0 * (1.05 + 0.025 * Math.sin(now / 7000) * drift) }; // slow drift keeps the map alive
   let tgt = home;
-  if (P.beat && P.beat.k === 'battle') { const [bx, by] = P.pos(P.beat.b.n); tgt = { x: bx, y: by + 6, z: z0 * 2.7 }; }
+  { const fn = P.beat ? (P.beat.b ? P.beat.b.n : P.beat.n ?? -1) : -1; if (fn >= 0) { const [bx, by] = P.pos(fn); tgt = P.beat.k === 'turn' ? { x: bx, y: by - 4, z: z0 * 2.3 } : { x: bx, y: by + 6, z: z0 * 2.7 }; } }
   const k = 1 - Math.exp(-dt / (tgt === home ? 420 : 300));
   if (!P.cam.z || P.cam.z === 1) P.cam = { ...home };
   P.cam.x += (tgt.x - P.cam.x) * k; P.cam.y += (tgt.y - P.cam.y) * k; P.cam.z += (tgt.z - P.cam.z) * k;
   const [shx, shy] = P.fx.shake(now), z = P.cam.z, ox = W / 2 - P.cam.x * z + shx * dp, oy = H * 0.5 - P.cam.y * z + shy * dp, X = x => ox + x * z, Y = y => oy + y * z;
-  if (P.beat && P.beat.k === 'battle' && P.play && now > P.beat.nextShell && now - P.beat.t0 < P.beat.len * 0.9) rpShell(P.beat, now);
+  if (P.beat && P.beat.b && P.play && now > P.beat.nextShell && now - P.beat.t0 < P.beat.len * 0.9) rpShell(P.beat, now);
   // map: relief × territory colour, glowing borders, city lights
   cx.globalCompositeOperation = 'source-over'; cx.fillStyle = '#070d15'; cx.fillRect(0, 0, W, H);
   cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high';
@@ -4915,21 +5008,27 @@ function rpFrame(now) {
   for (const b of R.bat) if (b.d <= P.D && P.D <= b.e + 1) { const [x, y] = P.pos(b.n), r = (2.2 + pulse * 1.2) * z * 0.5; const gr = cx.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), r); gr.addColorStop(0, 'rgba(255,245,220,.9)'); gr.addColorStop(0.4, 'rgba(255,150,60,.45)'); gr.addColorStop(1, 'rgba(255,90,30,0)'); cx.fillStyle = gr; cx.fillRect(X(x) - r, Y(y) - r, r * 2, r * 2); }
   cx.globalCompositeOperation = 'source-over';
   // the battle in focus: dotted glowing outline, slow ring, siege day count
-  if (P.beat && P.beat.k === 'battle') {
+  if (P.beat && P.beat.k === 'war') { // the new enemy's land pulses red, ours is traced in white
+    const age = (now - P.beat.t0) / P.beat.len, inA = Math.min(1, age * 4) * Math.min(1, (1 - age) * 5), own = R.own[i], pu = 0.6 + 0.4 * Math.sin(now / 150);
+    cx.save(); cx.translate(ox, oy); cx.scale(z, z); cx.lineCap = 'round';
+    for (let p = 0; p < P.M.P; p++) { if (!P.area[p]) continue; const o2 = own.charCodeAt(p) - 48;
+      if (P.beat.ids.has(o2)) { cx.strokeStyle = `rgba(255,70,55,${0.95 * inA * pu})`; cx.lineWidth = 0.85; cx.stroke(rpOutline(p)); } else if (o2 === S.player) { cx.strokeStyle = `rgba(255,255,255,${0.75 * inA})`; cx.lineWidth = 0.55; cx.stroke(rpOutline(p)); } }
+    cx.restore(); }
+  if (P.beat && P.beat.b) {
     const b = P.beat.b, [x, y] = P.pos(b.n), age = (now - P.beat.t0) / P.beat.len, inA = Math.min(1, age * 4) * Math.min(1, (1 - age) * 5);
     if (b.n < P.M.P && P.area[b.n] > 0) { cx.save(); cx.translate(ox, oy); cx.scale(z, z); const path = rpOutline(b.n);
       cx.fillStyle = `rgba(150,20,30,${0.28 * inA})`; cx.strokeStyle = `rgba(255,120,110,${0.5 * inA})`; cx.lineWidth = 0.9; cx.stroke(path);
       cx.setLineDash([0.35, 0.55]); cx.lineCap = 'round'; cx.strokeStyle = `rgba(255,255,255,${0.95 * inA})`; cx.lineWidth = 0.32; cx.stroke(path); cx.setLineDash([]); cx.restore(); }
     const rad = (Math.sqrt(P.area[b.n] || 30) * 0.9 + 6) * z;
     cx.save(); cx.translate(X(x), Y(y)); cx.rotate(now / 6000); cx.setLineDash([6 * dp, 7 * dp]); cx.strokeStyle = `rgba(235,235,225,${0.55 * inA})`; cx.lineWidth = 1.3 * dp; cx.beginPath(); cx.arc(0, 0, rad, 0, 7); cx.stroke(); cx.restore();
-    if (P.beat.dur >= 3) $('rpSiege').innerHTML = `第 <b>${Math.max(1, Math.min(P.beat.dur, Math.ceil(P.beat.dur * Math.min(1, age * 1.4))))}</b> 天<small>${b.cap ? '城破' : '仍在堅守'}</small>`;
+    if (P.beat.k === 'battle' && P.beat.dur >= 3) $('rpSiege').innerHTML = `第 <b>${Math.max(1, Math.min(P.beat.dur, Math.ceil(P.beat.dur * Math.min(1, age * 1.4))))}</b> 天<small>${b.cap ? '城破' : '仍在堅守'}</small>`;
   }
   if (P.ashT && now < P.ashT && Math.random() < 0.5) P.fx.ash(cv.clientWidth, cv.clientHeight);
   P.fx.draw(cx, X, Y, dp, now, dt); // shells, explosions, smoke, fireworks
   if (P.beat && P.beat.vig && !$('rpVigW').hidden) { const vc = $('rpVig'), vw = vc.clientWidth, vh = vc.clientHeight, vd = Math.min(2, devicePixelRatio || 1); if (vw && (vc.width !== Math.round(vw * vd) || vc.height !== Math.round(vh * vd))) { vc.width = Math.round(vw * vd); vc.height = Math.round(vh * vd); }
     const vg2 = vc.getContext('2d'); vg2.setTransform(vd, 0, 0, vd, 0, 0); VIG.draw(vg2, vw, vh, now, Math.min(1, (now - P.beat.t0) / P.beat.len), P.beat.vs, P.beat.vig); }
   // names of the biggest powers, drifting with their land
-  { const tg = new Map(rpLabels(i).map(l => [l.o, l])), kk = 1 - Math.exp(-dt / 420), fa = Math.min(1, dt / 380), boxes = [], dim = P.beat ? 0.3 : 1;
+  { const tg = new Map(rpLabels(i).map(l => [l.o, l])), kk = 1 - Math.exp(-dt / 420), fa = Math.min(1, dt / 380), boxes = [], dim0 = P.beat ? 0.3 : 1, hot = P.beat && P.beat.k === 'war' ? P.beat.ids : null;
     tg.forEach((t, o) => { if (!P.lab.has(o)) P.lab.set(o, { o, x: t.x, y: t.y, a: 0, sh: t.sh }); });
     const order = [...P.lab.values()].sort((a, b) => (tg.has(b.o) ? tg.get(b.o).sh : 0) - (tg.has(a.o) ? tg.get(a.o).sh : 0));
     cx.save(); cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineJoin = 'round';
@@ -4939,7 +5038,7 @@ function rpFrame(now) {
       const hit = boxes.some(b => Math.abs(b[0] - bx) < (b[2] + w) / 2 + 4 * dp && Math.abs(b[1] - by) < (b[3] + fs) / 2);
       const want = t && !hit ? 1 : 0; L.a += (want - L.a) * fa; if (L.a < 0.02 && !t) { P.lab.delete(L.o); continue; } if (want) boxes.push([bx, by, w, fs]); if (L.a < 0.02) continue;
       const c = rgb2(L.o).split(',').map(Number), lc = c.map(v => Math.round(v + (255 - v) * 0.55));
-      cx.globalAlpha = L.a * dim; cx.lineWidth = 3.2 * dp; cx.strokeStyle = 'rgba(4,8,12,.82)'; cx.strokeText(name, bx, by); cx.fillStyle = `rgb(${lc})`; cx.fillText(name, bx, by);
+      const dim = hot && (hot.has(L.o) || L.o === S.player) ? 1 : dim0; cx.globalAlpha = L.a * dim; cx.lineWidth = 3.2 * dp; cx.strokeStyle = 'rgba(4,8,12,.82)'; cx.strokeText(name, bx, by); cx.fillStyle = `rgb(${lc})`; cx.fillText(name, bx, by);
       if (L.o === S.player) { cx.fillStyle = 'rgba(255,255,255,.9)'; cx.fillRect(bx - w / 2, by + fs * 0.62, w, 1.4 * dp); } }
     cx.restore(); }
   // vignette
@@ -4955,7 +5054,7 @@ function rpFrame(now) {
   const sh = R.sh[i];
   if (sh && sh !== P.shLast) { P.shLast = sh; const myG = E.groupOf(S, S.player);
     $('rpStat').innerHTML = sh.split(',').slice(0, 3).map(t => { const [k2, v] = t.split(':'), g = R.g[k2] || ['?', '#999']; return `<div class="rs${k2 === myG ? ' me' : ''}"><span>${esc(g[0])}</span><b>${(v / 10).toFixed(0)}<small>%</small></b><i><em style="width:${Math.min(100, v / 10 / E.winShare(S))}%;background:${rpCol(k2)}"></em></i></div>`; }).join('') + `<div class="rs-n">勝利線 ${Math.round(E.winShare(S) * 100)}%</div>`; }
-  while (P.ti < R.ev.length && R.ev[P.ti].d <= P.D) { const e = R.ev[P.ti++]; if ((e.k === 'sur' || e.a === S.player || e.b === S.player) && now - P.tickT > 900 && !P.beat) { P.tickT = now; $('rpTick').textContent = e.k === 'sur' ? `${e.bn} 向 ${e.an} 投降` : `${e.an} 攻陷 ${e.bn} 的首都`; } }
+  while (P.ti < R.ev.length && R.ev[P.ti].d <= P.D) { const e = R.ev[P.ti++]; if ((e.k === 'sur' || e.a === S.player || e.b === S.player) && now - P.tickT > 900 && !P.beat) { P.tickT = now; $('rpTick').textContent = e.k === 'sur' ? `${e.bn} 向 ${e.an} 投降` : e.k === 'war' ? `${e.an} 向 ${e.bn} 宣戰` : e.k === 'peace' ? `${e.an} 與 ${e.bn} 議和` : `${e.an} 攻陷 ${e.bn} 的首都`; } }
   if (now - P.tickT > 2400) $('rpTick').textContent = '';
   $('rpProg').style.width = ((P.D - P.d0) / Math.max(1, P.d1 - P.d0) * 100).toFixed(1) + '%';
   requestAnimationFrame(rpFrame);
@@ -4969,7 +5068,7 @@ function rpArmies(i) {
   P.parsed.set(i, m); return m;
 }
 function rpFinale() {
-  const o = S.over || {}, R = RP.R, myName = E.groupName(S, E.groupOf(S, S.player));
+  if (RP.beat) rpBeatEnd(); const o = S.over || {}, R = RP.R, myName = E.groupName(S, E.groupOf(S, S.player));
   const nSur = R.ev.filter(e => e.k === 'sur').length, nBat = R.bat.length;
   $('rpFin').innerHTML = `<div class="rf-a ${o.win ? 'win' : ''}">${o.win ? '勝' : o.reason ? '敗' : '終'}</div><div class="rf-b">${o.win ? `${esc(myName)}，贏下了${S.map.id === 'songshan' ? '松山區' : '這座島'}。` : o.reason ? '這一局，旗沒有插到最後。' : '回顧結束。'}</div><div class="rf-c">${o.reason ? esc(o.reason) : ''}</div><div class="rf-d">${Math.min(E.END_DAY, RP.d1)} 天・${nBat} 場大戰・${nSur} 國投降</div>`;
   $('rpFin').hidden = false; $('rpFin').classList.remove('in'); void $('rpFin').offsetWidth; $('rpFin').classList.add('in');
@@ -4982,9 +5081,23 @@ function rpFinale() {
 function rpEnd() {
   if (!RP) return; const o = S.over || {}, top = RP.R.bat.slice().sort((a, b) => b.lost - a.lost).slice(0, 5);
   $('rpFin').hidden = true;
-  $('rpEnd').innerHTML = `<h2>${o.win ? '勝利！' : o.reason ? '戰局結束' : '回顧結束'}</h2>${o.reason ? `<p>${esc(o.reason)}</p>` : ''}<div class="sec">勢力消長</div><canvas id="rpChart"></canvas><div id="rpLeg" class="rp-leg"></div><div class="sec">本局最大的戰役</div>${top.map(b => `<div class="rbat"><b>${esc(rpPlace(b))}${S.map.nodes[b.n].sea ? '海戰' : '之戰'}</b><small>第 ${b.d} 天・${esc(b.an)} 進攻 ${esc(b.bn)}・${b.cap ? '攻下' : S.map.nodes[b.n].sea ? '海戰' : '守住'}・損失 ${b.lost}</small></div>`).join('') || '<p class="sub">這局沒有大規模戰役。</p>'}<div class="btns"><button class="btn" data-r="again">重播</button><button class="btn pri" data-r="end">查看結果</button></div>`;
+  $('rpEnd').innerHTML = `<h2>${o.win ? '勝利！' : o.reason ? '戰局結束' : '回顧結束'}</h2>${o.reason ? `<p>${esc(o.reason)}</p>` : ''}<div class="sec">勢力消長</div><canvas id="rpChart"></canvas><div id="rpLeg" class="rp-leg"></div>${rpTurnHtml()}${rpWarHtml()}<div class="sec">本局最大的戰役</div>${top.map(b => `<div class="rbat"><b>${esc(rpPlace(b))}${S.map.nodes[b.n].sea ? '海戰' : '之戰'}</b><small>第 ${b.d} 天・${esc(b.an)} 進攻 ${esc(b.bn)}・${b.cap ? '攻下' : S.map.nodes[b.n].sea ? '海戰' : '守住'}・損失 ${b.lost}</small></div>`).join('') || '<p class="sub">這局沒有大規模戰役。</p>'}<div class="btns"><button class="btn" data-r="again">重播</button><button class="btn pri" data-r="end">查看結果</button></div>`;
   $('rpEnd').hidden = false; rpChart();
 }
+function rpTurnHtml() { const T = RP.turn; if (!T) return '';
+  if (T.flat) return `<div class="sec">本局轉捩點</div><p class="sub">我方勢力一路都很平穩，沒有一場仗明顯改變戰局。</p>`;
+  const up = T.dlt > 0; return `<div class="sec">本局轉捩點</div><div class="rturn ${up ? 'up' : 'dn'}"><b>第 ${T.d} 天・${esc(T.what)}</b><small>${up ? '▲' : '▼'} 之後我方勢力 ${T.a0}% → ${T.a1}%（第 ${T.d0}–${T.d1} 天）</small></div>`; }
+function rpWarHtml() { // every side we fought: who declared, when, and how it ended
+  const me = S.player, W = rpWars(), R = RP.R, by = new Map();
+  for (const e of W) { const id = e.a === me ? e.b : e.a; if (!by.has(id)) by.set(id, { id, nm: rpNm(id, e.a === me ? e.bn : e.an), first: null, n: 0, peace: null }); const x = by.get(id);
+    if (e.k === 'war') { x.n++; if (!x.first) x.first = e; x.peace = null; } else x.peace = e; }
+  const rows = [...by.values()].filter(x => x.first).sort((a, b) => a.first.d - b.first.d);
+  if (!rows.length) return `<div class="sec">我方的戰爭</div><p class="sub">${R.pw ? '這局我方沒有和任何一方開戰。' : '這局是舊版本開始的，沒有宣戰紀錄。'}</p>`;
+  const sur = R.ev.filter(e => e.k === 'sur'), more = rows.length > 8 ? rows.length - 8 : 0;
+  return `<div class="sec">我方的戰爭</div>` + rows.slice(0, 8).map(x => { const N = S.nations[x.id] || {}, f = x.first;
+    const end = sur.some(e => e.b === me && (e.a === x.id || E.friendly(S, x.id, e.a))) ? '我方投降' : sur.some(e => e.b === x.id && (e.a === me || E.friendly(S, me, e.a))) ? '對方投降'
+      : x.peace ? `第 ${x.peace.d} 天議和` : E.atWar(S, me, x.id) ? '打到最後' : N.alive === false ? '對方被消滅' : (S.nations[me] || {}).alive === false ? '我方覆滅' : '已停戰';
+    return `<div class="rwar"><i style="background:${N.color || '#999'}"></i><div><b>${esc(x.nm)}</b><small>第 ${f.d} 天・${f.a === me ? '我方宣戰' : '對方宣戰'}${x.n > 1 ? `・交戰 ${x.n} 次` : ''}・${end}</small></div></div>`; }).join('') + (more ? `<p class="sub">還有 ${more} 方未列出</p>` : ''); }
 function rpChart() { // share of each leading side over the whole game, with the win line
   const R = RP.R, cv = $('rpChart'); if (!cv || !R.sh.length) return; const dp = Math.min(2.5, devicePixelRatio || 1), w = cv.clientWidth || 320, h = 150; cv.width = w * dp; cv.height = h * dp; const g = cv.getContext('2d'); g.scale(dp, dp);
   const series = new Map(); R.sh.forEach((t, i) => { if (!t) return; for (const kv of t.split(',')) { const [k, v] = kv.split(':'); if (!series.has(k)) series.set(k, []); series.get(k).push([R.d[i], v / 10]); } });
@@ -4998,7 +5111,10 @@ function rpChart() { // share of each leading side over the whole game, with the
   g.setLineDash([4, 4]); g.strokeStyle = 'rgba(200,50,58,.85)'; g.beginPath(); g.moveTo(x0, Y(win)); g.lineTo(x1, Y(win)); g.stroke(); g.setLineDash([]); g.fillStyle = 'rgba(230,120,120,.9)'; g.fillText('勝利線 ' + Math.round(win) + '%', x0 + 4, Y(win) - 4);
   for (const k of keys.slice().reverse()) { const pts = series.get(k), col = rpCol(k), me = k === myG; g.strokeStyle = col; g.lineWidth = me ? 2.8 : 1.6; g.lineJoin = 'round'; if (me) { g.shadowColor = col; g.shadowBlur = 6; }
     g.beginPath(); let last = -1e9; for (const [d, v] of pts) { if (d - last > R.k * 3.5) g.moveTo(X(d), Y(v)); else g.lineTo(X(d), Y(v)); last = d; } g.stroke(); g.shadowBlur = 0; }
-  $('rpLeg').innerHTML = keys.map(k => `<span class="${k === myG ? 'me' : ''}"><i style="background:${rpCol(k)}"></i>${esc((R.g[k] || ['?'])[0])} 最高 ${Math.round(peak(k))}%</span>`).join('');
+  const T = RP.turn; if (T && !T.flat) { g.fillStyle = 'rgba(255,205,90,.13)'; g.fillRect(X(T.d0), y0, Math.max(2, X(T.d1) - X(T.d0)), y1 - y0); g.setLineDash([3, 3]); g.strokeStyle = 'rgba(255,214,110,.95)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(X(T.d), y0); g.lineTo(X(T.d), y1); g.stroke(); g.setLineDash([]);
+    g.fillStyle = '#ffd66e'; g.font = '700 10px "Noto Sans TC",sans-serif'; g.textAlign = X(T.d) > x1 - 40 ? 'right' : 'left'; g.fillText('轉捩點', X(T.d) + (g.textAlign === 'right' ? -3 : 3), X(T.d) < x0 + 80 ? y1 - 12 : y0 + 9); g.textAlign = 'left'; }
+  for (const e of rpWars()) if (e.k === 'war' && e.d >= d0) { const x = X(Math.min(d1, e.d)); g.fillStyle = e.a === S.player ? 'rgba(255,110,90,.95)' : 'rgba(255,170,150,.75)'; g.beginPath(); g.moveTo(x, y1 - 7); g.lineTo(x - 3.5, y1); g.lineTo(x + 3.5, y1); g.closePath(); g.fill(); }
+  $('rpLeg').innerHTML = (T && !T.flat ? '<span><i style="background:#ffd66e"></i>轉捩點</span>' : '') + (rpWars().some(e => e.k === 'war') ? '<span><i style="background:#ff6e5a"></i>▲ 宣戰</span>' : '') + keys.map(k => `<span class="${k === myG ? 'me' : ''}"><i style="background:${rpCol(k)}"></i>${esc((R.g[k] || ['?'])[0])} 最高 ${Math.round(peak(k))}%</span>`).join('');
 }
 $('replay').onclick = e => {
   const b = e.target.closest('[data-r]'); if (!b || !RP) return; const r = b.dataset.r;
@@ -5015,7 +5131,7 @@ window.addEventListener('resize', () => { posZoom(); tutPlace(); rpSize(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 buildIcons(); posZoom(); sndBtn(); startScreen(); requestAnimationFrame(loop);
 { const lastV = store.get('tw-ver'); if (lastV !== GAME_VER.v) { if (lastV || slotMeta(0)) toast(`已更新到版本 ${GAME_VER.v}：${GAME_VER.notes.join('、')}`); store.set('tw-ver', GAME_VER.v); } }
-window.__game = { get S() { return S; }, set speed(v) { speed = v; }, select, centerOn, renderPane, openSheet, nodeXY: n => [sx(S.map.nodes[n].lx), sy(S.map.nodes[n].ly)], get z() { return z; }, view: () => ({ z, ox, oy }), saveNow, get slot() { return curSlot; } };
+window.__game = { get S() { return S; }, set speed(v) { speed = v; }, select, centerOn, renderPane, openSheet, nodeXY: n => [sx(S.map.nodes[n].lx), sy(S.map.nodes[n].ly)], get z() { return z; }, view: () => ({ z, ox, oy }), saveNow, get slot() { return curSlot; }, get RP() { return RP; } };
 }
 
 </script>
