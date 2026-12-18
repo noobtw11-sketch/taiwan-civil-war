@@ -978,7 +978,8 @@ function onRoad(a) { return a.path.length > 0 && a.sd > 0 && a.st / a.sd >= DEPA
 function atNode(a) { return !a.road && !onRoad(a); }
 function inBattle(s, a) { return !!a.road || (!!s.battle && !!s.battle[a.node] && atNode(a)); }
 const SETTLE_H = 72, GARRISON_MOR = 8;
-function settled(s, a) { return !a.navy && (a.stay || 0) >= SETTLE_H && !s.map.nodes[a.node].sea && friendly(s, a.o, s.prov[a.node].o); }
+const onOwnRoad = (s, a) => !!s.map.rs && !a.navy && a.seg >= 0 && !!s.map.rs.segs[a.seg] && friendly(s, a.o, s.sego[a.seg]); // 松山: your own streets are your land
+function settled(s, a) { return !a.navy && (a.stay || 0) >= SETTLE_H && !s.map.nodes[a.node].sea && (friendly(s, a.o, s.prov[a.node].o) || onOwnRoad(s, a)); }
 function armyName(a) { return a.navy ? '艦隊（' + a.id + '）' : '第 ' + a.id + ' 軍'; }
 function seasonMv(s, terr, g) { const se = season(s); if (se === 0 && (terr === 'plains' || terr === 'farm')) return 1.15; if (se === 1 && (terr === 'jungle' || terr === 'marsh')) return hasTr(g, 'jungle') ? 1 : 1.3; if (se === 3 && !hasTr(g, 'winter')) { if (terr === 'alpine') return 1.5; if (terr === 'tundra') return 1.4; } return 1; }
 function widthAt(M, n) { const nd = M.nodes[n]; let w = TER[nd.terr].w; if (nd.feat.includes('pass')) w = Math.min(w, 4); if (nd.city) w = Math.round(w * 0.85); return w; }
@@ -1225,7 +1226,7 @@ function segH(s, a, j, rail, pace) {
 function segStepOk(s, a, i, j, rail) { // can this army go from segment i to segment j right now?
   const R = s.map.rs, ki = R.segs[i].k, kj = R.segs[j].k, oj = s.prov[kj].o;
   if (rail) return (!atWar(s, a.o, s.prov[ki].o) || friendly(s, a.o, blkOwner(s, R.blk[i]))) && !hostileBlk(s, i, a.o) && !hostileBlk(s, j, a.o); // MRT: board anywhere but an enemy-held station; it runs under neutral 里
-  const ok = friendly(s, a.o, oj) || atWar(s, a.o, oj) || hasPass(s, a.o, oj);
+  const ok = friendly(s, a.o, oj) || atWar(s, a.o, oj) || hasPass(s, a.o, oj) || friendly(s, a.o, s.sego[j]); // your own streets are open to you even inside someone else's 里
   return ok;
 }
 function roadRoute(s, a, from, to) {
@@ -1266,7 +1267,12 @@ const blkOf = (s, a) => { const R = s.map.rs; return R && a.seg >= 0 && R.segs[a
 function hostileNear(s, o, b) { // an enemy army whose reach (its block and the blocks next to it) covers block b
   const R = s.map.rs; if (b < 0) return null; for (const c of s.armies) { if (c.dead || c.navy || !atWar(s, o, c.o) || !(c.seg >= 0)) continue; const cb = R.blk[c.seg]; if (cb === b || R.bnb[b].includes(cb)) return c; } return null; }
 function takeBlock(s, b, o) { const R = s.map.rs, v0 = s.segv || 0; for (const j of R.blocks[b].segs) takeSeg(s, j, o); return (s.segv || 0) !== v0; }
-function officeCheck(s, k) { // the 里 falls to whoever holds its office block
+function officeTake(s, a) { // an army at war with the 里 that stands in its office block, with no defenders left around it, takes the 里
+  const R = s.map.rs, k = a.node; if (!R || !R.offBlk || a.navy || !(k >= 0 && k < s.map.P) || !(a.seg >= 0) || R.blk[a.seg] !== R.offBlk[k]) return false;
+  const P = s.prov[k]; if (P.o === a.o || friendly(s, a.o, P.o) || !atWar(s, a.o, P.o) || hostileNear(s, a.o, R.offBlk[k])) return false;
+  const sc = smallCap(s, a.o); if (sc && P.c !== a.o && provsOf(s, a.o).length >= sc.p) return false;
+  capture(s, k, a.o); return true; }
+function officeCheck(s, k) { // the 里 also falls to whoever holds most of the streets of its office block
   const R = s.map.rs; if (!R || !R.offBlk || !(k >= 0 && k < s.map.P)) return; const P = s.prov[k], o = blkOwner(s, R.offBlk[k]);
   if (o < 0 || o === P.o || !s.nations[o] || !s.nations[o].alive || !atWar(s, o, P.o)) return; const sc = smallCap(s, o); if (sc && P.c !== o && provsOf(s, o).length >= sc.p) return; capture(s, k, o); }
 function takeSeg(s, j, o) { const cur = s.sego[j]; if (cur === o) return; const C = s.nations[cur]; if (cur < 0 || !C || !C.alive || atWar(s, o, cur)) { s.sego[j] = o; s.segv = (s.segv || 0) + 1; } }
@@ -1278,7 +1284,7 @@ function roadMove(s, a) {
     for (const b of (s.bars || [])) if (b.by === a.id && b.bt > 0 && R.segs[b.j].k === a.node) { b.bt--; if (b.bt <= 0) s.segv = (s.segv || 0) + 1; }
     const b = R.blk[a.seg], bo = blkOwner(s, b);
     if (a.stay >= (R.blocks[b].off ? OFF_TAKE_H : BLK_TAKE_H) && bo !== a.o && (bo < 0 || !s.nations[bo] || !s.nations[bo].alive || atWar(s, a.o, bo)) && !hostileNear(s, a.o, b) && takeBlock(s, b, a.o) && (a.o === s.player || bo === s.player)) log(s, `${nm(s, a.o)} 拿下了 ${M.nodes[a.node].name}的「${R.blocks[b].nm}」街區${R.blocks[b].off ? '（里辦公處）' : ''}`, true);
-    officeCheck(s, a.node);
+    if (!officeTake(s, a)) officeCheck(s, a.node);
     return;
   }
   a.stay = 0;
@@ -1292,6 +1298,7 @@ function roadMove(s, a) {
     a.rh -= a.rH; a.rp.shift(); const bi = R.blk[a.seg], bj = R.blk[j]; a.seg = j;
     takeSeg(s, j, a.o); if (kj !== a.node) a.node = kj; if (bj === R.offBlk[kj]) officeCheck(s, kj);
     if (bj !== bi && !isEvasive(a)) { const h = hostileNear(s, a.o, bj); if (h && !(a.ev && !hasScout(h))) { stopRoad(a); return; } } // walked into an enemy's reach: stop and fight (避戰 slips past unless they have scouts)
+    if (bj === R.offBlk[kj]) officeTake(s, a); // reached an undefended 里 office: the 里 is yours
     if (a.rp.length) a.rH = segH(s, a, a.rp[0], isRailSeg(R, j, a.rp[0]), armyPace(s, a)); else stopRoad(a);
   }
 }
@@ -2250,7 +2257,7 @@ function combat(s) {
         const ul = []; let tot = 0;
         for (const a of list) if (a.o === e && fight(a)) for (const u of a.u) { ul.push([u, a]); tot += UT[u.t].hp; }
         if (!tot) continue;
-        const defender = !isSea && !road && friendly(s, e, po);
+        const defender = !isSea && !road && (friendly(s, e, po) || (!!grp && list.some(a => friendly(s, e, a.o) && fight(a) && !(a.rp && a.rp.length) && onOwnRoad(s, a)))); // 松山: holding your own streets counts as defending
         const dm = defender ? defMod(s, node) : (isSea && nd.terr === 'reef' ? 1.2 : 1);
         const escort = isSea && list.some(b => b.o === e && b.navy);
         for (const [u, a] of ul) { const T = UT[u.t], transport = isSea && !a.navy; const df = transport ? 2.5 : T.def * dm; dmg.push([u, per * T.hp / tot * 6 / (6 + df) * (defender ? (nd.terr === 'plains' ? PLAIN_DEF_BASE : DEF_BASE) : 1) * dmgTaken(genOf(s, a), defender) * (transport && escort ? 0.5 : 1) * (T.sub && !oDD ? 0.5 : 1)]); }
@@ -2317,7 +2324,7 @@ function supply(s) {
     for (let h = 0; h < sq.length; h++) { const [v, d] = sq[h]; for (const j of M.nodes[v].adj) { if (ok[j]) continue; if (M.nodes[j].sea) { if (d < 2 && !cut(n.id, j)) { ok[j] = 1; sq.push([j, d + 1]); } } else { const o = s.prov[j].o; if (friendly(s, n.id, o) || atWar(s, n.id, o)) ok[j] = 1; } } }
     s.sup.push(ok);
   }
-  for (const a of s.armies) a.oos = !a.navy && !(s.sup[a.o] && s.sup[a.o][a.node]) && !settled(s, a);
+  for (const a of s.armies) a.oos = !a.navy && !(s.sup[a.o] && s.sup[a.o][a.node]) && !settled(s, a) && !onOwnRoad(s, a);
 }
 function capDistances(s, n) {
   const M = s.map, d = new Int32Array(M.nodes.length).fill(-1), cap = s.nations[n].cap; if (cap < 0) return d;
@@ -2488,7 +2495,7 @@ function provinceDaily(s) {
     const ok2 = Math.min(1, ovk[n] || 0); // an overextended dominant party keeps a weaker grip on what it took
     // unrest is now rare (−97%) and each place gets a long quiet spell afterwards; only an overextended dominant side keeps the old risk on land it took
     const unrestK = ok2 > 0 && P.c !== n ? 0.03 + 0.97 * Math.min(1, ok2) : 0.03;
-    if (threat > 0 && p !== Nn.cap && !(P.rebT > day(s)) && rnd(s) < threat * 0.07 * unrestK * (1 - supp * (1 - 0.6 * ok2)) * (1 + 1.5 * ok2) * (n === s.player ? P_REB[s.diff] : 1) * (s.pm ? 0.5 : 1)) rebellion(s, p, threat, ok2 > 0 && P.c !== n);
+    if (threat > 0 && p !== Nn.cap && !(P.rebT > day(s)) && rnd(s) < threat * 0.07 * unrestK * (1 - supp * (1 - 0.6 * ok2)) * (1 + 1.5 * ok2) * (n === s.player ? P_REB[s.diff] : 1) * (s.pm ? 0.5 : 1) * (s.map.rs ? 0.4 : 1)) rebellion(s, p, threat, ok2 > 0 && P.c !== n); // 松山: neighbourhoods rarely rise up
   }
 }
 function economy(s) {
@@ -2609,7 +2616,7 @@ function heal(s) {
     if (a.road) continue;
     if (oos) wear(a, 1.5);
     else if (a.navy) { if (!nd.sea && friendly(s, a.o, s.prov[a.node].o)) for (const u of a.u) u.hp = Math.min(UT[u.t].hp, u.hp + 4); }
-    else if (!att && !nd.sea && (friendly(s, a.o, s.prov[a.node].o) || (M.rs && friendly(s, a.o, blkOwner(s, blkOf(s, a)))))) { const hosp = M.rs ? (nd.poi || []).some((f, i) => f.t === 'hosp' && friendly(s, a.o, facOwner(s, a.node, i))) : nd.hosp;
+    else if (!att && !nd.sea && (friendly(s, a.o, s.prov[a.node].o) || onOwnRoad(s, a) || (M.rs && friendly(s, a.o, blkOwner(s, blkOf(s, a)))))) { const hosp = M.rs ? (nd.poi || []).some((f, i) => f.t === 'hosp' && friendly(s, a.o, facOwner(s, a.node, i))) : nd.hosp;
       const hv = (2 + (hasTr(g, 'inspire') ? 1.5 : 0)) * (hosp ? (M.rs && convHas(s, a.node, '野戰醫院', a.o, false) ? 3 : 2) : M.rs && nearConv(s, a.node, '野戰醫院', a.o) ? 1.5 : 1) + (M.rs && nearConv(s, a.node, '補給站', a.o) ? 0.5 : 0); for (const u of a.u) u.hp = Math.min(UT[u.t].hp, u.hp + hv); }
   }
   for (const w of s.wings) if (!w.m) w.hp = Math.min(UT[w.t].hp, w.hp + 3);
@@ -3001,14 +3008,14 @@ return { W, H, DAY, YEAR, year, END_DAY, ekey, SS_TRAIT, CONV, convOf, convertCh
   genMap, newGame, step, order, etaHours, dijkstra, pathTo, segHours, canStep,
   declareWar, makePeace, proposePeace, proposeAlly, resolveCapit, queueBuild, cancelBuild, buildCheck,
   cmdSplit, cmdMerge, cmdWing, cmdRebase, cmdEvade, save, load,
-  demolish, SPY, SPY_MAX, INTEL_DAYS, CI_COST, CI_UPK, ciLevel, hasIntel, intelUntil, spyOps, spyOdds, spyCheck, sendSpy, buyCI, dropCI, tradeLand, landName, landValue, tradeCheck, tradeOdds, proposeTrade, TREATY, TREATY_DAYS, treatyUntil, hasPass, proposeTreaty, cancelTreaty, blkOwner, blkOwners, blkOf, facOwner, hostileNear, takeBlock, officeCheck, BLK_TAKE_H, OFF_TAKE_H, convHas, bridgesOf, bridgeOut, BLOWN_DAYS, BLOWN_H, PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, winShare, holdDays, IND_SHARE, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
+  demolish, SPY, SPY_MAX, INTEL_DAYS, CI_COST, CI_UPK, ciLevel, hasIntel, intelUntil, spyOps, spyOdds, spyCheck, sendSpy, buyCI, dropCI, tradeLand, landName, landValue, tradeCheck, tradeOdds, proposeTrade, TREATY, TREATY_DAYS, treatyUntil, hasPass, proposeTreaty, cancelTreaty, blkOwner, blkOwners, blkOf, facOwner, hostileNear, takeBlock, officeCheck, officeTake, onOwnRoad, BLK_TAKE_H, OFF_TAKE_H, convHas, bridgesOf, bridgeOut, BLOWN_DAYS, BLOWN_H, PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, winShare, holdDays, IND_SHARE, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
   rel, atWar, friendly, warsOf, alive, day, provsOf, armyStr, power, vpOf, totalVP, garrison, airSup, dst, log, rnd };
 })();
 if (typeof module !== 'undefined') module.exports = ENG;
 
 </script>
 <script>
-const GAME_VER = {"v": "1.35", "date": "2026/12/17", "notes": ["新增間諜：打探情報、破壞、竊取、煽動與策反", "可以加強反間，電腦也會派間諜"]};
+const GAME_VER = {"v": "1.36", "date": "2026/12/18", "notes": ["介面與平衡小修正"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2', K = 9;
@@ -3783,7 +3790,7 @@ function paneSel() {
 function crossName(j, v) { const R = S.map.rs, me2 = R.segs[j].nm, o = R.vseg[v].filter(i => i !== j && R.segs[i].nm !== me2).map(i => shortName(R.names[R.segs[i].nm]) || R.names[R.segs[i].nm]); return o.length ? [...new Set(o)].slice(0, 2).join('、') : '路底'; }
 function barPane(a, own) { // 拒馬 controls for an army standing on a street
   const R = S.map.rs, sg = R.segs[a.seg], here = E.barsAt(S, a.seg), moving = a.rp && a.rp.length; let h = '';
-  { const b = R.blk[a.seg], bo = E.blkOwner(S, b), BN = S.nations[bo]; h += `<p class="sub">防守範圍：所在的街區和相鄰的 ${R.bnb[b].length} 個街區；敵軍從更遠的街區繞過去就不會碰上。這個街區${bo === a.o ? '已經是你的' : `目前屬於 ${BN ? esc(BN.name) : '—'}，停留 ${R.blocks[b].off ? E.OFF_TAKE_H : E.BLK_TAKE_H} 小時（附近沒有敵軍）就能拿下`}${R.blocks[b].off ? '；<b>這裡是里辦公處</b>' : ''}。</p>`; }
+  { const b = R.blk[a.seg], bo = E.blkOwner(S, b), BN = S.nations[bo]; h += `<p class="sub">防守範圍：所在的街區和相鄰的 ${R.bnb[b].length} 個街區；敵軍從更遠的街區繞過去就不會碰上。${R.blocks[b].off ? `<b>這裡是${esc(S.map.nodes[R.blocks[b].k].name)}的里辦公處</b>${S.prov[R.blocks[b].k].o === a.o ? '，這個里是你的' : '：附近沒有守軍時，進來就拿下整個里'}` : `這個街區${bo === a.o ? '已經是你的' : `目前屬於 ${BN ? esc(BN.name) : '—'}，停留 ${E.BLK_TAKE_H} 小時（附近沒有敵軍）就能拿下`}`}。${E.onOwnRoad(S, a) ? '腳下是自己的路，算在自己的領土。' : ''}</p>`; }
   if (here.length) h += `<p class="sub">這條路上的拒馬：${here.map(b => `${esc(S.nations[b.o] ? S.nations[b.o].name : '')}（${b.bt > 0 ? `架設中，還要 ${b.bt} 小時` : `耐久 ${Math.max(0, Math.round(b.hp))}/${E.BAR_HP}`}，擋 ${esc(crossName(a.seg, b.v))} 那頭）`).join('；')}</p>`;
   if (!own) return h;
   const can = v => !here.some(b => b.v === v), carry = a.cb || 0, cost = carry ? '用帶著的拒馬' : `5 個拒馬，金 ${E.BAR_COST[0]}`;
@@ -3795,7 +3802,7 @@ function cityInfo(p, own) { // 松山: the real facilities of this 里, its MRT 
   const M = S.map, nd = M.nodes[p], P = S.prov[p]; let h = '';
   if (nd.traits && nd.traits.length) h += `<div class="sec">地方特性</div><div class="poi">${nd.traits.map(k => `<div><b>${esc(E.SS_TRAIT[k].name)}</b><small>${esc(E.SS_TRAIT[k].d)}</small></div>`).join('')}</div>`;
   { const R = M.rs, O = R.office[p], bs = R.blocks.map((B, q) => q).filter(q => R.blocks[q].k === p), ob = R.offBlk[p], oo = E.blkOwner(S, ob);
-    h += `<div class="sec">里辦公處與街區</div><p class="sub">${O ? `<b>${esc(O.n)}</b>（${esc(O.addr)}）` : '里辦公處'}在「${esc(R.blocks[ob].nm)}」街區。<b>誰佔下里辦公處的街區，誰就擁有這個里</b>（建設、徵兵、割讓）；其他街區可以各自被佔領，街區裡的設施歸佔領的人使用。部隊在一個街區停留 ${E.BLK_TAKE_H} 小時（里辦公處的街區要 ${E.OFF_TAKE_H} 小時）、附近沒有敵軍，就能拿下整個街區。</p>`;
+    h += `<div class="sec">里辦公處與街區</div><p class="sub">${O ? `<b>${esc(O.n)}</b>（${esc(O.addr)}）` : '里辦公處'}在「${esc(R.blocks[ob].nm)}」街區。<b>攻進里辦公處的街區、打敗附近的守軍，就拿下這個里</b>（建設、徵兵、割讓）。其他街區可以各自佔領：部隊停留 ${E.BLK_TAKE_H} 小時、附近沒有敵軍，就拿下整個街區，裡面的設施歸你使用。部隊站在自己的路上就算在自己的領土：有補給、可以休養，也算防守方。</p>`;
     h += `<div class="poi blks">${bs.map(q => { const B = R.blocks[q], o = E.blkOwner(S, q), N = S.nations[o], fac = (nd.poi || []).filter(f => f.blk === q).map(f => f.n), here = S.armies.filter(a => !a.navy && a.seg >= 0 && R.blk[a.seg] === q);
       return `<div><b>${q === ob ? '🏛 ' : ''}${esc(B.nm)}</b><small><span class="dot" style="background:${N ? N.color : '#999'}"></span>${N ? esc(N.name) : '—'}${o === S.player ? '（你）' : ''} · 街道 ${B.segs.length} 段${fac.length ? ' · ' + fac.map(esc).join('、') : ''}${here.length ? ' · 部隊：' + here.map(a => esc(S.nations[a.o].name)).join('、') : ''}</small></div>`; }).join('')}</div>`; }
   if (nd.poi && nd.poi.length) { const cv = E.convOf(S, p), q = P.cvq;
@@ -4204,7 +4211,7 @@ function startScreen() {
     return `<button class="ncard ${i === pickN ? 'on' : ''}" style="--c:${st.colors[i]}" data-m="n" data-i="${i}"><b>${esc(nm2)}</b><small>${esc(st.desc[i])}${ss ? '' : ` · ${cnt[i]} 省`}</small></button>`; }).join('');
   const mseg = `<div class="seg">${Object.entries(unlocked() ? Object.assign({}, E.MODES, E.HIDDEN_MODES) : E.MODES).map(([k, v]) => `<button data-m="mode" data-i="${k}" class="${k === pickMode ? 'on' : ''}">${v}</button>`).join('')}</div>`;
   const pseg = pm ? `<div class="seg sm">${groups.map((g, k) => `<button data-m="pp" data-i="${k}" class="${k === pickP ? 'on' : ''}">${g.name} ${st.party.filter(x => x === g.i).length}</button>`).join('')}</div>` : '';
-  const howPm = ss ? `<div class="note">隱藏模式：臺北市松山區 33 個里各自成國，國力依各里人口設定。地圖畫出每一條街道（開放街圖），部隊站在街道上、沿著路一段一段走，可以點任何一條路當目的地；走過敵方的路就佔領它，佔領的路每天給金錢、自己的路走得快。每個里依大馬路切成幾個「街區」，部隊在一個街區停留 6 小時（里辦公處的街區 12 小時）、附近沒有敵軍就拿下整個街區；誰佔下里辦公處（地圖上的「辦」）所在的街區，誰就擁有那個里，其他街區裡的設施則歸佔領的人使用。部隊只守得住所在和相鄰的街區，繞遠路可以避開敵軍。部隊停在路上可以在路的一頭架拒馬（5 個金 3，要 8 小時架好），拒馬有耐久、可以收起來帶走，別人得打掉才能過。每個里依真實街道算出特性（例如巷弄迷宮守軍防禦 +20%），學校、醫院、警局、公園等公共建設可以改建成軍校、野戰醫院、軍械庫、練兵場。放大地圖會顯示每條路的路名。控制捷運站的里能搭文湖線、松山新店線 2 小時直達下一站。各里依真實設施（派出所、醫院、企業總部、學校、夜市…）有不同加成；只有精忠里的松山機場能起降飛機，北邊和東邊是基隆河（只能開炮艦和驅逐艦）。沒有政黨，可以組「同盟」（最多 ${E.LEAGUE_MAX} 國）。同盟或單一里控制全區 60% 人口並維持 30 天獲勝；時間到則人口最多的獲勝。里與戰爭純屬虛構，與真實的里長和里民無關。<br><small>里界：內政部村里界圖；人口：松山區公所 99 年底各里人口；街道：© OpenStreetMap 貢獻者；路名、道路等級、設施：臺北市政府開放資料；里辦公處：松山區公所</small></div>` : !pm ? `<div class="note">${pickMode === 'county' ? '22 個縣市各自成國' : '依生活圈與文化歷史分成 10 個地區'}，國力依 2026 年各縣市常住人口與平均家戶所得設定。沒有政黨，可以組「同盟」（最多 ${E.LEAGUE_MAX} 國）。勝利依人口計算：同盟或單一國家控制全臺 ${Math.round(E.WIN_SHARE * 100)}% 人口並維持 ${E.HOLD_DAYS} 天獲勝；時間到則人口最多的獲勝。國家與戰爭純屬虛構。<br><small>人口：主計總處 115 年常住人口；所得：113 年家庭收支調查（金門、連江為估計）</small></div>` : pm ? `<div class="note">架空情境：各國領地依 2026 年 11 月 28 日九合一選舉的縣市長得票分配（得票 20% 以上才有領地），在議會有 3 席以上的政黨可在當地自成一國；各國首領、將領、黨規與戰爭全部是虛構的，與真實人物及政黨的立場或行為無關。</div>` : '';
+  const howPm = ss ? `<div class="note">隱藏模式：臺北市松山區 33 個里各自成國，國力依各里人口設定。地圖畫出每一條街道（開放街圖），部隊站在街道上、沿著路一段一段走，可以點任何一條路當目的地；走過敵方的路就佔領它，佔領的路每天給金錢、自己的路走得快。每個里依大馬路切成幾個「街區」，攻進里辦公處（地圖上的「辦」）所在的街區、打敗附近的守軍，就拿下那個里；其他街區停留 6 小時、附近沒有敵軍就能拿下，裡面的設施歸佔領的人使用。部隊站在自己的路上就算在自己的領土。部隊只守得住所在和相鄰的街區，繞遠路可以避開敵軍。部隊停在路上可以在路的一頭架拒馬（5 個金 3，要 8 小時架好），拒馬有耐久、可以收起來帶走，別人得打掉才能過。每個里依真實街道算出特性（例如巷弄迷宮守軍防禦 +20%），學校、醫院、警局、公園等公共建設可以改建成軍校、野戰醫院、軍械庫、練兵場。放大地圖會顯示每條路的路名。控制捷運站的里能搭文湖線、松山新店線 2 小時直達下一站。各里依真實設施（派出所、醫院、企業總部、學校、夜市…）有不同加成；只有精忠里的松山機場能起降飛機，北邊和東邊是基隆河（只能開炮艦和驅逐艦）。沒有政黨，可以組「同盟」（最多 ${E.LEAGUE_MAX} 國）。同盟或單一里控制全區 60% 人口並維持 30 天獲勝；時間到則人口最多的獲勝。里與戰爭純屬虛構，與真實的里長和里民無關。<br><small>里界：內政部村里界圖；人口：松山區公所 99 年底各里人口；街道：© OpenStreetMap 貢獻者；路名、道路等級、設施：臺北市政府開放資料；里辦公處：松山區公所</small></div>` : !pm ? `<div class="note">${pickMode === 'county' ? '22 個縣市各自成國' : '依生活圈與文化歷史分成 10 個地區'}，國力依 2026 年各縣市常住人口與平均家戶所得設定。沒有政黨，可以組「同盟」（最多 ${E.LEAGUE_MAX} 國）。勝利依人口計算：同盟或單一國家控制全臺 ${Math.round(E.WIN_SHARE * 100)}% 人口並維持 ${E.HOLD_DAYS} 天獲勝；時間到則人口最多的獲勝。國家與戰爭純屬虛構。<br><small>人口：主計總處 115 年常住人口；所得：113 年家庭收支調查（金門、連江為估計）</small></div>` : pm ? `<div class="note">架空情境：各國領地依 2026 年 11 月 28 日九合一選舉的縣市長得票分配（得票 20% 以上才有領地），在議會有 3 席以上的政黨可在當地自成一國；各國首領、將領、黨規與戰爭全部是虛構的，與真實人物及政黨的立場或行為無關。</div>` : '';
   showModal(`<div id="start" style="width:100%;display:flex;justify-content:center"><div class="mbox"><h1 class="title">${ss ? '松山區里內戰' : '臺灣內戰'}<small>${ss ? '33 個里依人口割據一方，最多 4 里結成同盟，爭奪全松山區。' : pm ? esc(mInfo.sub) : pickMode === 'county' ? '22 個縣市依人口與資源割據一方，最多 4 國結成同盟，爭奪全臺人口。' : '10 個生活圈依文化與歷史割據一方，最多 4 國結成同盟，爭奪全臺人口。'}</small></h1>
   <div class="sec">模式</div>${mseg}${howPm}${pm ? `<div class="tutin"><div><b>第一次玩？</b><small>跟著教學一步步操作，大約 5 分鐘。</small></div><button class="btn pri" data-m="tut">教學關</button></div>` : ''}<div class="sec">選擇你的勢力</div>${pseg}<div class="ncards ${pm ? 'sm' : ''}">${cards}</div>
   <div class="sec">難度</div><div class="seg">${['簡單', '普通', '困難'].map((t, i) => `<button data-m="d" data-i="${i}" class="${i === pickD ? 'on' : ''}">${t}</button>`).join('')}</div>
