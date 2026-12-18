@@ -2204,27 +2204,37 @@ function recEndBattles(s, all) {
 function recEvent(s, e) { if (s.tut) return; const R = recInit(s); e.d = day(s); R.ev.push(e); if (R.ev.length > 300) R.ev.shift(); }
 /* ---------------- long-range fire: artillery, gunboats and battleships support a battle being fought in the next province ---------------- */
 const RANGED = { art: 0.6, gb: 0.75, bb: 0.6 }, K_RNG = 0.1;
-function rangedFire(s, dmg) {
-  const M = s.map; s.shots = [];
+function rangedFire(s, dmg, groups) {
+  const M = s.map, R = M.rs; s.shots = [];
   const land = new Map(); for (const a of s.armies) if (!a.navy && atNode(a) && a.u.length) { let l = land.get(a.node); if (!l) land.set(a.node, l = []); l.push(a); }
+  // 松山: battles are fought block by block, so artillery aims at a battle group, not at a whole 里
+  const fights = []; if (R && groups) groups.forEach((list, key) => { if (typeof key !== 'string' || key[0] !== 'b') return; const os = [...new Set(list.map(x => x.o))]; if (!os.some((x, i) => os.slice(i + 1).some(y => atWar(s, x, y)))) return;
+    const blks = new Set(); for (const x of list) if (x.seg >= 0) blks.add(R.blk[x.seg]); fights.push({ list, blks, node: list[0].node }); });
+  const inFight = new Set(); for (const f of fights) for (const x of f.list) inFight.add(x);
   for (const a of s.armies) {
-    if (!atNode(a) || (a.path.length && a.st > 0) || (!a.navy && s.battle[a.node])) continue;
-    let fire = 0; for (const u of a.u) { const r = RANGED[u.t]; if (r) fire += UT[u.t].atk * u.hp / UT[u.t].hp * r; }
+    if (!atNode(a) || (a.path.length && a.st > 0) || (a.rp && a.rp.length) || a.road) continue; // marching armies do not fire
+    if (R ? inFight.has(a) : s.battle[a.node]) continue; // busy fighting where they stand
+    const ga = genOf(s, a); let fire = 0; for (const u of a.u) { const r = RANGED[u.t]; if (r) fire += UT[u.t].atk * u.hp / UT[u.t].hp * r * (u.t === 'art' && hasTr(ga, 'arty') ? 1.25 : 1); }
     if (!fire) continue;
-    let best = -1, bv = 0;
-    for (const j of M.nodes[a.node].adj) {
-      if (j >= M.P || !s.battle[j]) continue; const here = land.get(j) || []; // only fire in support of a battle our side is fighting next door
-      if (!here.some(b => friendly(s, a.o, b.o))) continue; const foes = here.filter(b => atWar(s, a.o, b.o)); if (!foes.length) continue;
-      const v = foes.reduce((t, b) => t + b.u.length, 0);
-      if (v > bv) { bv = v; best = j; }
+    let best = -1, bv = 0, foes = null, tgt = null;
+    if (R && !a.navy && a.seg >= 0) { // reach: own block, the blocks next to it, and the ones next to those
+      const b0 = R.blk[a.seg], reach = new Set([b0]); for (const b1 of R.bnb[b0]) { reach.add(b1); for (const b2 of R.bnb[b1]) reach.add(b2); }
+      for (const f of fights) { if (![...f.blks].some(x => reach.has(x)) || !f.list.some(x => friendly(s, a.o, x.o))) continue; const fo = f.list.filter(x => atWar(s, a.o, x.o) && !x.navy); const v = fo.reduce((t, x) => t + x.u.length, 0); if (v > bv) { bv = v; best = f.node; foes = fo; tgt = fo[0]; } }
+    } else for (const j of M.nodes[a.node].adj) {
+      if (j >= M.P || !s.battle[j]) continue; // only fire in support of a battle our side is fighting next door
+      let here = land.get(j) || []; if (R) { const f = fights.filter(f2 => f2.node === j && f2.list.some(x => friendly(s, a.o, x.o))); here = f.flatMap(f2 => f2.list); }
+      if (!here.some(x => friendly(s, a.o, x.o))) continue; const fo = here.filter(x => atWar(s, a.o, x.o)); if (!fo.length) continue;
+      const v = fo.reduce((t, x) => t + x.u.length, 0); if (v > bv) { bv = v; best = j; foes = fo; tgt = fo[0]; }
     }
-    if (best < 0) continue;
+    if (best < 0 || !foes || !foes.length) continue;
     const nd = M.nodes[best], P = s.prov[best], g = genOf(s, a), dm = TER[nd.terr].def * (1 + 0.25 * (P.b.fort || 0)) * (nd.city ? 1.1 : 1);
-    const foes = land.get(best).filter(b => atWar(s, a.o, b.o)), units = []; foes.forEach(b => b.u.forEach(u => units.push(u)));
+    const units = []; foes.forEach(x => x.u.forEach(u => units.push(u)));
     const tot = units.reduce((v, u) => v + UT[u.t].hp, 0); if (!tot) continue;
     const D = fire * K_RNG * K_DMG / 0.08 * (g ? 1 + 0.05 * g.atk : 1) * (s.weather && s.weather[best] === 'rain' ? 0.8 : 1);
     for (const u of units) dmg.push([u, D * UT[u.t].hp / tot * 6 / (6 + UT[u.t].def * dm)]);
-    s.shots.push({ f: a.node, t: best, o: a.o, n: a.navy ? 1 : 0 });
+    const sh = { f: a.node, t: best, o: a.o, n: a.navy ? 1 : 0 };
+    if (R && a.seg >= 0 && tgt && tgt.seg >= 0) { const p = R.segs[a.seg], q = R.segs[tgt.seg]; Object.assign(sh, { fx: p.mx, fy: p.my, tx: q.mx, ty: q.my }); } // 松山: shells fly street to street
+    s.shots.push(sh);
   }
 }
 function combat(s) {
@@ -2276,8 +2286,9 @@ function combat(s) {
       for (const a of list) if (fight(a)) { const g = genOf(s, a); if (g) gainXp(s, g, 1); }
     }
   });
-  rangedFire(s, dmg);
+  rangedFire(s, dmg, grp ? by : null);
   for (const [u, d] of dmg) u.hp -= d;
+  s.shots = s.shots.filter(sh => dmg.length && s.armies.some(b => !b.navy && b.node === sh.t && atWar(s, sh.o, b.o) && b.u.some(u => u.hp > 0))); // no shells into a fight that just ended
   for (const a of s.armies) {
     const before = a.u.length; a.u = a.u.filter(u => u.hp > 0); const lost = before - a.u.length; if (lost) { s.nations[a.o].rl += lost; if (!a.road) recLoss(s, a.node, lost); }
     if (!a.u.length) {
@@ -3023,7 +3034,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
 
 </script>
 <script>
-const GAME_VER = {"v": "1.37", "date": "2026/12/18", "notes": ["戰局回顧動畫改版：開場標題、勢力名稱、領土漸變、勢力消長圖", "修正沒在打仗的砲兵也會砲擊的問題"]};
+const GAME_VER = {"v": "1.38", "date": "2026/12/18", "notes": ["修正砲兵的幾個問題：行軍中開砲、戰鬥結束還在砲擊、艦隊在交戰中仍砲擊岸上", "砲兵大師的加成也用在遠程砲擊"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2', K = 9;
@@ -3366,8 +3377,8 @@ function drawFireAndFlight(now) {
   const M = S.map, seen = n => !vis || vis[n];
   ctx.save(); ctx.lineCap = 'round';
   for (const sh of (S.shots || [])) {
-    if (!(sh.o === S.player || seen(sh.t))) continue;
-    const a = M.nodes[sh.f], b = M.nodes[sh.t], x0 = sx(a.lx), y0 = sy(a.ly), x1 = sx(b.lx), y1 = sy(b.ly), d = Math.hypot(x1 - x0, y1 - y0); if (d < 4) continue;
+    if (!(sh.o === S.player || seen(sh.t)) || !(S.battle && S.battle[sh.t])) continue; // only while the battle they support is still going
+    const a = M.nodes[sh.f], b = M.nodes[sh.t], x0 = sx(sh.fx ?? a.lx), y0 = sy(sh.fy ?? a.ly), x1 = sx(sh.tx ?? b.lx), y1 = sy(sh.ty ?? b.ly), d = Math.hypot(x1 - x0, y1 - y0); if (d < 4) continue;
     const cxp = (x0 + x1) / 2, cyp = (y0 + y1) / 2 - d * 0.38, ph = ((now + (sh.f * 131 + sh.t * 17) % 900) % 900) / 900;
     ctx.setLineDash([3, 5]); ctx.strokeStyle = sh.o === S.player ? 'rgba(255,235,190,.45)' : 'rgba(255,150,120,.45)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cxp, cyp, x1, y1); ctx.stroke(); ctx.setLineDash([]);
     const q = (t2, p0, p1, p2) => (1 - t2) * (1 - t2) * p0 + 2 * (1 - t2) * t2 * p1 + t2 * t2 * p2, px = q(ph, x0, cxp, x1), py = q(ph, y0, cyp, y1);
@@ -3921,7 +3932,7 @@ function paneNat() {
   <li>駐紮：部隊在己方領土停留滿 3 天就會熟悉當地，不再缺糧，也不受疫病、凍傷與酷熱影響。只要有部隊駐紮，當地滿意度就會 +8。</li>
   <li>遭遇戰：陸軍在同一條路上與敵軍相遇（迎面或追上）會停下來交戰，雙方都沒有地形與要塞加成。按「撤退」可以退回出發的省份。行軍途中改變目的地，部隊會從目前位置轉向，不會瞬間跳回。</li>
   <li>防守優勢：守在己方省份的部隊受到的傷害少 20%，再依地形、城市、要塞與隘口加成，但總加成最多 2 倍，沒有攻不下的地方。平地上兵力相當時守方通常守得住，攻方大約要 1.5 倍兵力才穩贏；有要塞的城市或山區要更多。路上的遭遇戰沒有防守加成。</li>
-  <li>遠程砲擊：相鄰省份有我方部隊正在交戰時，砲兵、炮艦和戰艦會自動砲擊那裡的敵軍支援（地圖上會看到砲彈弧線）；沒有戰鬥就不開砲，部隊在行軍或自己正在交戰時也不會砲擊。</li>
+  <li>遠程砲擊：相鄰省份有我方部隊正在交戰時，砲兵、炮艦和戰艦會自動砲擊那裡的敵軍支援（地圖上會看到砲彈弧線）；沒有戰鬥就不開砲，部隊在行軍或自己正在交戰時也不會砲擊。松山區的砲兵則支援兩個街區以內的戰鬥。</li>
   <li>空軍：戰鬥機可以巡邏奪取制空權，也能攻擊地面部隊；轟炸機一樣能巡邏空戰，還能攻擊部隊或轟炸城市與工業。出任務的飛機會在地圖上飛行。</li>
   <li>焦土：在自己的省份可以炸毀橋樑（${E.BLOWN_DAYS} 天內過河多花 ${E.BLOWN_H} 小時，敵我都一樣）或炸毀港口，讓追兵拿不到。撤出受威脅的省份時也會問你要不要炸。</li>
   <li>佔領：打下的省份抵抗很低；只要有部隊駐守，大約一隊兵駐 3 天（兩隊 2 天）就會順從，變成核心領土。</li>
