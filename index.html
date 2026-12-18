@@ -291,8 +291,17 @@ const TRAITS = {
 };
 const RANKS = ['', '上校', '少將', '中將', '上將', '元帥'];
 const LVL_XP = [0, 0, 40, 100, 190, 320];
-const SURN = '王李張劉陳楊黃趙吳周徐孫馬朱胡郭何高林羅鄭梁謝宋唐許韓馮鄧曹彭曾蕭田董袁潘蔣蔡杜葉程蘇魏呂丁任沈姚盧姜崔鍾譚陸汪范金石廖賈夏韋方白孟熊秦邱江尹薛段雷侯龍史陶黎賀顧毛郝龔邵萬嚴武戴莫孔湯歐司';
-const GIVEN = '毅鋒岳嵐霆川磊驍凌峻雲哲遠舟寒越韜錚燁瀚堯岩衡璟澈晟靖翊崢雁霖瑞宸朗淵昭恆騫野嶽戎翔策雄銳霜蘅綾蓉菁瑤芷嫣湘';
+// names: common Taiwanese surnames (weighted roughly by how common they are) and everyday given names
+const SURN_W = [...'陳11林8.3黃6張5.3李5.1王4.1吳4劉3.2蔡2.9楊2.6許2.3鄭1.9謝1.8郭1.7洪1.6邱1.5曾1.5廖1.5賴1.4徐1.3周1.3葉1.2蘇1.2莊1.1呂1.1江1何.9蕭.9羅.9高.8潘.7簡.7朱.6鍾.6彭.6游.6詹.6胡.6施.5沈.5余.5盧.5梁.5趙.5顏.5柯.5翁.4魏.4孫.4戴.4范.4方.4宋.4鄧.4杜.3傅.3侯.3曹.3薛.3丁.3卓.3阮.3馬.3董.3溫.3唐.3藍.3石.3蔣.3古.3紀.3姚.3連.3馮.3歐.2程.2湯.2黎.2田.2康.2姜.2白.2汪.2鄒.2尤.2巫.2涂.2龔.2韓.2袁.2嚴.1金.1童.1陸.1夏.1邵.1'.matchAll(/(\D)([\d.]+)/g)].map(m => [m[1], +m[2]]);
+const SURN_T = SURN_W.reduce((t, x) => t + x[1], 0);
+const GN_M = '志明 志偉 志豪 志宏 志強 志成 志忠 志遠 建宏 建志 建良 建華 建興 建銘 俊宏 俊賢 俊良 家豪 家銘 家宏 冠宇 冠廷 冠霖 宗翰 承翰 承恩 承志 柏翰 柏宇 彥廷 育誠 明哲 明輝 明德 明義 明宏 文雄 文彬 文傑 文龍 國華 國強 國棟 正雄 正宏 正義 振宇 振興 信宏 信良 嘉宏 智偉 智傑 偉傑 偉誠 宏達 宏明 宏仁 德明 崇仁 世昌 世豪 世傑 士傑 耀文 啟明 啟文 仁傑 子豪 威廷 立偉 永福 永昌 永平 清輝 榮華 榮輝 慶隆 進興 光輝 光明 秉宏 秉翰 宇軒 皓宇 哲瑋 博文 博仁 維哲 維倫 凱翔 銘傑 瑞祥 瑞宏 祐誠 景文 茂林 金龍 春生 勝雄'.split(' ');
+const GN_F = '雅婷 怡君 淑芬 美玲 佳穎 欣怡 怡婷 雅雯 淑惠 秀英 麗華 惠美 佳蓉 詩涵 宜庭 婉婷 心怡 玉婷 雅琪 佩珊 曉雯 靜怡 家瑜 淑貞 秀玲 美惠 慧君 嘉玲 雅惠 素珍'.split(' ');
+const NAME_AVOID = new Set(['劉德華', '林俊傑', '吳宗憲', '張國榮', '陳建仁', '林志玲', '王建民', '黃偉哲', '周杰倫', '王力宏', '林志穎', '陳水扁', '蔡英文', '賴清德', '柯文哲', '韓國瑜', '王金平']); // well-known people
+function personName(used, r) { // a plausible, ordinary Taiwanese name: { name, f } (f: a woman's name)
+  let name = '', f = false;
+  for (let t = 0; t < 60; t++) { let x = r() * SURN_T, sn = SURN_W[0][0]; for (const [c, w] of SURN_W) { x -= w; if (x <= 0) { sn = c; break; } }
+    f = r() < 0.15; const pool = f ? GN_F : GN_M; name = sn + pool[Math.floor(r() * pool.length)]; if (!used.has(name) && !NAME_AVOID.has(name)) break; }
+  return { name, f }; }
 const NICK = ['鐵壁', '山貓', '颶風', '老狐狸', '雪狼', '赤焰', '霧影', '磐石', '疾風', '鷹眼', '黑豹', '沙暴', '寒鋒', '老虎', '雷霆', '海蛇', '夜梟', '鋼牙', '火鳥', '野狼', '石像', '銀狐', '蒼鷹', '鐵鎚', '烈日', '潮汐', '孤星', '紅隼', '幽靈', '巨熊'];
 // cost: [money, steel, oil, manpower]
 const UT = {
@@ -1038,7 +1047,7 @@ function mkUnits(t, n) { const r = []; for (let i = 0; i < n; i++) r.push({ t, h
 function newGame(opt) {
   const seed = opt.seed || 20261211, mapId = MODE_MAP[opt.mode] || 'taiwan';
   const map = genMap(seed, mapId);
-  const s = { v: 2, mv: MAP_VER, seed, mapId, map, t: 0, diff: opt.diff ?? 1, player: opt.player ?? 0, rs: (seed ^ 0x5bd1e995) >>> 0,
+  const s = { v: 2, nameV: 2, mv: MAP_VER, seed, mapId, map, t: 0, diff: opt.diff ?? 1, player: opt.player ?? 0, rs: (seed ^ 0x5bd1e995) >>> 0,
     nations: [], prov: [], armies: [], wings: [], gens: [], rel: {}, wars: {}, log: [], toasts: [], pending: [], nextId: 1, over: null,
     stats: { rebellions: 0, independence: 0, civil: 0, capit: 0 } };
   const mode = MODES[opt.mode] || HIDDEN_MODES[opt.mode] ? opt.mode : 'party', st = mode === 'party' ? map.start : modeStart(map, mode);
@@ -1054,7 +1063,7 @@ function newGame(opt) {
     const P = s.prov[n.cap], ss = s.mapId === 'songshan', apt = ss && map.nodes[n.cap].airport; P.b.fort = Math.max(1, P.b.fort); P.b.air = ss ? (apt ? 1 : 0) : 1; P.b.fac = 1; P.b.rec = Math.max(1, P.b.rec || 0); P.m = 80;
     n.startVP = vpOf(s, n.id);
     const mine = provsOf(s, n.id);
-    if (s.pm) { n.leader = SURN[Math.floor(rnd(s) * SURN.length)] + GIVEN[Math.floor(rnd(s) * GIVEN.length)] + (rnd(s) < 0.6 ? GIVEN[Math.floor(rnd(s) * GIVEN.length)] : ''); if (n.party >= 0) n.trust = mine.length >= 3 ? 70 : 62; }
+    if (s.pm) { n.leader = personName(new Set(s.nations.map(x => x.leader).filter(Boolean)), () => rnd(s)).name; if (n.party >= 0) n.trust = mine.length >= 3 ? 70 : 62; }
     if (noParty(s)) {
       const pop = st.gpop[n.id], big = Math.sqrt(pop);
       newArmy(s, n.id, n.cap, [...mkUnits('inf', 2 + Math.round(big / 3)), ...mkUnits('art', pop >= 150 ? 2 : 1), ...(pop >= 200 || n.pers === 'aggressive' ? mkUnits('tank', 1) : [])]);
@@ -2914,12 +2923,11 @@ function aiAir(s, id) {
 /* ---------------- generals ---------------- */
 function mkGeneral(s, o, opt) {
   opt = opt || {};
-  const used = new Set(s.gens.map(g => g.name)); let name = '';
-  for (let t = 0; t < 40; t++) { const a = SURN[Math.floor(rnd(s) * SURN.length)], b = GIVEN[Math.floor(rnd(s) * GIVEN.length)], c = GIVEN[Math.floor(rnd(s) * GIVEN.length)]; name = a + b + (rnd(s) < 0.6 && c !== b ? c : ''); if (!used.has(name)) break; }
+  const used = new Set(s.gens.map(g => g.name)), pn = personName(used, () => rnd(s)), name = pn.name;
   const usedN = new Set(s.gens.filter(g => g.st === 'ok').map(g => g.nick)); let nick = NICK[Math.floor(rnd(s) * NICK.length)];
   for (let t = 0; t < 12 && usedN.has(nick); t++) nick = NICK[Math.floor(rnd(s) * NICK.length)];
   const st = () => 1 + Math.floor(rnd(s) * 3), lvl = opt.lvl || 1;
-  const g = { id: s.nextId++, o, name, nick, lvl, xp: LVL_XP[lvl], atk: st(), def: st(), mob: st(), tr: [opt.trait || Object.keys(TRAITS)[Math.floor(rnd(s) * 16)]], a: -1, st: 'ok', by: -1, f: Array.from({ length: 10 }, () => Math.floor(rnd(s) * 1000)), born: day(s) };
+  const g = { id: s.nextId++, o, name, sx: pn.f ? 'f' : 'm', nick, lvl, xp: LVL_XP[lvl], atk: st(), def: st(), mob: st(), tr: [opt.trait || Object.keys(TRAITS)[Math.floor(rnd(s) * 16)]], a: -1, st: 'ok', by: -1, f: Array.from({ length: 10 }, () => Math.floor(rnd(s) * 1000)), born: day(s) };
   for (let l = 2; l <= lvl; l++) levelPerk(s, g, l);
   s.gens.push(g); return g;
 }
@@ -3019,7 +3027,11 @@ function load(str) {
   const s = JSON.parse(str); if (!s.gens || s.v !== 2 || !['taiwan', 'songshan'].includes(s.mapId) || s.mv !== MAP_VER) throw new Error('old save'); for (const P of s.prov) { if (P.b.rec === undefined) P.b.rec = 0; if (P.b.ref === undefined) P.b.ref = 0; } s.map = genMap(s.seed, s.mapId);
   if (s.map.P !== s.prov.length) throw new Error('map changed');
   if (s.map.rs && (!s.sego || s.sego.length !== s.map.rs.segs.length)) { s.sego = s.map.rs.segs.map(sg => sg.k >= 0 ? s.prov[sg.k].o : -1); s.sblk = {}; }
-  for (const n of s.nations) { if (n.party === undefined) { n.party = -1; n.league = -1; n.trust = 0; n.left = {}; } } s.toasts = []; s.battle = {}; s.cover = {}; supply(s); return s;
+  for (const n of s.nations) { if (n.party === undefined) { n.party = -1; n.league = -1; n.trust = 0; n.left = {}; } } s.toasts = []; s.battle = {}; s.cover = {}; supply(s);
+  if (!s.nameV) { let h = (s.seed ^ 0x5bd1e995) >>> 0; const r = () => ((h = (Math.imul(h, 1664525) + 1013904223) >>> 0) / 4294967296); // rename the old-style names (deterministically, without touching the game's dice)
+    const usedG = new Set(); for (const g of s.gens) { const pn = personName(usedG, r); g.name = pn.name; g.sx = pn.f ? 'f' : 'm'; usedG.add(pn.name); }
+    const usedL = new Set(); for (const n of s.nations) if (n.leader) { n.leader = personName(usedL, r).name; usedL.add(n.leader); } s.nameV = 2; }
+  return s;
 }
 
 return { W, H, DAY, YEAR, year, END_DAY, ekey, SS_TRAIT, CONV, convOf, convertCheck, convert, buildBar, pickBar, barFront, frontEntries, barsAt, BAR_COST, BAR_HP, BAR_BUILD_H, roadName, hasConv, orderSeg, blockSeg, blockBorder, unblockSegs, segBlk, segsOf, borderSegs, SEG_BLK_DAYS, SEG_INC, SEG_TAKE_H, MODES, HIDDEN_MODES, MODE_MAP, SS_FX, BLOCK_DAYS, BLOCK_COST, blockRoads, unblockRoads, blocked, railOk, TW_COUNTY, TW_REGION, LEAGUE_MAX, modeStart, noParty, BOARD_H, LAND_H, coastKind, boardHours, landHours, MAX_ORDER_H, TER, UT, BLD, POL, PERS, PRESET, FEAT, SEA, SEASONS, TRAITS, RANKS, LVL_XP, HIRE_COST,
@@ -3034,7 +3046,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
 
 </script>
 <script>
-const GAME_VER = {"v": "1.38", "date": "2026/12/18", "notes": ["修正砲兵的幾個問題：行軍中開砲、戰鬥結束還在砲擊、艦隊在交戰中仍砲擊岸上", "砲兵大師的加成也用在遠程砲擊"]};
+const GAME_VER = {"v": "1.39", "date": "2026/12/18", "notes": ["將領與首領改用一般的臺灣人名（舊存檔載入時也會自動改名）"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2', K = 9;
@@ -3857,12 +3869,13 @@ function seasonNote(nd) {
 const SKIN = ['#f2cfae', '#e3b38e', '#c99069', '#a8704f', '#f6dcc2'], HAIR = ['#1f1a17', '#3b2a1f', '#6d5a48', '#9c9a96', '#d9d6cf', '#7a3e22'], UNI = ['#4f5a3a', '#5d6258', '#2e3d55', '#8a7a52', '#2b2b2b', '#6b4a3a'];
 function portrait(g, sz) {
   const f = g.f, N = S.nations[g.o], col = N ? N.color : '#666666';
-  const sk = SKIN[f[0] % 5], hc = g.lvl >= 4 && f[1] % 3 === 0 ? '#bdbab4' : HAIR[f[1] % 6], head = f[2] % 5, fh = f[3] % 5, glasses = f[5] < 180, scar = f[6] < 140, uni = UNI[f[7] % 6], fw = 11.5 + (f[8] % 5) * 0.5, smile = (f[9] % 3) - 1, brow = (f[4] % 3) * 0.8, skD = shade(sk, 0.82), id = 'pg' + g.id + '_' + sz;
+  const sk = SKIN[f[0] % 5], fem = g.sx === 'f', hc = g.lvl >= 4 && f[1] % 3 === 0 ? '#bdbab4' : fem ? HAIR[[0, 1, 2, 5][f[1] % 4]] : HAIR[f[1] % 6], head = f[2] % 5, fh = fem ? 0 : f[3] % 5, glasses = f[5] < 180, scar = f[6] < 140, uni = UNI[f[7] % 6], fw = 11.5 + (f[8] % 5) * 0.5, smile = (f[9] % 3) - 1, brow = (f[4] % 3) * 0.8, skD = shade(sk, 0.82), id = 'pg' + g.id + '_' + sz;
   let o = `<svg xmlns="http://www.w3.org/2000/svg" class="pt" width="${sz}" height="${Math.round(sz * 1.125)}" viewBox="0 0 64 72" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shade(col, 1.15)}"/><stop offset="1" stop-color="${shade(col, 0.5)}"/></linearGradient></defs>`;
   o += `<rect width="64" height="72" rx="10" fill="url(#${id})"/><circle cx="52" cy="10" r="20" fill="rgba(255,255,255,.08)"/>`;
   o += `<path d="M3 72 C5 56 17 49 32 49 C47 49 59 56 61 72 Z" fill="${uni}"/><path d="M24 49 L32 59 L40 49 Z" fill="#e9e4d6"/><path d="M29.6 51 L32 59 L34.4 51 Z" fill="#3a2a22"/>`;
   o += `<rect x="8" y="55" width="12" height="4" rx="2" fill="#d8b75a"/><rect x="44" y="55" width="12" height="4" rx="2" fill="#d8b75a"/>`;
   for (let i = 0; i < g.lvl; i++) o += `<rect x="${41 + i * 3.6}" y="61" width="2.8" height="5" rx=".6" fill="${['#c8473b', '#3d6fb8', '#d8b75a', '#3f9a5a', '#e8e4d8'][i]}"/>`;
+  if (fem) o += `<path d="M${32 - fw - 3.2} 26 Q${32 - fw - 4.5} 47 ${32 - fw + 1} 53 L${32 + fw - 1} 53 Q${32 + fw + 4.5} 47 ${32 + fw + 3.2} 26 Z" fill="${hc}"/>`; // longer hair behind the shoulders
   o += `<rect x="27" y="40" width="10" height="11" fill="${skD}"/><ellipse cx="${32 - fw - 0.5}" cy="31" rx="3" ry="4.4" fill="${skD}"/><ellipse cx="${32 + fw + 0.5}" cy="31" rx="3" ry="4.4" fill="${skD}"/><ellipse cx="32" cy="30" rx="${fw}" ry="15" fill="${sk}"/>`;
   if (head === 3) o += `<path d="M${32 - fw - 0.5} 27 Q${32 - fw - 1} 12 32 12 Q${32 + fw + 1} 12 ${32 + fw + 0.5} 27 Q${32 + fw - 2} 18 32 17.5 Q${32 - fw + 2} 18 ${32 - fw - 0.5} 27Z" fill="${hc}"/>`;
   if (head === 4) o += `<path d="M${32 - fw - 1.5} 36 Q${32 - fw - 3} 11 32 11 Q${32 + fw + 3} 11 ${32 + fw + 1.5} 36 L${32 + fw - 1} 24 Q36 15 32 16 Q26 16 ${32 - fw + 1} 24 Z" fill="${hc}"/>`;
