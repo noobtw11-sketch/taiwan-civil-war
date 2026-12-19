@@ -359,7 +359,7 @@ const UT = {
   heli: { name: '直升機', g: '直', atk: 6, def: 3, hp: 14, spd: 0.70, cost: [80, 20, 6, 4], days: 5, upk: 0.8, oil: 0.18, heli: 1, needAir: 1, desc: '無視地形與河流；整支都是直升機時可直接飛越海面（空降）', ev: 1 },
   sub:  { name: '潛艇', g: '潛', atk: 6, def: 2, hp: 18, spd: 0.9, sea: 1, cost: [90, 35, 5, 4], days: 7, upk: 0.7, oil: 0.12, sub: 1, desc: '偷襲運輸船，敵方沒有驅逐艦時很難被打中；能切斷敵方海上補給線' },
   gb:   { name: '炮艦', g: '炮', atk: 5, def: 3, hp: 16, spd: 1.0, sea: 1, cost: [50, 15, 2, 3], days: 4, upk: 0.35, oil: 0.06, river: 1, desc: '吃水淺，可沿河開進內陸參戰；也能砲擊鄰近海岸的戰場' },
-  cv:   { name: '航空母艦', g: '航', atk: 8, def: 4, hp: 48, spd: 0.8, sea: 1, cost: [180, 70, 10, 8], days: 12, upk: 1.2, oil: 0.25, carrier: 1, desc: '艦載機讓附近海域與海岸取得制空權，並空襲鄰近的陸地戰場' },
+  cv:   { name: '航空母艦', g: '航', atk: 8, def: 4, hp: 48, spd: 0.8, sea: 1, cost: [180, 70, 10, 8], days: 12, upk: 1.2, oil: 0.25, carrier: 1, desc: '艦載機讓附近海域與海岸取得制空權，並空襲鄰近的陸地戰場；每艘航母讓己方港口也能生產、停放最多 5 隊飛機' },
   scout: { name: '偵查兵', g: '偵', atk: 1, def: 2, hp: 8, spd: 0.55, cost: [30, 0, 0, 4], days: 2, upk: 0.2, oil: 0, scout: 1, desc: '看得更遠；能攔截設定「不打」想擦身而過的敵軍；全軍攻擊 +5%', ev: 1 }
 };
 // oil was removed from the game: nothing costs or burns oil any more
@@ -739,7 +739,9 @@ const SS_RNAMES = ["三民路", "三民路101巷", "三民路102巷", "三民路
 const SS = { lon0: 121.5335, lat0: 25.0835, kx: 4000, ky: 4400, W: 212, H: 185 };
 // neighbouring districts (impassable, shown for orientation) and the 基隆河 reaches along the north and east
 const SS_OUT = [['中山區', 121.5365, 25.0575], ['內湖區', 121.5560, 25.0826], ['南港區', 121.5858, 25.0480], ['信義區', 121.5700, 25.0428], ['大安區', 121.5450, 25.0428]];
-const SS_WATER = [['基隆河（大直段）', 121.5440, 25.0760], ['基隆河（麥帥段）', 121.5665, 25.0745], ['基隆河（彩虹段）', 121.5790, 25.0560]];
+// eight reaches, west to east along the drawn river (anchored near 大直, 濱江, the airport, 堤頂, 民權大橋, 麥帥橋, 彩虹橋, 成美橋)
+const SS_WATER = [['基隆河（大直段）', 121.5361, 25.0750], ['基隆河（濱江段）', 121.5461, 25.0721], ['基隆河（機場段）', 121.5574, 25.0743], ['基隆河（堤頂段）', 121.5661, 25.0754],
+  ['基隆河（民權大橋段）', 121.5716, 25.0664], ['基隆河（麥帥橋段）', 121.5721, 25.0580], ['基隆河（彩虹橋段）', 121.5749, 25.0527], ['基隆河（成美橋段）', 121.5829, 25.0550]];
 const SS_RIVER_W = [[121.5335, 25.0772], [121.5368, 25.0748], [121.5400, 25.0724]], SS_RIVER_E = [[121.5785, 25.0538], [121.5866, 25.0556]];
 // what each kind of real facility does in the game
 const SS_FX = {
@@ -795,6 +797,9 @@ function genSongshan(seed) {
   for (let i = 0; i < N; i++) { const nd = nodes[cellNode[i]]; nd.n++; nd.cx += i % W; nd.cy += (i / W) | 0; }
   nodes.forEach(nd => { if (nd.n) { nd.cx /= nd.n; nd.cy /= nd.n; } nd.lx = nd.cx + 0.5; nd.ly = nd.cy + 0.5; });
   spec.forEach((sp, k) => { nodes[k].lx = sp.lx; nodes[k].ly = sp.ly; });
+  { const isW = i => cellNode[i] >= P && cellNode[i] < P + S0, dL = bfs(i => !isW(i)), best = new Array(S0).fill(null); // each reach's ships sit mid-stream, near the reach's middle
+    for (let i = 0; i < N; i++) { if (!isW(i)) continue; const k = cellNode[i] - P, nd = nodes[cellNode[i]], x = i % W, y = (i / W) | 0, v = dL[i] - 0.18 * Math.hypot(x - nd.cx, y - nd.cy); if (!best[k] || v > best[k].v) best[k] = { v, x, y }; }
+    best.forEach((b, k) => { if (b) { nodes[P + k].lx = b.x + 0.5; nodes[P + k].ly = b.y + 0.5; } }); }
   SS_OUT.forEach(([, lon, lat], k) => { const nd = nodes[P + S0 + k], [x, y] = pj(lon, lat); nd.lx = clamp(x, 8, W - 8); nd.ly = clamp(y, 4, H - 4); });
   const adjSet = nodes.map(() => new Set());
   for (let i = 0; i < N; i++) { const a = cellNode[i]; for (const d of [1, W]) { if (!nbOk(i, d)) continue; const b = cellNode[i + d]; if (b !== a && !nodes[a].void && !nodes[b].void) { adjSet[a].add(b); adjSet[b].add(a); } } }
@@ -1091,7 +1096,7 @@ function mkUnits(t, n) { const r = []; for (let i = 0; i < n; i++) r.push({ t, h
 function newGame(opt) {
   const seed = opt.seed || 20261211, mapId = MODE_MAP[opt.mode] || 'taiwan';
   const map = genMap(seed, mapId);
-  const s = { v: 2, nameV: 2, mv: MAP_VER, seed, mapId, map, t: 0, diff: opt.diff ?? 1, player: opt.player ?? 0, rs: (seed ^ 0x5bd1e995) >>> 0,
+  const s = { v: 2, nameV: 2, rv: 2, mv: MAP_VER, seed, mapId, map, t: 0, diff: opt.diff ?? 1, player: opt.player ?? 0, rs: (seed ^ 0x5bd1e995) >>> 0,
     nations: [], prov: [], armies: [], wings: [], gens: [], rel: {}, wars: {}, log: [], toasts: [], pending: [], nextId: 1, over: null,
     stats: { rebellions: 0, independence: 0, civil: 0, capit: 0 } };
   const mode = MODES[opt.mode] || HIDDEN_MODES[opt.mode] ? opt.mode : 'party', st = mode === 'party' ? map.start : modeStart(map, mode);
@@ -1559,9 +1564,15 @@ function capture(s, p, nw) {
   if (big && (involves(s, nw, old))) log(s, `${N.name} 攻下了 ${O ? O.name : ''}的 ${M.nodes[p].name}`, nw === s.player || old === s.player);
   if (O && O.cap === p) capitalLost(s, old, nw);
 }
+// 航空母艦: each carrier lets its side keep up to CV_WINGS squadrons at ports instead of airfields
+const CV_WINGS = 5;
+function carriers(s, n) { let c = 0; for (const a of s.armies) if (a.o === n && a.navy && !a.dead) for (const u of a.u) if (UT[u.t].carrier) c++; return c; }
+function portWings(s, n, skip) { let c = 0; for (const w of s.wings) if (w.o === n && !w.dead && w !== skip && s.prov[w.b] && !s.prov[w.b].b.air) c++;
+  for (const P of s.prov) if (P.o === n && !P.b.air) for (const q of P.q) if (q.k === 'u' && UT[q.t] && UT[q.t].air) c++; return c; }
+function airAt(s, n, p, skip) { const P = s.prov[p]; if (!P || P.o !== n) return false; if (P.b.air) return true; return P.b.port > 0 && portWings(s, n, skip) < CV_WINGS * carriers(s, n); }
 function rebase(s, w) {
   const M = s.map; let best = -1, bd = 1e9;
-  for (let p = 0; p < M.P; p++) if (s.prov[p].o === w.o && s.prov[p].b.air) { const d = dst(M, p, w.b); if (d < bd) { bd = d; best = p; } }
+  for (let p = 0; p < M.P; p++) if (s.prov[p].o === w.o && airAt(s, w.o, p, w)) { const d = dst(M, p, w.b); if (d < bd) { bd = d; best = p; } }
   if (best < 0) { w.dead = true; if (w.o === s.player) log(s, `基地失守，一個${UT[w.t].name}中隊無處可降落而損失`, true); } else { w.b = best; w.m = null; if (w.o === s.player) log(s, `${UT[w.t].name}中隊轉場至 ${s.map.nodes[best].name}`, false); }
 }
 function capitalLost(s, old, by) {
@@ -2617,8 +2628,9 @@ function buildCheck(s, n, p, kind, t) {
   if (kind === 'u') {
     const T = UT[t]; if (!T || T.nobuild) return '無法生產';
     if (T.sea && !P.b.port) return '需要港口';
-    if (T.sea && (!nd.coastal || M.riverOnly) && !T.river) return M.riverOnly ? '基隆河只能開炮艦或驅逐艦' : '河港只能造炮艦或驅逐艦';
-    if ((T.air || T.needAir) && !P.b.air) return '需要機場';
+    if (T.sea && !nd.coastal && !T.river) return '河港只能造炮艦或驅逐艦';
+    if (T.needAir && !P.b.air) return '需要機場';
+    if (T.air && !P.b.air) { const cv = carriers(s, n); if (!cv) return '需要機場（擁有航空母艦的話，港口也能造飛機）'; if (!P.b.port) return '需要機場或港口'; if (portWings(s, n) >= CV_WINGS * cv) return `航母載機已滿（每艘最多 ${CV_WINGS} 隊）`; }
     if (!T.sea && !T.air && P.c !== n && !P.b.rec) return '佔領區要先蓋招募站才能徵兵';
     if (!canAfford(Nn, T.cost)) return '資源不足';
   } else {
@@ -2812,6 +2824,7 @@ function aiProduce(s, n) {
   if (mine.some(p => M.nodes[p].coastal)) mix.mar = 0.4;
   if (n.island || mine.every(p => M.nodes[p].isl > 1)) { mix.dd = 3; mix.bb = 1; mix.tank = 0.5; mix.sub = 1; mix.mar = 1.5; mix.gb = 1; mix.cv = 0.3; }
   else if (mine.some(p => s.prov[p].b.port)) { mix.dd = 0.6; mix.sub = 0.4; mix.gb = 0.5; mix.cv = 0.1; }
+  if (M.riverOnly) { mix.sub = 0; mix.cv = Math.min(mix.cv || 0, 0.03); mix.bb = Math.min(mix.bb || 0, 0.06); }
   const pri = q => (q === n.cap ? 5 : 0) + (front.has(q) ? 3 : 0) + M.nodes[q].vp + (s.prov[q].b.rec || 0) * 4;
   const order = mine.filter(p => s.prov[p].q.length === 0).sort((a, b) => pri(b) - pri(a));
   let made = 0, maxMake = 1 + (enemies.length ? 1 : 0) + (s.diff === 2 ? 1 : 0);
@@ -3062,7 +3075,7 @@ function cmdWing(s, w, kind, n) {
   w.m = { k: kind, n }; return null;
 }
 function cmdEvade(s, a, v) { a.ev = v ? 1 : 0; }
-function cmdRebase(s, w, p) { if (s.prov[p] && s.prov[p].o === w.o && s.prov[p].b.air) { w.b = p; w.m = null; return null; } return '要選有機場的己方省份'; }
+function cmdRebase(s, w, p) { if (s.prov[p] && airAt(s, w.o, p, w)) { w.b = p; w.m = null; return null; } return carriers(s, w.o) ? '要選有機場的己方省份，或還有航母載機額度的己方港口' : '要選有機場的己方省份'; }
 
 /* ---------------- save / load ---------------- */
 function save(s) {
@@ -3072,6 +3085,8 @@ function save(s) {
 function load(str) {
   const s = JSON.parse(str); if (!s.gens || s.v !== 2 || !['taiwan', 'songshan'].includes(s.mapId) || s.mv !== MAP_VER) throw new Error('old save'); for (const P of s.prov) { if (P.b.rec === undefined) P.b.rec = 0; if (P.b.ref === undefined) P.b.ref = 0; } s.map = genMap(s.seed, s.mapId);
   if (s.map.P !== s.prov.length) throw new Error('map changed');
+  if (s.mapId === 'songshan' && (s.rv || 0) < 2) { const P = s.map.P, to = [0, 3, 6]; // the 基隆河 went from three reaches to eight
+    for (const a of s.armies) { if (a.node >= P && a.node < P + 3) a.node = P + to[a.node - P]; if (a.navy) { a.path = []; a.st = 0; a.sd = 0; a.road = 0; } } for (const w of s.wings) w.m = null; s.rv = 2; }
   if (s.map.rs && (!s.sego || s.sego.length !== s.map.rs.segs.length)) { s.sego = s.map.rs.segs.map(sg => sg.k >= 0 ? s.prov[sg.k].o : -1); s.sblk = {}; }
   for (const n of s.nations) { if (n.party === undefined) { n.party = -1; n.league = -1; n.trust = 0; n.left = {}; } } s.toasts = []; s.battle = {}; s.cover = {}; supply(s);
   if (!s.nameV) { let h = (s.seed ^ 0x5bd1e995) >>> 0; const r = () => ((h = (Math.imul(h, 1664525) + 1013904223) >>> 0) / 4294967296); // rename the old-style names (deterministically, without touching the game's dice)
@@ -3086,7 +3101,7 @@ return { W, H, DAY, YEAR, year, END_DAY, ekey, SS_TRAIT, CONV, convOf, convertCh
   declareWar, makePeace, proposePeace, proposeAlly, resolveCapit, queueBuild, cancelBuild, buildCheck,
   cmdSplit, cmdMerge, cmdWing, cmdRebase, cmdEvade, save, load,
   demolish, SPY, SPY_MAX, INTEL_DAYS, CI_COST, CI_UPK, ciLevel, hasIntel, intelUntil, spyOps, spyOdds, spyCheck, sendSpy, buyCI, dropCI, tradeLand, landName, landValue, tradeCheck, tradeOdds, proposeTrade, TREATY, TREATY_DAYS, treatyUntil, hasPass, proposeTreaty, cancelTreaty, blkOwner, blkOwners, blkOf, facOwner, hostileNear, takeBlock, officeCheck, officeTake, onOwnRoad, BLK_TAKE_H, OFF_TAKE_H, convHas, bridgesOf, bridgeOut, BLOWN_DAYS, BLOWN_H, PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, winShare, holdDays, IND_SHARE, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
-  personName, rel, atWar, friendly, warsOf, alive, day, provsOf, armyStr, power, vpOf, totalVP, garrison, airSup, dst, log, rnd };
+  personName, carriers, portWings, airAt, CV_WINGS, rel, atWar, friendly, warsOf, alive, day, provsOf, armyStr, power, vpOf, totalVP, garrison, airSup, dst, log, rnd };
 })();
 if (typeof module !== 'undefined') module.exports = ENG;
 
@@ -3420,7 +3435,7 @@ const CAM = (() => {
 
 </script>
 <script>
-const GAME_VER = {"v": "1.43", "date": "2026/12/19", "notes": ["戰局回顧的每場大戰輪流用實況攝影和報紙頭條（例如「某某與某某交戰」）呈現，快速版也有", "介面與平衡小修正"]};
+const GAME_VER = {"v": "1.44", "date": "2026/12/19", "notes": ["擁有航空母艦時，港口也能生產和停放飛機（每艘航母最多 5 隊）", "介面與平衡小修正"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2', K = 9;
@@ -3793,9 +3808,15 @@ function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w
 function star(c, x, y, r) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad); } c.closePath(); }
 function armyGlyph(a) { if (a.navy) return a.u.some(u => u.t === 'cv') ? '航' : a.u.some(u => u.t === 'bb') ? '戰' : a.u.every(u => u.t === 'sub') ? '潛' : a.u.every(u => u.t === 'gb') ? '炮' : '艦'; const cnt = {}; a.u.forEach(u => cnt[u.t] = (cnt[u.t] || 0) + 1); const wt = { tank: 1.6, mech: 1.3, heli: 1.25, art: 1, inf: 1, mar: 1.05, aa: 0.9, gue: 1, scout: 0.5 }; let best = 'inf', bv = -1; for (const t in wt) { const v = (cnt[t] || 0) * wt[t]; if (v > bv) { bv = v; best = t; } } return E.UT[best].g; }
 function segMid(j) { const g = S.map.rs.segs[j]; return [g.mx, g.my]; }
+const dockCache = {};
+function dockXY(p) { // 松山: a ship in port waits on the river by its 里, not in the streets
+  const M = S.map, key = M.id + ':' + p; if (dockCache[key]) return dockCache[key]; const nd = M.nodes[p]; let bd = 1e9, bx = nd.lx, by = nd.ly;
+  for (let i = 0; i < M.cellNode.length; i++) { const k = M.cellNode[i]; if (k < M.P || !M.nodes[k].sea || M.nodes[k].void || !nd.adj.includes(k)) continue; const x = i % M.W + 0.5, y = ((i / M.W) | 0) + 0.5, d = Math.hypot(x - nd.lx, y - nd.ly); if (d < bd) { bd = d; bx = x; by = y; } }
+  return (dockCache[key] = [bx, by]); }
+function nodeXY(n, navy) { const M = S.map, nd = M.nodes[n]; return navy && M.riverOnly && n < M.P ? dockXY(n) : [nd.lx, nd.ly]; }
 function armyPos(a) { const M = S.map, n0 = M.nodes[a.node];
   if (M.rs && !a.navy) { const R = M.rs, j = a.seg >= 0 && R.segs[a.seg] && R.segs[a.seg].k === a.node ? a.seg : R.hub[a.node], [x0, y0] = segMid(j);
-    if (a.rp && a.rp.length && a.rH > 0) { const [x1, y1] = segMid(a.rp[0]), f = Math.min(1, a.rh / a.rH); return [x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, true]; } return [x0, y0, false]; } if (!a.path.length || !a.sd) return [n0.lx, n0.ly, false]; const n1 = M.nodes[a.path[0]], f = Math.min(1, a.st / a.sd); return [n0.lx + (n1.lx - n0.lx) * f, n0.ly + (n1.ly - n0.ly) * f, true]; }
+    if (a.rp && a.rp.length && a.rH > 0) { const [x1, y1] = segMid(a.rp[0]), f = Math.min(1, a.rh / a.rH); return [x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, true]; } return [x0, y0, false]; } const [x0, y0] = nodeXY(a.node, a.navy); if (!a.path.length || !a.sd) return [x0, y0, false]; const [x1, y1] = nodeXY(a.path[0], a.navy), f = Math.min(1, a.st / a.sd); return [x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, true]; }
 function draw(now) {
   const dpr = Math.min(2, window.devicePixelRatio || 1), Wv = cv.clientWidth, Hv = cv.clientHeight;
   if (cv.width !== Math.round(Wv * dpr) || cv.height !== Math.round(Hv * dpr)) { cv.width = Math.round(Wv * dpr); cv.height = Math.round(Hv * dpr); }
@@ -3872,9 +3893,9 @@ function draw(now) {
     const vNode = vis[a.node] || (a.path.length && vis[a.path[0]]);
     if (!vNode) continue;
     if (z < 4.2) { const X = sx(x), Y = sy(y) + (moving ? 0 : 4), own = a.o === S.player; if (own && mode && mode.type === 'move' && mode.id === a.id) { ctx.beginPath(); ctx.arc(X, Y, 11 + 3 * Math.sin(now / 160), 0, 7); ctx.fillStyle = 'rgba(255,154,46,.45)'; ctx.fill(); } ctx.beginPath(); ctx.arc(X, Y, own ? 6 : 4.2, 0, 7); ctx.fillStyle = tokenFill(a); ctx.fill(); ctx.lineWidth = own ? 2.2 : 1; ctx.strokeStyle = own ? '#1d1a14' : E.atWar(S, S.player, a.o) ? '#ff6a4d' : 'rgba(0,0,0,.7)'; ctx.stroke(); if (sel && sel.kind === 'nat' && sel.id === a.o) { ctx.beginPath(); ctx.arc(X, Y, 8.5, 0, 7); ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2.4; ctx.stroke(); } if (E.inBattle(S, a)) { ctx.beginPath(); ctx.arc(X, Y, 8, 0, 7); ctx.strokeStyle = '#ff5a3a'; ctx.lineWidth = 2; ctx.stroke(); } tokens.push({ x: X - 9, y: Y - 9, w: 18, h: 18, kind: 'army', id: a.id }); continue; }
-    if (moving) items.push([a, sx(x), sy(y) + 8]); else { const key = M.rs && !a.navy ? 's' + x.toFixed(2) + ',' + y.toFixed(2) : a.node; (still[key] || (still[key] = [])).push(a); }
+    if (moving) items.push([a, sx(x), sy(y) + 8]); else { const key = M.rs && !a.navy ? 's' + x.toFixed(2) + ',' + y.toFixed(2) : a.navy && M.riverOnly && a.node < M.P ? 'd' + a.node : a.node; (still[key] || (still[key] = [])).push(a); }
   }
-  for (const k in still) { const l = still[k], w = 34, gap = 3, tot = l.length * w + (l.length - 1) * gap; let cx, cy; if (k[0] === 's') { [cx, cy] = armyPos(l[0]); cx = sx(cx); cy = sy(cy); } else { const n = M.nodes[+k]; cx = sx(n.lx); cy = sy(n.ly) + 8; } l.forEach((a, j) => items.push([a, cx - tot / 2 + w / 2 + j * (w + gap), cy])); }
+  for (const k in still) { const l = still[k], w = 34, gap = 3, tot = l.length * w + (l.length - 1) * gap; let cx, cy; if (k[0] === 's') { [cx, cy] = armyPos(l[0]); cx = sx(cx); cy = sy(cy); } else if (k[0] === 'd') { [cx, cy] = dockXY(+k.slice(1)); cx = sx(cx); cy = sy(cy); } else { const n = M.nodes[+k]; cx = sx(n.lx); cy = sy(n.ly) + 8; } l.forEach((a, j) => items.push([a, cx - tot / 2 + w / 2 + j * (w + gap), cy])); }
   items.sort((p, q) => rankOf(p[0]) - rankOf(q[0])); for (const [a, x, y] of items) drawToken(a, x, y);
   // air tokens at bases
   const wb = {}; for (const w of S.wings) { if (!(vis[w.b]) || (z < 4.2 && w.o !== S.player) || (S.pm && w.o !== S.player && !E.atWar(S, S.player, w.o) && !(sel && sel.kind === 'air' && sel.node === w.b))) continue; (wb[w.b] || (wb[w.b] = [])).push(w); }
