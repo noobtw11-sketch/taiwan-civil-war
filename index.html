@@ -61,6 +61,11 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
 .speed button.on{background:var(--ink);color:#16201b;font-weight:700}
 #hud .r2,#hud .r3{display:flex;gap:10px;font-size:13px;margin-top:4px;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
 #hud .r2::-webkit-scrollbar,#hud .r3::-webkit-scrollbar{display:none}
+#hud .r4{display:flex;gap:6px;margin-top:5px;white-space:nowrap;overflow-x:auto;scrollbar-width:none;font-size:12.5px;cursor:pointer}#hud .r4[hidden]{display:none}#hud .r4::-webkit-scrollbar{display:none}
+.wl{flex:none;display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.07);border:1px solid var(--line);color:var(--mute)}.wl b{color:var(--ink)}.wl i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.wl.me{border-color:rgba(255,210,110,.7);background:rgba(255,200,80,.14);color:#f3dc9c}.wl.me b{color:#ffe08a}.wl.foe{border-color:rgba(255,110,90,.7);background:rgba(255,80,60,.14);color:#f6b3a6}.wl.foe b{color:#ff9a86}.wl .foeN{color:#ff9a86}
+.wcard{margin:6px 0;padding:9px 11px;border-radius:10px;border:1px solid var(--line)}.wcard.me{border-color:rgba(255,210,110,.6);background:rgba(255,200,80,.08)}.wcard.foe{border-color:rgba(255,110,90,.6);background:rgba(255,80,60,.08)}.wcard small{display:block;margin-top:5px;color:var(--mute);line-height:1.5}.wcard.me .bar i{background:#ffd66e}.wcard.foe .bar i{background:#ff6e5a}.wcard .bar{margin-top:6px}
+.wrow{display:flex;gap:9px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line)}.wrow .dot{margin-top:5px}.wrow .gr{flex:1;min-width:0}.wrow .bar{margin:5px 0 3px}.wrow small{color:var(--mute)}
 #hud .res b{font-weight:700}#hud .res i{font-style:normal;font-size:11.5px;margin-left:2px}
 .up{color:var(--good)}.dn{color:#ff8a73}
 #hud .r2>*,#hud .r3>*{flex:none}#hud .r3 span{color:var(--mute)}#hud .r3 b{color:var(--ink)}
@@ -71,18 +76,19 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     <div class="speed" id="speed"><button data-sp="0">暫停</button><button data-sp="1">1×</button><button data-sp="2">2×</button><button data-sp="4">4×</button></div></div>
   <div class="r2 num" id="hRes"></div>
   <div class="r3 num" id="hStat"></div>
+  <div class="r4 num" id="hWar" hidden></div>
 </header>
 
 <style>
-#toasts{position:fixed;left:50%;transform:translateX(-50%);top:110px;z-index:7;display:flex;flex-direction:column;gap:6px;width:min(92vw,460px);pointer-events:none}
+#toasts{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--hudH,100px) + 10px);z-index:7;display:flex;flex-direction:column;gap:6px;width:min(92vw,460px);pointer-events:none}
 .toast{background:rgba(22,32,27,.95);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:9px;padding:8px 12px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.35);animation:tin .25s ease-out}
 @keyframes tin{from{opacity:0;transform:translateY(-6px)}}
 #zoom{position:fixed;right:10px;z-index:4;display:flex;flex-direction:column;gap:6px;transition:bottom .2s}
 #zoom button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:rgba(22,32,27,.88);font-size:15px;font-weight:700}
 #movebar{position:fixed;left:10px;right:10px;z-index:6;background:#efe9dc;color:#16201b;border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.4);font-weight:500}
 #movebar[hidden]{display:none}
-body.newson #toasts{top:186px}
-#news{position:fixed;top:110px;left:50%;right:auto;width:min(92vw,460px);transform:translateX(-50%);z-index:7}#news[hidden]{display:none}#news.in{animation:newsIn .35s ease forwards}@keyframes newsIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translateX(-50%)}}
+body.newson #toasts{top:calc(var(--hudH,100px) + 86px)}
+#news{position:fixed;top:calc(var(--hudH,100px) + 10px);left:50%;right:auto;width:min(92vw,460px);transform:translateX(-50%);z-index:7}#news[hidden]{display:none}#news.in{animation:newsIn .35s ease forwards}@keyframes newsIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translateX(-50%)}}
 #news.good{box-shadow:0 0 0 1px rgba(120,220,140,.5),0 8px 26px rgba(0,0,0,.5)}#news.bad{box-shadow:0 0 0 1px rgba(255,110,100,.55),0 8px 26px rgba(0,0,0,.5)}
 #zSnd.on{color:#ffd34d}
 #overFx{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center;animation:ovIn 3.8s ease forwards}#overFx[hidden]{display:none}
@@ -3435,7 +3441,7 @@ const CAM = (() => {
 
 </script>
 <script>
-const GAME_VER = {"v": "1.44", "date": "2026/12/19", "notes": ["擁有航空母艦時，港口也能生產和停放飛機（每艘航母最多 5 隊）", "介面與平衡小修正"]};
+const GAME_VER = {"v": "1.45", "date": "2026/12/19", "notes": ["畫面上方顯示勝利倒數（還剩幾天、第幾天獲勝）和交戰國的戰力，點一下就打開外交分頁", "外交分頁最上面列出勝利天數，以及每個交戰國的戰力、部隊數和盟友戰力"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2', K = 9;
@@ -4115,8 +4121,36 @@ function renderHud() {
   const mine = E.provsOf(S, S.player); const avgM = mine.length ? mine.reduce((v, p) => v + S.prov[p].m, 0) / mine.length : 0;
   const vp = E.vpOf(S, S.player), tv = E.totalVP(S);
   $('hStat').innerHTML = `<span><b>第 ${d} 天</b> ${String(h).padStart(2, '0')} 時 · <b>第 ${E.year(S)} 年${E.SEASONS[E.season(S)].name}</b></span><span>穩定 <b class="${N.stab < 25 ? 'badc' : ''}">${Math.round(N.stab)}</b></span><span>戰支 <b>${Math.round(N.ws)}</b></span><span>滿意 <b class="${avgM < 35 ? 'warnc' : ''}">${Math.round(avgM)}</b></span><span>點數 <b>${pct(vp / tv * 100)}</b></span>${S.pm ? (N.party >= 0 ? `<span>黨信任 <b class="${N.trust < 30 ? 'badc' : ''}">${Math.round(N.trust)}</b></span>` : `<span><b>${N.league >= 0 ? esc(S.leagues[N.league].name) : '無黨籍'}</b></span>`) + (S.aidReq.length ? `<span class="badc">求援 ${S.aidReq.length}</span>` : '') : ''}`;
+  const wl = warLine(); if (wl !== $('hWar').dataset.v) { $('hWar').dataset.v = wl; $('hWar').innerHTML = wl; $('hWar').hidden = !wl; }
+  document.body.style.setProperty('--hudH', $('hud').offsetHeight + 'px');
   document.querySelectorAll('#speed button').forEach(b => b.classList.toggle('on', +b.dataset.sp === speed));
 }
+function winCounts() { // every running victory countdown: who, how long held, how many days left, and on which day it ends
+  if (!S.pm) return []; const d = E.day(S), hold = E.holdDays(S), out = [];
+  for (const [D, sh, ind] of [[S.dom, E.winShare(S), false], [S.indDom, E.IND_SHARE, true]]) if (D) { const held = Math.max(0, d - D.since); out.push({ g: D.g, sh, ind, held, left: Math.max(0, hold - held), end: D.since + hold }); }
+  return out; }
+function warLine() { // HUD: the countdown, and the strength of everyone at war with us
+  if (!S || !S.nations[S.player]) return ''; const myG = E.groupOf(S, S.player), parts = winCounts().map(c => `<span class="wl ${c.g === myG ? 'me' : 'foe'}">⏳ ${esc(E.groupName(S, c.g))}${c.g === myG ? '（你）' : ''} 再 <b>${c.left}</b> 天獲勝</span>`);
+  const foes = E.warsOf(S, S.player); if (foes.length) parts.push(`<span class="wl">⚔ 我方戰力 <b>${Math.round(E.power(S, S.player, false))}</b></span>` + foes.map(f => `<span class="wl"><i style="background:${S.nations[f].color}"></i>${esc(S.nations[f].name)} <b class="foeN">${Math.round(E.power(S, f, false))}</b></span>`).join(''));
+  return parts.join(''); }
+function warStatus() { // 外交 tab: the victory days, and the strength of each side we're at war with
+  const d = E.day(S), hold = E.holdDays(S), win = Math.round(E.winShare(S) * 100), myG = E.groupOf(S, S.player), tv = E.totalVP(S), W = E.noParty(S) ? '人口' : '勝利點數';
+  let h = `<div class="sec">勝利天數</div>`;
+  if (S.pm) { const g = {}; for (const n of E.alive(S)) { const k = E.groupOf(S, n.id); g[k] = (g[k] || 0) + E.vpOf(S, n.id); } const ks = Object.keys(g).sort((a, b) => g[b] - g[a]), top = ks[0], cs = winCounts();
+    h += cs.map(c => { const mine = c.g === myG; return `<div class="wcard ${mine ? 'me' : 'foe'}"><b>${esc(E.groupName(S, c.g))}${mine ? '（你的陣營）' : ''}${c.ind ? '・無黨籍勝利' : ''}</b><div class="bar"><i style="width:${Math.min(100, c.held / hold * 100)}%"></i></div>
+      <small>已控制 ${Math.round(c.sh * 100)}% 以上 ${c.held} 天，還要 <b>${c.left}</b> 天，第 <b>${c.end}</b> 天${mine ? '就獲勝' : '就會贏'}。${mine ? '' : `要在那之前把它壓到 ${Math.round(c.sh * 100)}% 以下。`}</small></div>`; }).join('');
+    if (!cs.length) h += `<p class="sub">還沒有陣營達到 ${win}%。目前領先：<b>${esc(E.groupName(S, top))}</b> ${pct(g[top] / tv * 100)}（還差 ${pct(Math.max(0, win - g[top] / tv * 100))}）${top !== myG ? `；你的陣營 ${pct((g[myG] || 0) / tv * 100)}（還差 ${pct(Math.max(0, win - (g[myG] || 0) / tv * 100))}）` : ''}。達到 ${win}% 後要維持 ${hold} 天才算勝利。</p>`; }
+  h += `<p class="sub">第 ${E.END_DAY} 天時間到，由${W}最多的一方獲勝（還有 ${Math.max(0, E.END_DAY - d)} 天）。</p>`;
+  const foes = E.warsOf(S, S.player), myP = E.power(S, S.player, false), myA = E.power(S, S.player, true);
+  h += `<div class="sec">交戰中的國家・戰力</div>`;
+  if (!foes.length) return h + `<p class="sub">目前沒有和任何國家交戰。我方戰力 ${Math.round(myP)}${myA > myP + 1 ? `（含盟友 ${Math.round(myA)}）` : ''}。</p>`;
+  const mx = Math.max(myP, ...foes.map(f => E.power(S, f, false)), 1), bar = (v, c) => `<div class="bar"><i style="width:${Math.max(2, v / mx * 100)}%;background:${c}"></i></div>`;
+  h += `<div class="wrow"><span class="dot" style="background:${S.nations[S.player].color}"></span><div class="gr"><b>我方 ${esc(S.nations[S.player].name)}</b> <span class="num">戰力 ${Math.round(myP)}</span>${bar(myP, S.nations[S.player].color)}<small>${S.armies.filter(a => a.o === S.player).length} 支部隊${myA > myP + 1 ? ` · 含盟友戰力 ${Math.round(myA)}` : ''}</small></div></div>`;
+  h += foes.map(f => { const N = S.nations[f], p = E.power(S, f, false), pa = E.power(S, f, true), n = S.armies.filter(a => a.o === f).length;
+    return `<div class="wrow"><span class="dot" style="background:${N.color}"></span><div class="gr"><b>${nlink(f)}</b> <span class="num">戰力 ${Math.round(p)}</span>${bar(p, N.color)}<small>${n} 支部隊 · 約你的 ${(p / Math.max(1, myP)).toFixed(1)} 倍${pa > p + 1 ? ` · 含盟友戰力 ${Math.round(pa)}` : ''}</small></div></div>`; }).join('');
+  if (foes.length > 1) { const tot = foes.reduce((v, f) => v + E.power(S, f, false), 0); h += `<p class="sub">所有交戰國合計戰力 ${Math.round(tot)}，約你的 ${(tot / Math.max(1, myP)).toFixed(1)} 倍。</p>`; }
+  return h; }
+$('hWar').onclick = () => { tab = 'dip'; openSheet(true); renderPane(true); };
 $('speed').onclick = e => { const b = e.target.closest('button'); if (!b) return; speed = +b.dataset.sp; renderHud(); };
 
 /* ---------- sheet / panes ---------- */
@@ -4409,7 +4443,7 @@ function paneDip() {
   const others = E.alive(S).filter(n => n.id !== S.player).sort((a, b) => S.pm ? ((gk(a) > gk(b)) - (gk(a) < gk(b)) || E.vpOf(S, b.id) - E.vpOf(S, a.id)) : E.vpOf(S, b.id) - E.vpOf(S, a.id));
   const myP = E.power(S, S.player, false) || 1;
   let lastG = '';
-  return spyDesk() + `<p class="sub">${E.noParty(S) ? '宣戰會讓穩定度 −2。同盟成員不能互相宣戰，可以「談條件」用金錢、物資交換土地。不同同盟的軍隊不能通過彼此領土，除非簽了開放通行條約；簽了共同抵抗條約的一方被攻擊時，另一方會自動對攻擊者宣戰。條約效期 ' + E.TREATY_DAYS + ' 天。' : S.pm ? '宣戰會讓穩定度 −2；只有退黨後攻擊原本同黨的國家才算無正當理由宣戰，穩定度 −8。同黨、同互助會不能互相宣戰；不同陣營的軍隊不能通過彼此領土。被攻擊時，同黨與盟友會收到求援，自己決定要不要參戰。' : '無正當理由宣戰會讓穩定度 −8。盟友會在你被攻擊時參戰。'}</p>` + others.map(n => {
+  return warStatus() + spyDesk() + `<p class="sub">${E.noParty(S) ? '宣戰會讓穩定度 −2。同盟成員不能互相宣戰，可以「談條件」用金錢、物資交換土地。不同同盟的軍隊不能通過彼此領土，除非簽了開放通行條約；簽了共同抵抗條約的一方被攻擊時，另一方會自動對攻擊者宣戰。條約效期 ' + E.TREATY_DAYS + ' 天。' : S.pm ? '宣戰會讓穩定度 −2；只有退黨後攻擊原本同黨的國家才算無正當理由宣戰，穩定度 −8。同黨、同互助會不能互相宣戰；不同陣營的軍隊不能通過彼此領土。被攻擊時，同黨與盟友會收到求援，自己決定要不要參戰。' : '無正當理由宣戰會讓穩定度 −8。盟友會在你被攻擊時參戰。'}</p>` + others.map(n => {
     let head = ''; if (S.pm) { const g = E.groupOf(S, n.id); if (g !== lastG) { lastG = g; head = `<div class="sec">${esc(g[0] === 'n' ? '無黨籍' : E.groupName(S, g))}</div>`; } }
     const [rl, cls] = relName(n.id), war = E.atWar(S, S.player, n.id), ally = E.friendly(S, S.player, n.id), ratio = E.power(S, n.id, false) / myP;
     const pup = n.master >= 0 ? `（${esc(S.nations[n.master].name)}的傀儡）` : '';
