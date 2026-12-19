@@ -4957,12 +4957,18 @@ function rpMqStep(dt) { const P = RP, T = $('rpMqT'), W = T.parentNode.clientWid
   P.mq.x -= dt * 0.072 * Math.sqrt(P.mult); const f = T.firstElementChild; if (f && f.offsetWidth + P.mq.x < 0) { P.mq.x += f.offsetWidth; f.remove(); }
   const l = T.lastElementChild; if ((l ? l.offsetLeft + l.offsetWidth + P.mq.x : P.mq.x) < W + 8) rpMqAdd(rpMqFill(), false, -1);
   T.style.transform = `translateX(${P.mq.x.toFixed(1)}px)`; }
+let rpDlP = null;
+function rpDownloads() { // inside Claude the page saves files through the host; elsewhere this is null
+  if (!rpDlP) rpDlP = (window.claude && typeof window.claude.use === 'function') ? Promise.race([window.claude.use('downloads').catch(() => null), new Promise(r => setTimeout(() => r(null), 2500))]).then(v => { if (!v) rpDlP = null; return v; }) : Promise.resolve(null);
+  return rpDlP; }
 function rpSharePaper(view) { // the extra edition as a picture: share it, or save it where sharing files isn't possible
   const fp = RP && RP.final; if (!fp) return;
   if (view) { const el = $('rpPaper'); el.classList.remove('in', 'big'); el.classList.add('view'); el.hidden = false; PAPER.draw(el, fp); return; }
-  const c = PAPER.draw(document.createElement('canvas'), fp, 3), name = `${fp.mast}號外.png`;
+  const c = PAPER.draw(document.createElement('canvas'), fp, 3), name = `${fp.mast}號外.png`, dlP = rpDownloads();
   c.toBlob(async b => { if (!b) return; const file = new File([b], name, { type: 'image/png' });
-    if (!view && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: `${fp.mast}・號外` }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    const dl = await dlP; if (dl) { try { const r = await dl.save({ filename: name, data: b }); if (r && r.status === 'saved') toast('已儲存號外頭版'); }
+      catch (e) { const k = e && e.code; if (k === 'host_unavailable') toast('這裡無法儲存檔案，請改用瀏覽器開啟遊戲'); else if (k !== 'declined') toast('暫時無法儲存頭版'); } return; }
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: `${fp.mast}・號外` }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     const url = URL.createObjectURL(b), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 8000); toast('已儲存號外頭版'); }, 'image/png'); }
 function rpFinalPaper() { // the extra edition at the end
   const o = S.over || {}, R = RP.R, me = S.player, N = S.nations[me], myG = E.groupName(S, E.groupOf(S, me)), ss = S.map.id === 'songshan', region = ss ? '松山區' : '全島', days = Math.round(RP.d1), T = RP.turn;
@@ -5260,7 +5266,7 @@ function rpFinale() {
 }
 function rpEnd() {
   if (!RP) return; const o = S.over || {}, top = RP.R.bat.slice().sort((a, b) => b.lost - a.lost).slice(0, 5);
-  $('rpFin').hidden = true; $('rpPaper').hidden = true; $('rpMq').hidden = true; const fp = RP.final || (RP.final = rpFinalPaper()); if (!fp.src) fp.src = rpSnap();
+  $('rpFin').hidden = true; $('rpPaper').hidden = true; $('rpMq').hidden = true; rpDownloads(); const fp = RP.final || (RP.final = rpFinalPaper()); if (!fp.src) fp.src = rpSnap();
   const thumb = PAPER.draw(document.createElement('canvas'), fp, 1.4).toDataURL('image/jpeg', 0.86);
   $('rpEnd').innerHTML = `<h2>${o.win ? '勝利！' : o.reason ? '戰局結束' : '回顧結束'}</h2>${o.reason ? `<p>${esc(o.reason)}</p>` : ''}<div class="rpaper"><img src="${thumb}" alt="號外頭版" data-r="paperv"><div><b>${esc(fp.mast)}・號外</b><small>${esc(fp.head)}</small><button class="btn" data-r="paper">分享頭版</button></div></div><div class="sec">勢力消長</div><canvas id="rpChart"></canvas><div id="rpLeg" class="rp-leg"></div>${rpTurnHtml()}${rpWarHtml()}<div class="sec">本局最大的戰役</div>${top.map(b => `<div class="rbat"><b>${esc(rpPlace(b))}${S.map.nodes[b.n].sea ? '海戰' : '之戰'}</b><small>第 ${b.d} 天・${esc(b.an)} 進攻 ${esc(b.bn)}・${b.cap ? '攻下' : S.map.nodes[b.n].sea ? '海戰' : '守住'}・損失 ${b.lost}</small></div>`).join('') || '<p class="sub">這局沒有大規模戰役。</p>'}<div class="btns"><button class="btn" data-r="again">重播</button><button class="btn pri" data-r="end">查看結果</button></div>`;
   $('rpEnd').hidden = false; rpChart();
