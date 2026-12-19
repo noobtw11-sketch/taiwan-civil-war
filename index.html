@@ -1326,6 +1326,7 @@ const blkOwner = (s, b) => { const bo = blkOwners(s); return bo && b >= 0 ? bo[b
 const blkOf = (s, a) => { const R = s.map.rs; return R && a.seg >= 0 && R.segs[a.seg] ? R.blk[a.seg] : -1; };
 function hostileNear(s, o, b) { // an enemy army whose reach (its block and the blocks next to it) covers block b
   const R = s.map.rs; if (b < 0) return null; for (const c of s.armies) { if (c.dead || c.navy || !atWar(s, o, c.o) || !(c.seg >= 0)) continue; const cb = R.blk[c.seg]; if (cb === b || R.bnb[b].includes(cb)) return c; } return null; }
+function hostileIn(s, o, b) { const R = s.map.rs; if (b < 0) return null; for (const c of s.armies) if (!c.dead && !c.navy && c.seg >= 0 && R.blk[c.seg] === b && atWar(s, o, c.o)) return c; return null; }
 function takeBlock(s, b, o) { const R = s.map.rs, v0 = s.segv || 0; for (const j of R.blocks[b].segs) takeSeg(s, j, o); return (s.segv || 0) !== v0; }
 function officeTake(s, a) { // an army at war with the 里 that stands in its office block, with no defenders left around it, takes the 里
   const R = s.map.rs, k = a.node; if (!R || !R.offBlk || a.navy || !(k >= 0 && k < s.map.P) || !(a.seg >= 0) || R.blk[a.seg] !== R.offBlk[k]) return false;
@@ -1357,7 +1358,7 @@ function roadMove(s, a) {
     if (!rail && barBetween(s, i, j, a.o)) break; // barriers ahead: stop here and start tearing them down
     a.rh -= a.rH; a.rp.shift(); const bi = R.blk[a.seg], bj = R.blk[j]; a.seg = j;
     takeSeg(s, j, a.o); if (kj !== a.node) a.node = kj; if (bj === R.offBlk[kj]) officeCheck(s, kj);
-    if (bj !== bi && !isEvasive(a)) { const h = hostileNear(s, a.o, bj); if (h && !(a.ev && !hasScout(h))) { stopRoad(a); return; } } // walked into an enemy's reach: stop and fight (避戰 slips past unless they have scouts)
+    if (bj !== bi && !isEvasive(a) && !a.ev && hostileIn(s, a.o, bj)) { stopRoad(a); return; } // walked into the block an enemy stands in: stop and fight. Passing beside one, the march goes on (and trades fire); 避戰 never stops
     if (bj === R.offBlk[kj]) officeTake(s, a); // reached an undefended 里 office: the 里 is yours
     if (a.rp.length) a.rH = segH(s, a, a.rp[0], isRailSeg(R, j, a.rp[0]), armyPace(s, a)); else stopRoad(a);
   }
@@ -3419,7 +3420,7 @@ const CAM = (() => {
 
 </script>
 <script>
-const GAME_VER = {"v": "1.42", "date": "2026/12/19", "notes": ["戰局回顧變成新聞轉播：實況組攝影機畫面、空拍鏡頭、底部新聞跑馬燈", "宣戰與投降改以報紙頭條呈現，結局會印出號外，結算頁可以分享頭版"]};
+const GAME_VER = {"v": "1.43", "date": "2026/12/19", "notes": ["戰局回顧的每場大戰輪流用實況攝影和報紙頭條（例如「某某與某某交戰」）呈現，快速版也有", "介面與平衡小修正"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2', K = 9;
@@ -4188,8 +4189,8 @@ function paneSel() {
     ${S.map.rs && !a.navy && a.seg >= 0 ? barPane(a, own) : ''}
     ${own ? `<div class="legend"><span><i style="background:${OWN_COL}"></i>你的部隊</span><span><i style="background:${MOVE_COL}"></i>行軍中</span><span><i style="background:${ORDER_COL}"></i>正在下移動命令</span></div>` : ''}
     <table class="t"><tr><td>兵種</td><td class="r">數量</td><td class="r">兵力</td></tr>${rows}</table>
-    <p class="sub" style="margin-top:6px">戰力 ${Math.round(E.armyStr(a))}${E.hasScout(a) ? ' · 有偵查兵：視野更遠、能攔截避戰的敵軍' : ''}${E.isHeli(a) ? ' · 全直升機：可直接飛越海面' : ''}${E.isEvasive(a) ? ' · <b style="color:var(--ink)">迴避部隊</b>：可以隨時脫離戰鬥，設成避戰時敵軍逼近會自動撤走，偵查兵也攔不住' : ''}${E.riverFleet(a) ? ' · 可沿河開進內陸' : ''}</p>
-    ${own && !a.navy ? `<div class="ev"><span class="sub" style="margin:0">路上遇敵</span><div class="seg sm"><button data-act="ev" data-t="0" class="${a.ev ? '' : 'on'}">迎戰</button><button data-act="ev" data-t="1" class="${a.ev ? 'on' : ''}">避戰</button></div></div><p class="hint" style="font-size:12.5px;margin-top:0">${a.ev ? '避戰：在路上遇到敵軍會擦身而過；但對方帶著偵查兵就會被攔下來打。' : '迎戰：在路上遇到敵軍就開打（對方設避戰而且你沒有偵查兵時，會擦身而過）。'}</p>` : ''}
+    <p class="sub" style="margin-top:6px">戰力 ${Math.round(E.armyStr(a))}${E.hasScout(a) ? (S.map.rs ? ' · 有偵查兵：視野更遠' : ' · 有偵查兵：視野更遠、能攔截避戰的敵軍') : ''}${E.isHeli(a) ? ' · 全直升機：可直接飛越海面' : ''}${E.isEvasive(a) ? ' · <b style="color:var(--ink)">迴避部隊</b>：可以隨時脫離戰鬥，設成避戰時敵軍逼近會自動撤走，偵查兵也攔不住' : ''}${E.riverFleet(a) ? ' · 可沿河開進內陸' : ''}</p>
+    ${own && !a.navy ? `<div class="ev"><span class="sub" style="margin:0">路上遇敵</span><div class="seg sm"><button data-act="ev" data-t="0" class="${a.ev ? '' : 'on'}">迎戰</button><button data-act="ev" data-t="1" class="${a.ev ? 'on' : ''}">避戰</button></div></div><p class="hint" style="font-size:12.5px;margin-top:0">${S.map.rs ? (a.ev ? '避戰：照命令一路走到底，經過敵軍也不停下來。' : '迎戰：照命令一路前進，只有走進敵軍所在的街區才會停下來開打；從敵軍旁邊的街區經過會邊走邊打，不會停。') : a.ev ? '避戰：在路上遇到敵軍會擦身而過；但對方帶著偵查兵就會被攔下來打。' : '迎戰：在路上遇到敵軍就開打（對方設避戰而且你沒有偵查兵時，會擦身而過）。'}</p>` : ''}
 
     ${own ? `<div class="btns"><button class="btn pri" data-act="move" ${a.road ? 'disabled' : ''}>移動</button><button class="btn" data-act="split" ${a.u.length < 2 || a.path.length ? 'disabled' : ''}>拆成兩支</button><button class="btn" data-act="merge" ${others ? '' : 'disabled'}>合併同地部隊${others ? '（' + others + '）' : ''}</button><button class="btn ${a.road ? 'red' : ''}" data-act="stop" ${a.path.length ? '' : 'disabled'}>${a.road ? '撤退' : '停止'}</button></div>
     <p class="hint" style="font-size:12.5px">${a.navy ? '艦隊可在海上移動並停靠友方港口；戰艦、炮艦能砲擊相鄰沿岸的戰鬥，航母提供附近的制空權並空襲陸地戰場。全由炮艦和驅逐艦組成的艦隊可以沿著河開進內陸（地圖上的藍色河流，山區河段除外）。' : '陸軍可以從自己的海岸下海渡海：在港口上下船各 10 小時；沒有港口的海岸要準備比較久（下海 30 小時、登陸 24 小時，海灘 20／14 小時），陸戰隊任何海岸都只要 4～6 小時。抵達敵方省份會自動進攻。單次移動最長 10 分鐘（1× 速度）。'}</p>` : `<p class="hint">${E.atWar(S, S.player, a.o) ? '敵軍' : '他國部隊'}</p>`}
@@ -4238,7 +4239,7 @@ function paneSel() {
 function crossName(j, v) { const R = S.map.rs, me2 = R.segs[j].nm, o = R.vseg[v].filter(i => i !== j && R.segs[i].nm !== me2).map(i => shortName(R.names[R.segs[i].nm]) || R.names[R.segs[i].nm]); return o.length ? [...new Set(o)].slice(0, 2).join('、') : '路底'; }
 function barPane(a, own) { // 拒馬 controls for an army standing on a street
   const R = S.map.rs, sg = R.segs[a.seg], here = E.barsAt(S, a.seg), moving = a.rp && a.rp.length; let h = '';
-  { const b = R.blk[a.seg], bo = E.blkOwner(S, b), BN = S.nations[bo]; h += `<p class="sub">防守範圍：所在的街區和相鄰的 ${R.bnb[b].length} 個街區；敵軍從更遠的街區繞過去就不會碰上。${R.blocks[b].off ? `<b>這裡是${esc(S.map.nodes[R.blocks[b].k].name)}的里辦公處</b>${S.prov[R.blocks[b].k].o === a.o ? '，這個里是你的' : '：附近沒有守軍時，進來就拿下整個里'}` : `這個街區${bo === a.o ? '已經是你的' : `目前屬於 ${BN ? esc(BN.name) : '—'}，停留 ${E.BLK_TAKE_H} 小時（附近沒有敵軍）就能拿下`}`}。${E.onOwnRoad(S, a) ? '腳下是自己的路，算在自己的領土。' : ''}</p>`; }
+  { const b = R.blk[a.seg], bo = E.blkOwner(S, b), BN = S.nations[bo]; h += `<p class="sub">防守範圍：所在的街區和相鄰的 ${R.bnb[b].length} 個街區；敵軍經過這些街區會挨打，走進你所在的街區就會被擋下來。${R.blocks[b].off ? `<b>這裡是${esc(S.map.nodes[R.blocks[b].k].name)}的里辦公處</b>${S.prov[R.blocks[b].k].o === a.o ? '，這個里是你的' : '：附近沒有守軍時，進來就拿下整個里'}` : `這個街區${bo === a.o ? '已經是你的' : `目前屬於 ${BN ? esc(BN.name) : '—'}，停留 ${E.BLK_TAKE_H} 小時（附近沒有敵軍）就能拿下`}`}。${E.onOwnRoad(S, a) ? '腳下是自己的路，算在自己的領土。' : ''}</p>`; }
   if (here.length) h += `<p class="sub">這條路上的拒馬：${here.map(b => `${esc(S.nations[b.o] ? S.nations[b.o].name : '')}（${b.bt > 0 ? `架設中，還要 ${b.bt} 小時` : `耐久 ${Math.max(0, Math.round(b.hp))}/${E.BAR_HP}`}，擋 ${esc(crossName(a.seg, b.v))} 那頭）`).join('；')}</p>`;
   if (!own) return h;
   const can = v => !here.some(b => b.v === v), carry = a.cb || 0, cost = carry ? '用帶著的拒馬' : `5 個拒馬，金 ${E.BAR_COST[0]}`;
@@ -4907,6 +4908,7 @@ function rpPlan(full) { // the story beats: the costliest battles, plus a few su
   const P = RP, R = P.R; P.full = full;
   const bat = R.bat.slice().sort((a, b) => b.lost - a.lost).slice(0, full ? 10 : 5);
   const beats = bat.map((b, r) => ({ t: b.d, k: 'battle', b, r, dur: Math.max(1, b.e - b.d), capFell: R.ev.some(e => e.k === 'cap' && e.n === b.n && Math.abs(e.d - b.e) <= 4) }));
+  beats.slice().sort((a, b) => a.t - b.t).forEach((bt, k) => { bt.paper = k % 2 === 1; }); // battles take turns: the camera crew, then the morning paper
   const surs = R.ev.filter(e => e.k === 'sur'), mine = surs.filter(e => e.a === S.player || e.b === S.player), nS = full ? 4 : 2;
   const pickS = (mine.length ? mine : surs).filter((e, i, arr) => arr.length <= nS || i === 0 || i === arr.length - 1 || (full && i === Math.floor(arr.length / 2)) || (full && i === Math.floor(arr.length / 3))).slice(0, nS);
   for (const e of pickS) if (!beats.some(b => Math.abs(b.t - e.d) < 12)) beats.push({ t: e.d, k: 'card', e });
@@ -4970,6 +4972,16 @@ function rpSharePaper(view) { // the extra edition as a picture: share it, or sa
       catch (e) { const k = e && e.code; if (k === 'host_unavailable') toast('這裡無法儲存檔案，請改用瀏覽器開啟遊戲'); else if (k !== 'declined') toast('暫時無法儲存頭版'); } return; }
     if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: `${fp.mast}・號外` }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     const url = URL.createObjectURL(b), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 8000); toast('已儲存號外頭版'); }, 'image/png'); }
+function rpBattlePaper(bt, kind) { // a battle as the morning paper reported it
+  const b = bt.b, me = S.player, d = b.d, A = rpNm(b.a, b.an), B = rpNm(b.b, b.bn), pl = rpPlace(b), sea = !!S.map.nodes[b.n].sea, cap = !!(b.cap || bt.capFell), mine = b.a === me || b.b === me;
+  const aN = (b.an || '').replace(/^無黨籍・/, ''), bN = (b.bn || '').replace(/^無黨籍・/, '');
+  const head = cap ? `${aN}攻陷${pl}` : sea ? `${aN}與${bN}海上交戰` : `${aN}與${bN}交戰`;
+  const sub = cap ? `${bN}守軍不敵　${pl}易手` : sea ? `雙方艦隊激戰　損失 ${b.lost} 個單位` : `${bN}守住${pl}　雙方損失 ${b.lost} 個單位`;
+  return { mast: rpMast(), area: rpArea(), no: `第 ${d} 號`, date: rpDate(d), seed: d * 13 + b.n, ads: RP_ADS[(d + b.n) % RP_ADS.length], head, sub,
+    body: [`本報訊　第 ${d} 天，${A}的部隊對${B}${sea ? `在${pl}外海的艦隊` : `的${pl}`}發動攻勢，${bt.dur >= 3 ? `雙方纏鬥了 ${bt.dur} 天` : '雙方短兵相接'}。`,
+      cap ? `${B}的守軍最後撐不住，${pl}換上了${A}的旗幟。` : sea ? '海面上砲聲隆隆，雙方都有船艦起火。' : `${B}的守軍頂住了攻勢，${A}暫時退兵。`,
+      `這一仗雙方共損失 ${b.lost} 個單位。${mine ? (b.a === me ? '我軍官兵奮勇作戰，前線士氣高昂。' : '我方守軍浴血奮戰，民眾自發送水送飯。') : '我方正密切注意戰火是否延燒。'}`],
+    src: rpScene({ kind, ac: rpColor(b.a), dc: rpColor(b.b), cap, seed: d * 31 + b.n, f: cap ? 0.9 : 0.55 }), cap: `圖：${pl}前線的激烈戰況（本報記者攝）`, by: `記者 ${rpReporter(d * 13 + b.n)}／${pl}報導` }; }
 function rpFinalPaper() { // the extra edition at the end
   const o = S.over || {}, R = RP.R, me = S.player, N = S.nations[me], myG = E.groupName(S, E.groupOf(S, me)), ss = S.map.id === 'songshan', region = ss ? '松山區' : '全島', days = Math.round(RP.d1), T = RP.turn;
   const last = (R.sh[R.sh.length - 1] || '').split(',')[0] || '', [lk, lv] = last.split(':'), lead = (R.g[lk] || [myG])[0], lp = rpPct((+lv || 0) / 10);
@@ -5045,23 +5057,24 @@ function rpOutline(p) { // province border as a path in crop coordinates; all of
   return O[p] || (O[p] = new Path2D());
 }
 function rpBeatStart(bt, now) {
-  const P = RP, sp = Math.sqrt(P.mult); bt.t0 = now; bt.len = (bt.k === 'battle' ? (P.full ? 6800 : (bt.r < 2 ? 5600 : 4300)) : bt.k === 'turn' ? (P.full ? 7600 : 6200) : (P.full ? 4600 : 3800)) / sp; P.beat = bt;
+  const P = RP, sp = Math.sqrt(P.mult); bt.t0 = now; bt.len = (bt.k === 'battle' ? (bt.paper ? (P.full ? 7600 : 6400) : P.full ? 6800 : (bt.r < 2 ? 5600 : 4600)) : bt.k === 'turn' ? (P.full ? 7600 : 6200) : (P.full ? 4600 : 3800)) / sp; P.beat = bt;
   $('rpBig').classList.remove('gold');
   if (bt.k === 'battle') {
     const b = bt.b, nd = S.map.nodes[b.n], sea = !!nd.sea, ch = sea ? '海' : bt.capFell || b.cap ? '破' : bt.dur >= 5 ? '圍' : '戰';
     for (const id of ['rpBig', 'rpCap']) $(id).style.animationDuration = bt.len + 'ms';
     $('rpBig').textContent = ch; $('rpBig').hidden = false; $('rpBig').classList.remove('in'); void $('rpBig').offsetWidth; $('rpBig').classList.add('in');
-    $('rpCap').innerHTML = `<small>${sea ? '海戰' : bt.dur >= 5 ? '圍城' : '攻防'}　第 ${b.d}${b.e > b.d ? `–${b.e}` : ''} 天</small><b>${esc(rpPlace(b))}</b><span>${esc(b.an)} 進攻 ${esc(b.bn)}</span><em>${b.cap ? '城破，換了主人' : sea ? '雙方艦隊激戰' : '守軍撐住了'}・雙方損失 ${b.lost} 個單位</em>`;
+    $('rpCap').innerHTML = `<small>${sea ? '海戰' : bt.dur >= 5 ? '圍城' : '攻防'}　第 ${b.d}${b.e > b.d ? `–${b.e}` : ''} 天</small><b>${esc(rpPlace(b))}</b><span>${esc(b.an)} 進攻 ${esc(b.bn)}</span><em>${b.cap || bt.capFell ? '城破，換了主人' : sea ? '雙方艦隊激戰' : '守軍撐住了'}・雙方損失 ${b.lost} 個單位</em>`;
     document.querySelector('#replay .rp-note').style.opacity = '0'; $('rpCap').hidden = false; $('rpCap').classList.remove('in'); void $('rpCap').offsetWidth; $('rpCap').classList.add('in');
     $('rpSiege').hidden = bt.dur < 3;
     const kind = sea ? 'sea' : P.M.rs ? 'street' : (nd.city || bt.dur >= 5 || b.cap) ? 'city' : (nd.terr === 'mountain' || nd.terr === 'hill' || nd.terr === 'forest') ? 'mountain' : 'field';
     narType($('rpNar'), NAR.battle(P.nar++, { ...b, cap: b.cap || bt.capFell }, rpPlace(b), kind));
-    bt.vig = (P.full || bt.r < 2) ? { kind, ac: (S.nations[b.a] || {}).color || '#c33', dc: (S.nations[b.b] || {}).color || '#36c', cap: !!(b.cap || bt.capFell), seed: b.d * 31 + b.n } : null;
+    bt.vig = !bt.paper ? { kind, ac: (S.nations[b.a] || {}).color || '#c33', dc: (S.nations[b.b] || {}).color || '#36c', cap: !!(b.cap || bt.capFell), seed: b.d * 31 + b.n } : null;
     if (bt.vig) { const W2 = $('rpVigW'); W2.hidden = false; W2.classList.remove('in'); void W2.offsetWidth; W2.classList.add('in'); W2.style.animationDuration = bt.len + 'ms';
       $('rpVigT').textContent = { sea: '海戰', street: '巷戰', city: bt.dur >= 5 ? '圍城戰' : '攻城戰', mountain: '山地戰', field: '野戰' }[kind] + '・' + rpPlace(b); bt.vs = {};
       $('rpVigR').textContent = `記者 ${rpReporter(b.d * 13 + b.n)}・攝影 ${rpReporter(b.d * 17 + b.n + 5)}／${rpPlace(b)}現場`; bt.cam = 'CAM ' + (2 + (P.cami = (P.cami || 0) + 1) % 3); }
     bt.tc = (b.d * 97 + b.n * 13) % 3000;
     bt.nextShell = now + 500; SND.whistle();
+    if (bt.paper) { const t0 = bt.t0; bt.pt = setTimeout(() => { if (RP === P && P.beat === bt && bt.t0 === t0) rpPaperShow(rpBattlePaper(bt, kind), bt.len * 0.6); }, bt.len * 0.38); }
   } else if (bt.k === 'turn') {
     const T = bt.T, up = T.dlt > 0, el = $('rpTurn');
     el.innerHTML = `<small>本局轉捩點　第 ${T.d} 天</small><b>${esc(T.what)}</b><div class="rt-row"><canvas id="rpTurnC"></canvas><span class="${up ? 'up' : 'dn'}">${up ? '▲' : '▼'} 我方勢力<b>${T.a0}% → ${T.a1}%</b><small>第 ${T.d0}–${T.d1} 天</small></span></div>`;
@@ -5193,7 +5206,7 @@ function rpFrame(now) {
       cx.setLineDash([0.35, 0.55]); cx.lineCap = 'round'; cx.strokeStyle = `rgba(255,255,255,${0.95 * inA})`; cx.lineWidth = 0.32; cx.stroke(path); cx.setLineDash([]); cx.restore(); }
     const rad = (Math.sqrt(P.area[b.n] || 30) * 0.9 + 6) * z;
     cx.save(); cx.translate(X(x), Y(y)); cx.rotate(now / 6000); cx.setLineDash([6 * dp, 7 * dp]); cx.strokeStyle = `rgba(235,235,225,${0.55 * inA})`; cx.lineWidth = 1.3 * dp; cx.beginPath(); cx.arc(0, 0, rad, 0, 7); cx.stroke(); cx.restore();
-    if (P.beat.k === 'battle' && P.beat.dur >= 3) $('rpSiege').innerHTML = `第 <b>${Math.max(1, Math.min(P.beat.dur, Math.ceil(P.beat.dur * Math.min(1, age * 1.4))))}</b> 天<small>${b.cap ? '城破' : '仍在堅守'}</small>`;
+    if (P.beat.k === 'battle' && P.beat.dur >= 3) $('rpSiege').innerHTML = `第 <b>${Math.max(1, Math.min(P.beat.dur, Math.ceil(P.beat.dur * Math.min(1, age * 1.4))))}</b> 天<small>${b.cap || P.beat.capFell ? '城破' : '仍在堅守'}</small>`;
   }
   if (P.ashT && now < P.ashT && Math.random() < 0.5) P.fx.ash(cv.clientWidth, cv.clientHeight);
   P.fx.draw(cx, X, Y, dp, now, dt); // shells, explosions, smoke, fireworks
