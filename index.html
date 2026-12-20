@@ -219,6 +219,7 @@ body.max #hud .r2,body.max #hud .r3{display:none}
 #rpPipW{position:absolute;right:10px;bottom:32px;width:min(58%,260px);aspect-ratio:16/9;border-radius:6px;overflow:hidden;border:1px solid rgba(255,255,255,.3);box-shadow:0 12px 32px rgba(0,0,0,.8);background:#000;z-index:2;pointer-events:none;opacity:0;transform:translateY(10px) scale(.94);transform-origin:100% 100%;transition:opacity .35s ease,transform .35s ease}
 #rpPipW.on{opacity:1;transform:none}#rpPip{display:block;width:100%;height:100%}#replay.pipon #rpMini{opacity:0;transition:opacity .3s}#replay.pipon #rpCap{bottom:calc(min(58vw,260px) * 9 / 16 + 44px)}#rpCap{transition:bottom .35s ease}
 #rpCap b.long{font-size:21px;line-height:1.3}#rpCap em#rpCapSub{color:#ffe08a}.rinc{display:inline-block;margin-left:6px;font-size:11.5px;color:#f0c870;border:1px solid rgba(240,200,112,.5);border-radius:99px;padding:0 6px;vertical-align:2px}
+.lendtag{display:inline-block;font-size:11px;font-weight:900;color:#2a1e08;background:#e8c25a;border-radius:4px;padding:0 5px;vertical-align:3px}
 .rturn{margin:4px 0 2px;padding:9px 11px;border-radius:8px;border:1px solid rgba(255,205,100,.55);background:linear-gradient(120deg,rgba(90,68,20,.35),rgba(40,30,10,.25))}.rturn b{display:block;font-size:14.5px;line-height:1.45}.rturn small{display:block;margin-top:3px;font-size:12.5px;color:#f0d68c}.rturn.dn small{color:#f3a596}.rwar{display:flex;gap:9px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.rwar>i{flex:none;width:10px;height:10px;border-radius:3px}.rwar b{font-size:14px}.rwar small{display:block;color:var(--mute);font-size:12.5px;margin-top:1px}.rbat small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
 .rp-prog{position:relative;height:4px;background:#1b2420;border-radius:2px;overflow:hidden}#rpProg{height:100%;background:linear-gradient(90deg,#7d1f26,#c8323a);width:0}
 #rpTicks{position:absolute;inset:0;pointer-events:none}#rpTicks i{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,226,180,.75)}#rpTicks i.sur{background:rgba(160,200,255,.7)}#rpTicks i.war{background:rgba(255,100,85,.9)}#rpTicks i.turn{width:4px;margin-left:-2px;background:#ffd66e;box-shadow:0 0 6px #ffc240}
@@ -1900,28 +1901,64 @@ function tradeLand(s, n) { // what n can hand over: any 里/縣市 but its capit
 const landName = (s, it) => it[0] === 'p' ? s.map.nodes[+it.slice(1)].name : s.map.nodes[s.map.rs.blocks[+it.slice(1)].k].name + '「' + s.map.rs.blocks[+it.slice(1)].nm + '」街區';
 const landValue = (s, it, holder) => it[0] === 'p' ? provValue(s, +it.slice(1), holder) : blockValue(s, +it.slice(1));
 const resVal = r => r ? (r.m || 0) * TRADE_V.m + (r.s || 0) * TRADE_V.s + (r.o || 0) * TRADE_V.o + (r.p || 0) * TRADE_V.p : 0;
-function tradeCheck(s, a, b, t) { // t = { give: {m,s,o,p}, get: {m,s,o,p}, gl: [land a gives], tl: [land b gives] }
+/* 借兵 and 租地: an army changes hands for a while, a piece of land is let for a while; both come back when the term ends */
+const LEND_DAYS = [30, 60, 90, 120];
+function lendArmies(s, n) { return s.armies.filter(a => a.o === n && !a.dead && !a.lend && a.u.length && !inBattle(s, a)); }
+function armyVal(a) { let v = 0; for (const u of a.u) { const T = UT[u.t], c = T.cost; v += (c[0] + 1.5 * c[1] + 2 * c[2] + 1.2 * c[3]) * Math.max(0.2, u.hp / T.hp); } return v; }
+function lendVal(a, days) { return armyVal(a) * 0.22 * Math.pow(days / 60, 0.8); }
+function tradeCheck(s, a, b, t) { // t = { give, get: {m,s,o,p}, gl / tl: land each side gives, ga / ta: armies each side lends, days, lease: land only let for `days`, nap: a non-aggression clause }
   const A = s.nations[a], B = s.nations[b]; if (!B || !B.alive) return '對方已經不存在';
-  if (!noParty(s) || !sameBloc(s, a, b)) return '只能跟同盟成員談條件';
+  if (!noParty(s)) return '這個模式不能談條件'; const ally = sameBloc(s, a, b), ga = t.ga || [], ta = t.ta || [];
+  if (!ally) { if (atWar(s, a, b)) return '正在交戰，請用「談判停戰」'; if (B.master >= 0) return `${B.name} 是傀儡國，無法自主談條件`; if (ga.length || ta.length) return '只有盟友之間能借兵'; }
+  else if (t.nap) return '同盟本來就不會互打';
+  const la0 = lendArmies(s, a).map(x => x.id), lb0 = lendArmies(s, b).map(x => x.id);
+  if (ga.some(id => !la0.includes(id))) return '你要借出的部隊正在打仗或已經不在了'; if (ta.some(id => !lb0.includes(id))) return `${B.name} 那支部隊正在打仗或已經不在了`;
+  if ((ga.length || ta.length || t.lease) && !LEND_DAYS.includes(t.days)) return '先選期限';
+  if (t.lease && !(t.gl || []).length && !(t.tl || []).length) return '租借要選一塊地';
   const has = (N, r) => (N.money >= (r.m || 0)) && (N.steel >= (r.s || 0)) && (N.oil >= (r.o || 0)) && (N.mp >= (r.p || 0));
   if (!has(A, t.give)) return '你的物資不夠'; if (!has(B, t.get)) return `${B.name} 的物資不夠`;
   const la = tradeLand(s, a), lb = tradeLand(s, b); if (t.gl.some(x => !la.includes(x))) return '你給的土地已經不是你的了'; if (t.tl.some(x => !lb.includes(x))) return `${B.name} 那塊地已經易主`;
-  if (!resVal(t.give) && !resVal(t.get) && !t.gl.length && !t.tl.length) return '先選要交換的東西';
+  if (!resVal(t.give) && !resVal(t.get) && !t.gl.length && !t.tl.length && !ga.length && !ta.length && !t.nap) return '先選要交換的東西';
   return null; }
 function tradeOdds(s, a, b, t) { // how the computer sees it: what it gets minus what it gives, and how much it wants out of the deal
-  const B = s.nations[b], gets = resVal(t.give) + t.gl.reduce((x, it) => x + landValue(s, it, b), 0), gives = resVal(t.get) + t.tl.reduce((x, it) => x + landValue(s, it, b) * 1.15, 0);
-  const want = 3 + (gets + gives) * ({ aggressive: 0.15, opportunist: 0.1, defensive: 0.03 }[B.pers] ?? 0.07); return { gets, gives, margin: gets - gives - want }; }
+  const B = s.nations[b], days = t.days || 60, lf = t.lease ? Math.min(1, days / 240) * 1.2 : 1, war = warsOf(s, b).length > 0, ally = sameBloc(s, a, b), arm = id => s.armies.find(x => x.id === id);
+  let gets = resVal(t.give) + t.gl.reduce((x, it) => x + landValue(s, it, b) * lf, 0) + (t.ga || []).reduce((x, id) => x + (arm(id) ? lendVal(arm(id), days) * (war ? 1.3 : 0.45) : 0), 0);
+  let gives = resVal(t.get) + t.tl.reduce((x, it) => x + landValue(s, it, b) * 1.15 * lf, 0) + (t.ta || []).reduce((x, id) => x + (arm(id) ? lendVal(arm(id), days) * (war ? 1.8 : 1) + 4 : 0), 0);
+  if (t.nap) { const pr = 0.35 + (war ? 0.25 : 0) + (power(s, a, true) > power(s, b, true) * 0.8 ? 0.15 : -0.1) + ({ defensive: 0.15, aggressive: -0.2, opportunist: -0.05 }[B.pers] || 0) - (opposed(s, b, a) ? 0.1 : 0); gets += (pr - 0.5) * 80; }
+  let want = 3 + (gets + gives) * ({ aggressive: 0.15, opportunist: 0.1, defensive: 0.03 }[B.pers] ?? 0.07); if (!ally) want = want * 1.6 + 10; // strangers want a better deal than allies
+  let risk = ''; if ((t.ta || []).length && war) { const left = power(s, b, false) - (t.ta || []).reduce((x, id) => x + (arm(id) ? armyStr(arm(id)) : 0), 0); if (left < power(s, b, false) * 0.5) risk = `${B.name} 正在打仗，借出這些兵會讓它守不住`; }
+  return { gets, gives, margin: risk ? -999 : gets - gives - want, risk }; }
+function lendArmy(s, x, from, to, until) { // the army changes owner until the term ends; its general stays home
+  if (x.g >= 0) { const g = s.gens.find(q => q.id === x.g); if (g) g.a = -1; x.g = -1; }
+  cmdStop(s, x); if (!(s.map.rs && !x.navy)) { x.path = []; x.st = 0; x.sd = 0; } x.o = to; x.lend = { from, until }; }
+function lendBack(s, x, why) { const L = x.lend; if (!L) return; delete x.lend; if (x.g >= 0) { const g = s.gens.find(q => q.id === x.g); if (g) g.a = -1; x.g = -1; }
+  cmdStop(s, x); if (!(s.map.rs && !x.navy)) { x.path = []; x.st = 0; x.sd = 0; } const to = x.o; x.o = L.from; log(s, `借給 ${nm(s, to)} 的部隊${why}，回到 ${nm(s, L.from)} 麾下`, involves(s, to, L.from)); }
+function leaseHeld(s, it, n) { if (it[0] === 'p') return s.prov[+it.slice(1)].o === n; const b = +it.slice(1); return s.map.rs ? blkOwner(s, b) === n : false; }
+function lendDaily(s) { // terms run out, or the two fall out: armies and leased land go back
+  const d = day(s);
+  for (const x of s.armies) { const L = x.lend; if (!L || x.dead) continue; const F = s.nations[L.from];
+    if (!F || !F.alive) { delete x.lend; continue; }
+    if (d >= L.until) lendBack(s, x, '期滿'); else if (atWar(s, x.o, L.from)) lendBack(s, x, '因為雙方翻臉'); else if (!s.nations[x.o] || !s.nations[x.o].alive) lendBack(s, x, '因為借方滅亡'); }
+  if (s.leases) s.leases = s.leases.filter(q => { const F = s.nations[q.from], T = s.nations[q.to]; if (!F || !F.alive) return false; if (d < q.until && !atWar(s, q.from, q.to) && T && T.alive) return true;
+    if (leaseHeld(s, q.it, q.to)) { moveLand(s, q.it, q.to, q.from); log(s, `租給 ${nm(s, q.to)} 的${landName(s, q.it)}${d >= q.until ? '期滿' : '提前'}歸還 ${nm(s, q.from)}`, involves(s, q.from, q.to)); } return false; }); }
+function leaseOf(s, it) { return (s.leases || []).find(q => q.it === it); }
 function moveLand(s, it, from, to) { const M = s.map, R = M.rs;
   if (it[0] === 'p') { const p = +it.slice(1); cedeProv(s, p, to); if (R) { for (const j of R.byProv[p]) if (s.sego[j] === from) s.sego[j] = to; s.segv = (s.segv || 0) + 1; } }
   else { for (const j of R.blocks[+it.slice(1)].segs) if (s.sego[j] === from) s.sego[j] = to; s.segv = (s.segv || 0) + 1; } }
 function proposeTrade(s, a, b, t) {
   const err = tradeCheck(s, a, b, t); if (err) return { ok: false, msg: err };
   const A = s.nations[a], B = s.nations[b];
-  if (b !== s.player && tradeOdds(s, a, b, t).margin < 0) return { ok: false, msg: `${B.name} 覺得不划算，拒絕了` };
+  if (b !== s.player) { const od = tradeOdds(s, a, b, t); if (od.margin < 0) return { ok: false, msg: od.risk || `${B.name} 覺得不划算，拒絕了` }; }
   const mv = (F, T, r) => { F.money -= r.m || 0; T.money += r.m || 0; F.steel -= r.s || 0; T.steel += r.s || 0; F.oil -= r.o || 0; T.oil += r.o || 0; F.mp -= r.p || 0; T.mp += r.p || 0; };
-  mv(A, B, t.give); mv(B, A, t.get); for (const it of t.gl) moveLand(s, it, a, b); for (const it of t.tl) moveLand(s, it, b, a);
-  const desc = (r, l) => [r.m ? `金 ${r.m}` : '', r.s ? `鋼 ${r.s}` : '', r.o ? `油 ${r.o}` : '', r.p ? `人力 ${r.p}` : '', ...l.map(it => landName(s, it))].filter(Boolean).join('、') || '—';
-  log(s, `${A.name} 與 ${B.name} 達成交易：${A.name} 給 ${desc(t.give, t.gl)}，換 ${desc(t.get, t.tl)}`, involves(s, a, b)); return { ok: true, msg: `${B.name} 同意交易` }; }
+  const until = day(s) + (t.days || 60), ga = (t.ga || []).map(id => s.armies.find(x => x.id === id)).filter(Boolean), ta = (t.ta || []).map(id => s.armies.find(x => x.id === id)).filter(Boolean);
+  const desc = (r, l, arm) => [r.m ? `金 ${r.m}` : '', r.s ? `鋼 ${r.s}` : '', r.o ? `油 ${r.o}` : '', r.p ? `人力 ${r.p}` : '', ...l.map(it => (t.lease ? '租借' : '') + landName(s, it)), ...arm.map(x => `借兵 ${x.u.length} 個單位`)].filter(Boolean).join('、') || '—';
+  const dg = desc(t.give, t.gl, ga), dt2 = desc(t.get, t.tl, ta);
+  mv(A, B, t.give); mv(B, A, t.get);
+  const land = (it, f, to) => { moveLand(s, it, f, to); if (t.lease) { (s.leases || (s.leases = [])).push({ it, from: f, to, until }); if (it[0] === 'p') s.prov[+it.slice(1)].c = f; } };
+  for (const it of t.gl) land(it, a, b); for (const it of t.tl) land(it, b, a);
+  for (const x of ga) lendArmy(s, x, a, b, until); for (const x of ta) lendArmy(s, x, b, a, until);
+  if (t.nap) { s.nap = s.nap || {}; s.nap[rkey(a, b)] = Math.max(s.nap[rkey(a, b)] || 0, day(s) + Math.max(NAP_DAYS, t.days || 0)); }
+  log(s, `${A.name} 與 ${B.name} 達成${t.nap ? '條約' : '交易'}：${A.name} 給 ${dg}，換 ${dt2}${t.nap ? `，並互不侵犯到第 ${s.nap[rkey(a, b)]} 天` : ''}${ga.length || ta.length || t.lease ? `（期限到第 ${until} 天）` : ''}`, involves(s, a, b)); return { ok: true, msg: `${B.name} 同意了` }; }
 /* ---------------- 間諜: intelligence, sabotage, theft and subversion, against counter-intelligence ---------------- */
 const SPY = {
   intel: { name: '打探情報', cost: 20, days: 2, p: 0.8, d: `看見對方全部部隊、資源、正在生產的東西和將領，維持 20 天` },
@@ -3062,7 +3099,7 @@ function step(s) {
   move(s); autoEvade(s); airPhase(s); combat(s); reinforce(s);
   if (s.t % 6 === 0) aiHourly(s);
   if (s.t % DAY === 0) {
-    supply(s); provinceDaily(s); economy(s); production(s); heal(s); ssDaily(s); nationDaily(s); spyDaily(s); aiDaily(s); syncGenerals(s);
+    supply(s); provinceDaily(s); economy(s); production(s); heal(s); ssDaily(s); nationDaily(s); spyDaily(s); lendDaily(s); aiDaily(s); syncGenerals(s);
     if (s.nap) for (const k in s.nap) if (s.nap[k] < day(s)) { const [x, y] = k.split('|').map(Number); delete s.nap[k]; if (involves(s, x, y)) log(s, `與 ${nm(s, x === s.player ? y : x)} 的互不侵犯條約到期`, true); }
     if ((day(s) - 1) % REC_K === 0) recSnap(s);
     if (s.pm) { const L = leadInfo(s), on = L.sh > COAL; if (on !== !!s.coal) { s.coal = on ? L.g : 0; log(s, on ? `${groupName(s, L.g)}控制了${s.map.whole || '全臺'} ${Math.round(L.sh * 100)}% 的${noParty(s) ? '人口' : '勝利點數'}，其他黨派開始聯手對抗` : `各黨勢力重新拉近，反${groupName(s, L.g)}聯盟解散`, true); } }
@@ -3110,7 +3147,7 @@ return { W, H, DAY, YEAR, year, END_DAY, ekey, SS_TRAIT, CONV, convOf, convertCh
   genMap, newGame, step, order, etaHours, dijkstra, pathTo, segHours, canStep,
   declareWar, makePeace, proposePeace, proposeAlly, resolveCapit, queueBuild, cancelBuild, buildCheck,
   cmdSplit, cmdMerge, cmdWing, cmdRebase, cmdEvade, save, load,
-  demolish, SPY, SPY_MAX, INTEL_DAYS, CI_COST, CI_UPK, ciLevel, hasIntel, intelUntil, spyOps, spyOdds, spyCheck, sendSpy, buyCI, dropCI, tradeLand, landName, landValue, tradeCheck, tradeOdds, proposeTrade, TREATY, TREATY_DAYS, treatyUntil, hasPass, proposeTreaty, cancelTreaty, blkOwner, blkOwners, blkOf, facOwner, hostileNear, takeBlock, officeCheck, officeTake, onOwnRoad, BLK_TAKE_H, OFF_TAKE_H, convHas, bridgesOf, bridgeOut, BLOWN_DAYS, BLOWN_H, PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, winShare, holdDays, IND_SHARE, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
+  demolish, SPY, SPY_MAX, INTEL_DAYS, CI_COST, CI_UPK, ciLevel, hasIntel, intelUntil, spyOps, spyOdds, spyCheck, sendSpy, buyCI, dropCI, tradeLand, landName, landValue, tradeCheck, tradeOdds, LEND_DAYS, lendArmies, armyVal, lendVal, leaseOf, proposeTrade, TREATY, TREATY_DAYS, treatyUntil, hasPass, proposeTreaty, cancelTreaty, blkOwner, blkOwners, blkOf, facOwner, hostileNear, takeBlock, officeCheck, officeTake, onOwnRoad, BLK_TAKE_H, OFF_TAKE_H, convHas, bridgesOf, bridgeOut, BLOWN_DAYS, BLOWN_H, PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, winShare, holdDays, IND_SHARE, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
   personName, carriers, portWings, airAt, CV_WINGS, rel, atWar, friendly, warsOf, alive, day, provsOf, armyStr, power, vpOf, totalVP, garrison, airSup, dst, log, rnd };
 })();
 if (typeof module !== 'undefined') module.exports = ENG;
@@ -3561,7 +3598,7 @@ const CLIP = (() => {
 
 </script>
 <script>
-const GAME_VER = {"v": "1.48", "date": "2026/12/20", "notes": ["每場戰役都有名字：某某會戰、血戰、圍城戰、保衛戰、攻略戰、事變、大捷", "回顧會找出大會戰（同時開打的多場大戰）並放慢鏡頭逐一巡視，也會寫出邊境對峙、宣戰潮和強國之間的宣戰", "結算頁新增大會戰、邊境對峙與相持、宣戰潮；我方的戰爭改用戰爭名稱"]};
+const GAME_VER = {"v": "1.49", "date": "2026/12/20", "notes": ["談條件新增借兵：盟友之間可以借兵或把兵借出去，借來的部隊歸你指揮，期滿歸還（30～120 天），戰死不用賠", "土地可以選割讓或租借（期滿歸還），也能拿土地換借兵", "不是盟友也能談條件：割地、租地換物資，或附帶互不侵犯條款"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2', K = 9;
@@ -4106,6 +4143,7 @@ function drawToken(a, x, y) {
   if (a.o === S.player && (a.oos || a.att)) { const bx = x + w / 2 - 1, by = y - h / 2 + 1; ctx.beginPath(); ctx.moveTo(bx, by - 7); ctx.lineTo(bx + 7, by + 5); ctx.lineTo(bx - 7, by + 5); ctx.closePath(); ctx.fillStyle = '#f0a030'; ctx.fill(); ctx.strokeStyle = '#3a2a10'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = '#2a1a08'; ctx.font = '900 9px sans-serif'; ctx.fillText('!', bx, by + 1.5); }
   if (a.g >= 0 && E.genOf(S, a)) { const bx = x - w / 2 + 1, by = y - h / 2 + 1; ctx.beginPath(); ctx.arc(bx, by, 6.5, 0, 7); ctx.fillStyle = '#e8c25a'; ctx.fill(); ctx.strokeStyle = '#3a2a10'; ctx.lineWidth = 1; ctx.stroke(); star(ctx, bx, by, 4); ctx.fillStyle = '#3a2a10'; ctx.fill(); }
   if (!a.navy && S.map.nodes[a.node].sea) { ctx.fillStyle = '#9fd4f5'; ctx.fillRect(x - w / 2, y - h / 2 - 3, w, 2); }
+  if (a.lend) { ctx.font = '900 9px "Noto Sans TC",sans-serif'; rr(ctx, x - w / 2 - 4, y + h / 2 - 8, 14, 12, 3); ctx.fillStyle = '#e8c25a'; ctx.fill(); ctx.strokeStyle = '#3a2a10'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = '#2a1e08'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('借', x - w / 2 + 3, y + h / 2 - 2); } // a borrowed (or lent) army
   if (own && a.ev) { ctx.font = '700 9px "Noto Sans TC",sans-serif'; rr(ctx, x + w / 2 - 12, y + h / 2 - 7, 14, 12, 3); ctx.fillStyle = '#2b3a46'; ctx.fill(); ctx.fillStyle = '#cfe8ff'; ctx.fillText('避', x + w / 2 - 5, y + h / 2 - 1); }
   const gen = a.g >= 0 ? E.genOf(S, a) : null; let extra = 0;
   if (gen && z >= 4.2 && (own || z >= (S.pm ? 12 : 7.5) || (sel && sel.kind === 'army' && sel.id === a.id))) {
@@ -4359,7 +4397,7 @@ function paneSel() {
     a.u.forEach(u => { const c = cnt[u.t] || (cnt[u.t] = { n: 0, hp: 0, mx: 0 }); c.n++; c.hp += u.hp; c.mx += E.UT[u.t].hp; });
     const rows = Object.keys(cnt).map(t => `<tr><td>${E.UT[t].name}</td><td class="r num">×${cnt[t].n}</td><td class="r num">${pct(cnt[t].hp / cnt[t].mx * 100)}</td></tr>`).join('');
     const others = S.armies.filter(b => b !== a && b.o === a.o && b.node === a.node && b.navy === a.navy && !b.path.length).length;
-    return `<h3><span class="dot" style="background:${N.color}"></span>${nlink(a.o)} ${a.navy ? '艦隊' : '第 ' + a.id + ' 軍'}</h3>
+    return `<h3><span class="dot" style="background:${N.color}"></span>${nlink(a.o)} ${a.navy ? '艦隊' : '第 ' + a.id + ' 軍'}${a.lend ? ' <span class="lendtag">借</span>' : ''}</h3>${a.lend ? `<p class="sub" style="color:#f0c870">向 ${esc(S.nations[a.lend.from].name)} 借來，第 ${a.lend.until} 天歸還（還剩 ${Math.max(0, a.lend.until - E.day(S))} 天）。戰死不用賠。</p>` : ''}
     <p class="sub">${esc(nodeName(a.node))}${S.map.rs && !a.navy && a.seg >= 0 ? ` · ${esc(E.roadName(S, a.seg))} · 「${esc(S.map.rs.blocks[S.map.rs.blk[a.seg]].nm)}」街區` : ''} · ${armyStatus(a)}${a.brk ? ' · <b class="warnc">正在拆拒馬</b>' : ''}</p>
     ${S.map.rs && !a.navy && a.seg >= 0 ? barPane(a, own) : ''}
     ${own ? `<div class="legend"><span><i style="background:${OWN_COL}"></i>你的部隊</span><span><i style="background:${MOVE_COL}"></i>行軍中</span><span><i style="background:${ORDER_COL}"></i>正在下移動命令</span></div>` : ''}
@@ -4569,7 +4607,7 @@ function paneDip() {
     const pup = n.master >= 0 ? `（${esc(S.nations[n.master].name)}的傀儡）` : '';
     const opp = S.pm && E.opposed(S, S.player, n.id);
     return head + `<div class="row"><span class="dot" style="background:${n.color}"></span><div class="gr"><b>${nlink(n.id)}</b> <span class="chip ${cls}">${rl}</span><small>${S.pm && n.leader ? '首領 ' + esc(n.leader) + ' · ' : ''}${E.PERS[n.pers] || ''} · 勝利點數 ${E.vpOf(S, n.id)} · 軍力約你的 ${ratio.toFixed(1)} 倍 · 穩定 ${Math.round(n.stab)}${pup}${n.rebelOf >= 0 ? ' · 新興國家' : ''}</small>
-    <div class="btns" style="margin:6px 0 0">${war ? `<button class="btn pri" data-act="neg" data-id="${n.id}">談判停戰</button>` : ally ? `${E.noParty(S) && E.sameBloc(S, S.player, n.id) ? `<button class="btn pri" data-act="trade" data-id="${n.id}">談條件</button>` : ''}<button class="btn" data-act="hlpT" data-id="${n.id}">請求派兵</button><button class="btn" data-act="hlpJ" data-id="${n.id}" ${E.warsOf(S, S.player).length ? '' : 'disabled'}>請求參戰</button>` : `<button class="btn red" data-act="war" data-id="${n.id}" ${me().master >= 0 ? 'disabled' : ''}>宣戰</button><button class="btn" data-act="ally" data-id="${n.id}">${opp ? '提議結盟（違反黨規）' : '提議結盟'}</button>${E.hasNap(S, S.player, n.id) ? `<button class="btn" disabled>條約到第 ${E.napUntil(S, S.player, n.id)} 天</button>` : `<button class="btn" data-act="nap" data-id="${n.id}">提議互不侵犯</button>`}${E.noParty(S) ? ['def', 'pass'].map(k => { const u2 = E.treatyUntil(S, k, S.player, n.id); return u2 ? `<button class="btn" data-act="trx" data-t="${k}" data-id="${n.id}">終止${E.TREATY[k]}（到第 ${u2} 天）</button>` : `<button class="btn" data-act="tr" data-t="${k}" data-id="${n.id}">提議${E.TREATY[k]}</button>`; }).join('') : ''}`}<button class="btn" data-act="spy" data-id="${n.id}">派間諜${E.hasIntel(S, S.player, n.id) ? '（有情報）' : ''}</button><button class="btn" data-act="gocap" data-id="${n.id}">看首都</button></div></div></div>`;
+    <div class="btns" style="margin:6px 0 0">${war ? `<button class="btn pri" data-act="neg" data-id="${n.id}">談判停戰</button>` : ally ? `${E.noParty(S) && E.sameBloc(S, S.player, n.id) ? `<button class="btn pri" data-act="trade" data-id="${n.id}">談條件（借兵・割地・租地）</button>` : ''}<button class="btn" data-act="hlpT" data-id="${n.id}">請求派兵</button><button class="btn" data-act="hlpJ" data-id="${n.id}" ${E.warsOf(S, S.player).length ? '' : 'disabled'}>請求參戰</button>` : `<button class="btn red" data-act="war" data-id="${n.id}" ${me().master >= 0 ? 'disabled' : ''}>宣戰</button>${E.noParty(S) ? `<button class="btn" data-act="trade" data-id="${n.id}">談條件（割地・租地）</button>` : ''}<button class="btn" data-act="ally" data-id="${n.id}">${opp ? '提議結盟（違反黨規）' : '提議結盟'}</button>${E.hasNap(S, S.player, n.id) ? `<button class="btn" disabled>條約到第 ${E.napUntil(S, S.player, n.id)} 天</button>` : `<button class="btn" data-act="nap" data-id="${n.id}">提議互不侵犯</button>`}${E.noParty(S) ? ['def', 'pass'].map(k => { const u2 = E.treatyUntil(S, k, S.player, n.id); return u2 ? `<button class="btn" data-act="trx" data-t="${k}" data-id="${n.id}">終止${E.TREATY[k]}（到第 ${u2} 天）</button>` : `<button class="btn" data-act="tr" data-t="${k}" data-id="${n.id}">提議${E.TREATY[k]}</button>`; }).join('') : ''}`}<button class="btn" data-act="spy" data-id="${n.id}">派間諜${E.hasIntel(S, S.player, n.id) ? '（有情報）' : ''}</button><button class="btn" data-act="gocap" data-id="${n.id}">看首都</button></div></div></div>`;
   }).join('');
 }
 let uiVs = -1;
@@ -4738,24 +4776,33 @@ function spyModal(id) { // choose a mission against nation id
   });
 }
 let tradeT = null;
-function tradeModal(id) { // 同盟談條件: trade money, goods and land with an alliance member
-  if (!tradeT || tradeT.id !== id) tradeT = { id, give: { m: 0, s: 0, o: 0, p: 0 }, get: { m: 0, s: 0, o: 0, p: 0 }, gl: [], tl: [] };
-  const t = tradeT, N = S.nations[id], Me = me();
-  if (!E.sameBloc(S, S.player, id)) { tradeT = null; closeModal(); return; }
+function tradeModal(id) { // 談條件: trade money, goods and land; allies can also lend each other troops; land can be leased instead of ceded; strangers can add a non-aggression clause
+  if (!tradeT || tradeT.id !== id) tradeT = { id, give: { m: 0, s: 0, o: 0, p: 0 }, get: { m: 0, s: 0, o: 0, p: 0 }, gl: [], tl: [], ga: [], ta: [], days: 60, lease: false, nap: false };
+  const t = tradeT, N = S.nations[id], Me = me(), M = S.map, ally = E.sameBloc(S, S.player, id);
+  if (!N || !N.alive || E.atWar(S, S.player, id)) { tradeT = null; closeModal(); return; }
   const mine = E.tradeLand(S, S.player), theirs = E.tradeLand(S, id);
   const chips = (list, sel, key) => list.length ? `<div class="chips">${list.slice(0, 24).map(it => `<button class="chip tog ${sel.includes(it) ? 'on' : ''}" data-m="${key}" data-p="${it}">${esc(E.landName(S, it))} · 值 ${Math.round(E.landValue(S, it, id))}</button>`).join('')}</div>` : '<p class="hint">沒有可以交換的土地（首都和里辦公處的街區不能交換）。</p>';
+  const aChips = (list, sel, key) => list.length ? `<div class="chips">${list.slice(0, 16).map(a => `<button class="chip tog ${sel.includes(a.id) ? 'on' : ''}" data-m="${key}" data-p="${a.id}">${a.navy ? '艦隊' : '第 ' + a.id + ' 軍'}・${esc(nodeName(a.node))}・${a.u.length} 單位・戰力 ${Math.round(E.armyStr(a))}</button>`).join('')}</div>` : '<p class="hint">目前沒有可以借的部隊（正在打仗的不能借）。</p>';
   const RS = [['m', '金錢', 'money', 20], ['s', '鋼鐵', 'steel', 10], ['o', '石油', 'oil', 10], ['p', '人力', 'mp', 10]];
   const stp = (obj, key, holder) => RS.map(([k, lab, f, step]) => `<div class="stp"><span>${lab}<small style="color:var(--mute)">（${key === 'g' ? '對方' : '你'}有 ${Math.max(0, Math.floor(holder[f]))}）</small></span><button data-m="${key}-${k}">−</button><b class="num">${obj[k]}</b><button data-m="${key}+${k}">＋</button></div>`).join('');
+  const land = t.gl.length + t.tl.length > 0, needDays = t.ga.length || t.ta.length || (land && t.lease);
   const err = E.tradeCheck(S, S.player, id, t), o = err ? null : E.tradeOdds(S, S.player, id, t);
-  const [cls, txt] = err ? ['r', err] : o.margin >= 0 ? ['g', `${N.name} 覺得划算，應該會答應`] : o.margin > -25 ? ['y', `${N.name} 覺得還差一點，再多給一些`] : ['r', `${N.name} 覺得太吃虧，不會答應`];
-  showModal(`<div class="mbox"><h2>與 ${esc(N.name)} 談條件</h2><p class="sub">同盟成員之間可以用金錢、物資換土地，或拿物資互換。對方覺得划算就會答應，交易立刻生效。</p>
-  <div class="sec">你給對方</div>${stp(t.give, 'p', Me)}${chips(mine, t.gl, 'gl')}
-  <div class="sec">你要對方給</div>${stp(t.get, 'g', N)}${chips(theirs, t.tl, 'tl')}
+  const [cls, txt] = err ? ['r', err] : o.risk ? ['r', o.risk] : o.margin >= 0 ? ['g', `${N.name} 覺得划算，應該會答應`] : o.margin > -25 ? ['y', `${N.name} 覺得還差一點，再多給一些`] : ['r', `${N.name} 覺得太吃虧，不會答應`];
+  showModal(`<div class="mbox"><h2>與 ${esc(N.name)} 談條件</h2><p class="sub">${ally ? '同盟之間可以用金錢、物資、土地互換，也可以借兵：借來的部隊歸你指揮，期限到了就還回去，戰死不用賠。' : '不是盟友也能談：割地或租地換物資，或附帶互不侵犯條款。借兵只限盟友。'}對方覺得划算就會答應，立刻生效。</p>
+  <div class="sec">你給對方</div>${stp(t.give, 'p', Me)}${chips(mine, t.gl, 'gl')}${ally ? `<div class="sub" style="margin:8px 0 2px">借兵給對方</div>${aChips(E.lendArmies(S, S.player), t.ga, 'ga')}` : ''}
+  <div class="sec">你要對方給</div>${stp(t.get, 'g', N)}${chips(theirs, t.tl, 'tl')}${ally ? `<div class="sub" style="margin:8px 0 2px">向對方借兵</div>${aChips(E.lendArmies(S, id), t.ta, 'ta')}` : ''}
+  ${land ? `<div class="sec">土地怎麼給</div><div class="seg"><button class="${t.lease ? '' : 'on'}" data-m="lease0">割讓（永久）</button><button class="${t.lease ? 'on' : ''}" data-m="lease1">租借（期滿歸還）</button></div>` : ''}
+  ${needDays ? `<div class="sec">期限</div><div class="seg">${E.LEND_DAYS.map(d => `<button class="${t.days === d ? 'on' : ''}" data-m="days" data-p="${d}">${d} 天</button>`).join('')}</div><p class="hint" style="font-size:12.5px">到第 ${E.day(S) + t.days} 天${t.ga.length || t.ta.length ? '部隊回到原主人麾下' : ''}${(t.ga.length || t.ta.length) && land && t.lease ? '、' : ''}${land && t.lease ? '租出的土地歸還' : ''}；雙方翻臉會提前收回。</p>` : ''}
+  ${!ally ? `<div class="sec">附帶條款</div><div class="chips"><button class="chip tog ${t.nap ? 'on' : ''}" data-m="nap">互不侵犯${E.hasNap(S, S.player, id) ? `（目前到第 ${E.napUntil(S, S.player, id)} 天，可延長）` : `（至少 ${E.NAP_DAYS || 40} 天）`}</button></div>` : ''}
   <div class="odds ${cls}">${esc(txt)}</div><p class="hint" style="font-size:12.5px">土地：交出的里或縣市整個歸對方；松山區也可以交換街區（街區裡的街道和設施跟著換手，但里還是屬於有里辦公處的人）。</p>
-  <div class="btns"><button class="btn pri" data-m="send">提出交易</button><button class="btn" data-m="reset">清除</button><button class="btn" data-m="x">取消</button></div></div>`, (k, b) => {
+  <div class="btns"><button class="btn pri" data-m="send">提出${t.nap ? '條約' : '交易'}</button><button class="btn" data-m="reset">清除</button><button class="btn" data-m="x">取消</button></div></div>`, (k, b) => {
     if (k === 'x') { tradeT = null; closeModal(); return; }
     if (k === 'reset') { tradeT = null; tradeModal(id); return; }
     if (k === 'gl' || k === 'tl') { const arr = t[k], p = b.dataset.p, i = arr.indexOf(p); if (i >= 0) arr.splice(i, 1); else if (arr.length < 6) arr.push(p); else toast('一次最多 6 塊地'); tradeModal(id); return; }
+    if (k === 'ga' || k === 'ta') { const arr = t[k], p = +b.dataset.p, i = arr.indexOf(p); if (i >= 0) arr.splice(i, 1); else if (arr.length < 4) arr.push(p); else toast('一次最多借 4 支部隊'); tradeModal(id); return; }
+    if (k === 'lease0' || k === 'lease1') { t.lease = k === 'lease1'; tradeModal(id); return; }
+    if (k === 'days') { t.days = +b.dataset.p; tradeModal(id); return; }
+    if (k === 'nap') { t.nap = !t.nap; tradeModal(id); return; }
     const m = /^([gp])([+-])([msop])$/.exec(k);
     if (m) { const obj = m[1] === 'g' ? t.get : t.give, holder = m[1] === 'g' ? N : Me, R = RS.find(x => x[0] === m[3]), have = Math.max(0, Math.floor(holder[R[2]])); obj[m[3]] = Math.max(0, Math.min(have, obj[m[3]] + (m[2] === '+' ? R[3] : -R[3]))); tradeModal(id); return; }
     if (k === 'send') { const r = E.proposeTrade(S, S.player, id, t); toast(r.msg); if (r.ok) { tradeT = null; closeModal(); renderPane(true); renderHud(); } else tradeModal(id); }
