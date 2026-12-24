@@ -1107,6 +1107,14 @@ function newArmy(s, o, node, units, navy) {
   const a = { id: s.nextId++, o, node, u: units, path: [], st: 0, sd: 0, sc: 1, navy: !!navy, rv: 0, am: 0, oos: false, gar: -1, g: -1 };
   s.armies.push(a); return a;
 }
+/* 出兵點: a province on our own border, chosen by hand; land units finished anywhere report straight there */
+function isBorder(s, n, p) { const M = s.map; if (p < 0 || p >= M.P || s.prov[p].o !== n) return false; return M.nodes[p].adj.some(j => j < M.P && s.prov[j].o !== n); }
+function setRally(s, n, p) { const N = s.nations[n]; if (p < 0) { N.rally = -1; return null; } if (!isBorder(s, n, p)) return '出兵點只能設在我方領土的邊界上（旁邊要有別人的地）'; N.rally = p; return null; }
+function rallyOf(s, n) { const N = s.nations[n], p = N.rally ?? -1; if (p < 0) return -1;
+  if (!isBorder(s, n, p)) { N.rally = -1; if (n === s.player) log(s, `出兵點${s.map.nodes[p].name}已經失守或不在邊界上了，新兵改回在生產的地方出現`, true); return -1; } return p; }
+function borderSeg(s, n, p) { // 松山: the street of that 里 that touches the most foreign streets, enemies counting most
+  const R = s.map.rs; let best = R.hub[p], bs = -1; for (let i = 0; i < R.segs.length; i++) { if (R.segs[i].k !== p) continue; let sc = 0;
+    for (const j of R.nb[i]) { const k = R.segs[j].k; if (k >= 0 && k !== p && s.prov[k].o !== n) sc += atWar(s, n, s.prov[k].o) ? 3 : 1; } if (sc > bs) { bs = sc; best = i; } } return best; }
 function mkUnits(t, n) { const r = []; for (let i = 0; i < n; i++) r.push({ t, hp: UT[t].hp }); return r; }
 
 /* ---------------- new game ---------------- */
@@ -2722,9 +2730,10 @@ function production(s) {
       const T = UT[it.t];
       if (T.air) { s.wings.push({ id: s.nextId++, o: P.o, t: it.t, hp: T.hp, b: p, m: null }); }
       else {
-        const navy = !!T.sea;
-        const ex = s.armies.find(a => a.o === P.o && a.node === p && !a.path.length && a.navy === navy && a.u.length < 12 && a.gar < 0);
-        if (ex) ex.u.push({ t: it.t, hp: T.hp }); else newArmy(s, P.o, p, [{ t: it.t, hp: T.hp }], navy);
+        const navy = !!T.sea, rp = navy ? -1 : rallyOf(s, P.o), at = rp >= 0 ? rp : p, seg = rp >= 0 && s.map.rs ? borderSeg(s, P.o, rp) : -1; // land units go straight to the 出兵點 if one is set
+        const ex = s.armies.find(a => a.o === P.o && a.node === at && !a.path.length && a.navy === navy && a.u.length < 12 && a.gar < 0 && !a.lend && (seg < 0 || (a.seg === seg && !(a.rp && a.rp.length))));
+        if (ex) ex.u.push({ t: it.t, hp: T.hp }); else { const na = newArmy(s, P.o, at, [{ t: it.t, hp: T.hp }], navy); if (seg >= 0) na.seg = seg; }
+        if (P.o === s.player) { log(s, rp >= 0 ? `${s.map.nodes[p].name} 完成生產：${T.name}，直接到出兵點${s.map.nodes[rp].name}的邊界報到` : `${s.map.nodes[p].name} 完成生產：${T.name}`, false); continue; }
       }
       if (P.o === s.player) log(s, `${s.map.nodes[p].name} 完成生產：${T.name}`, false);
     }
@@ -3154,7 +3163,7 @@ return { W, H, DAY, YEAR, year, END_DAY, ekey, SS_TRAIT, CONV, convOf, convertCh
   declareWar, makePeace, proposePeace, proposeAlly, resolveCapit, queueBuild, cancelBuild, buildCheck,
   cmdSplit, cmdMerge, cmdWing, cmdRebase, cmdEvade, save, load,
   demolish, SPY, SPY_MAX, INTEL_DAYS, CI_COST, CI_UPK, ciLevel, hasIntel, intelUntil, spyOps, spyOdds, spyCheck, sendSpy, buyCI, dropCI, tradeLand, landName, landValue, tradeCheck, tradeOdds, LEND_DAYS, lendArmies, armyVal, lendVal, leaseOf, proposeTrade, TREATY, TREATY_DAYS, treatyUntil, hasPass, proposeTreaty, cancelTreaty, blkOwner, blkOwners, blkOf, facOwner, hostileNear, takeBlock, officeCheck, officeTake, onOwnRoad, BLK_TAKE_H, OFF_TAKE_H, convHas, bridgesOf, bridgeOut, BLOWN_DAYS, BLOWN_H, PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, winShare, holdDays, IND_SHARE, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
-  personName, carriers, portWings, airAt, CV_WINGS, rel, atWar, friendly, warsOf, alive, day, provsOf, armyStr, power, vpOf, totalVP, garrison, airSup, dst, log, rnd };
+  personName, isBorder, setRally, rallyOf, borderSeg, carriers, portWings, airAt, CV_WINGS, rel, atWar, friendly, warsOf, alive, day, provsOf, armyStr, power, vpOf, totalVP, garrison, airSup, dst, log, rnd };
 })();
 if (typeof module !== 'undefined') module.exports = ENG;
 
@@ -3604,7 +3613,7 @@ const CLIP = (() => {
 
 </script>
 <script>
-const GAME_VER = {"v": "1.50", "date": "2026/12/21", "notes": ["回顧裡的大會戰和大戰都有編號：第一次大會戰、第二次大戰⋯⋯", "大會戰、大戰進行期間，左上角持續顯示進行天數和目前最大受益者，地圖上用虛線畫出開打前的疆界方便比較；結束時公布最大受益者", "結算頁新增大戰清單，大會戰和大戰都寫出最大受益者和損失最大的一方"]};
+const GAME_VER = {"v": "1.51", "date": "2026/12/24", "notes": ["新增出兵點：點一塊在我方邊界上的地，按「設這裡為出兵點」，之後各地造好的陸軍會直接出現在那裡的邊界（艦隊和飛機照舊）", "出兵點失守或不再是邊界時會自動取消，新兵改回在生產的地方出現"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2', K = 9;
@@ -4083,6 +4092,9 @@ function draw(now) {
     ctx.font = '700 14px "Noto Sans TC",sans-serif'; const lb = n.name, tw = ctx.measureText(lb).width + 16, ly = y - r0 - 16;
     rr(ctx, x - tw / 2, ly - 12, tw, 24, 12); ctx.fillStyle = '#ff9a2e'; ctx.fill(); ctx.fillStyle = '#1a1206'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lb, x, ly + 0.5);
   }
+  { const rp = S.nations[S.player] ? S.nations[S.player].rally ?? -1 : -1; if (rp >= 0 && S.map.nodes[rp]) { const R = S.map.rs, nd = S.map.nodes[rp], [fx, fy] = R ? segMid(E.borderSeg(S, S.player, rp)) : [nd.lx, nd.ly], x = sx(fx), y = sy(fy) - 26;
+    ctx.save(); ctx.strokeStyle = '#1a1206'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 7, y + 14); ctx.lineTo(x - 7, y - 10); ctx.stroke(); ctx.fillStyle = '#ff9a2e'; ctx.beginPath(); ctx.moveTo(x - 6, y - 10); ctx.lineTo(x + 10, y - 5); ctx.lineTo(x - 6, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.font = '800 10px "Noto Sans TC",sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(15,14,12,.85)'; ctx.strokeText('出兵點', x + 2, y + 9); ctx.fillStyle = '#ffd28a'; ctx.fillText('出兵點', x + 2, y + 9); ctx.restore(); } }
   if (MFX.busy) { const [shx, shy] = MFX.shake(now); ctx.save(); ctx.setTransform(Math.min(2, window.devicePixelRatio || 1), 0, 0, Math.min(2, window.devicePixelRatio || 1), shx * 0.5, shy * 0.5); MFX.draw(ctx, sx, sy, 1, now, Math.min(100, now - (draw.lt || now))); ctx.restore(); } draw.lt = now; // explosions, shells and flags over everything
 }
 /* ---------- facility pictograms ---------- */
@@ -4445,7 +4457,10 @@ function paneSel() {
   if (here.length) h += `<div class="sec">駐紮部隊</div>` + here.map(a => `<div class="row"><span class="dot" style="background:${S.nations[a.o].color}"></span><div class="gr">${esc(S.nations[a.o].name)} ${a.navy ? '艦隊' : '第 ' + a.id + ' 軍'} · ${a.u.length} 單位<small>${armyStatus(a)}</small></div><button class="btn" data-act="pick" data-id="${a.id}">選取</button></div>`).join('');
   if (own) {
     if (P.q.length) h += `<div class="sec">生產佇列</div>` + P.q.map((q, i) => { const name = q.k === 'u' ? E.UT[q.t].name : E.BLD[q.t].name; const done = 1 - q.l / Math.max(q.l, q.L); return `<div class="q"><span>${name}</span><div class="bar"><i style="width:${i === 0 ? Math.round(done * 100) : 0}%;background:#68b36f"></i></div><span class="num">${q.l} 天</span><button data-act="qx" data-i="${i}" aria-label="取消">×</button></div>`; }).join('');
-    h += `<div class="sec">生產部隊</div><div class="grid">` + Object.keys(E.UT).filter(t => !E.UT[t].nobuild).map(t => { const U = E.UT[t], err = E.buildCheck(S, S.player, p, 'u', t); return `<button class="card" data-act="bu" data-t="${t}" ${err ? 'disabled' : ''}><b>${U.name}</b><small>${costTxt(U.cost)} · ${E.unitDays(S, p, t)} 天</small><small>${err ? esc(err) : U.air ? '攻' + U.atk + ' 航程' + U.range : '攻' + U.atk + ' 防' + U.def + ' 速' + U.spd}</small>${U.desc ? `<small>${esc(U.desc)}</small>` : ''}</button>`; }).join('') + `</div>`;
+    { const rp = me().rally ?? -1, bd = E.isBorder(S, S.player, p); // 出兵點
+      h += `<div class="sec">出兵點</div>${rp >= 0 ? `<p class="sub">目前出兵點：<b>${esc(S.map.nodes[rp].name)}</b>。各地造好的陸軍會直接出現在那裡的邊界（艦隊和飛機照舊）。</p>` : '<p class="sub">還沒有設出兵點：陸軍在哪裡造好就在哪裡出現。</p>'}
+      ${rp === p ? `<button class="btn" data-act="rally" data-id="-1">取消出兵點</button>` : bd ? `<button class="btn pri" data-act="rally" data-id="${p}">設這裡為出兵點</button>` : '<p class="hint">這裡不在邊界上，不能設為出兵點。</p>'}${rp >= 0 && rp !== p ? ` <button class="btn" data-act="rallygo" data-id="${rp}">看出兵點</button>` : ''}`; }
+    h += `<div class="sec">生產部隊</div>${(me().rally ?? -1) >= 0 ? `<p class="hint" style="margin:0 0 6px">造好的陸軍會直接到出兵點「${esc(S.map.nodes[me().rally].name)}」報到。</p>` : ''}<div class="grid">` + Object.keys(E.UT).filter(t => !E.UT[t].nobuild).map(t => { const U = E.UT[t], err = E.buildCheck(S, S.player, p, 'u', t); return `<button class="card" data-act="bu" data-t="${t}" ${err ? 'disabled' : ''}><b>${U.name}</b><small>${costTxt(U.cost)} · ${E.unitDays(S, p, t)} 天</small><small>${err ? esc(err) : U.air ? '攻' + U.atk + ' 航程' + U.range : '攻' + U.atk + ' 防' + U.def + ' 速' + U.spd}</small>${U.desc ? `<small>${esc(U.desc)}</small>` : ''}</button>`; }).join('') + `</div>`;
     h += `<div class="sec">建造</div><div class="grid">` + Object.keys(E.BLD).filter(k => !E.BLD[k].hidden).map(k => { const B = E.BLD[k], err = E.buildCheck(S, S.player, p, 'b', k); return `<button class="card" data-act="bb" data-t="${k}" ${err ? 'disabled' : ''}><b>${ico(k, 18)}${B.name}</b><small>${costTxt(B.cost)} · ${B.days} 天</small><small>${err ? esc(err) : esc(B.desc)}</small></button>`; }).join('') + `</div>`;
     { const br = E.bridgesOf(S, p), brUp = br.filter(j => !E.bridgeOut(S, p, j)), warNow = E.warsOf(S, S.player).length > 0;
       if ((br.length || P.b.port) && warNow) h += `<div class="sec">焦土</div><p class="sub">撤退前可以炸掉，讓敵軍追不上、拿不到。${br.length ? `橋樑通往 ${br.map(j => esc(nodeName(j)) + (E.bridgeOut(S, p, j) ? '（已炸）' : '')).join('、')}。` : ''}</p><div class="btns">${brUp.length ? `<button class="btn red" data-act="blow" data-t="bridge" data-id="${p}">炸毀橋樑</button>` : ''}${P.b.port ? `<button class="btn red" data-act="blow" data-t="port" data-id="${p}">炸毀港口</button>` : ''}</div>`; }
@@ -4715,6 +4730,8 @@ $('pane').onclick = e => {
   else if (act === 'wbmb') setMode({ type: 'wing', id, k: 'bomb' }, '點選要轟炸的敵國省份');
   else if (act === 'wreb') setMode({ type: 'rebase', id }, '點選有機場的己方省份');
   else if (act === 'wstop') { const w = S.wings.find(x => x.id === id); if (w) w.m = null; }
+  else if (act === 'rally') { const err = E.setRally(S, S.player, id); toast(err || (id >= 0 ? `出兵點設在${S.map.nodes[id].name}：之後造好的陸軍會直接到這裡的邊界報到` : '已取消出兵點')); }
+  else if (act === 'rallygo') { sel = { kind: 'prov', id }; centerOn(id, Math.max(z, fitZ * 2)); }
   else if (act === 'bu' || act === 'bb') { const err = E.queueBuild(S, S.player, sel.id, act === 'bu' ? 'u' : 'b', b.dataset.t); if (err) toast(err); }
   else if (act === 'qx') E.cancelBuild(S, S.player, sel.id, +b.dataset.i);
   else if (act === 'todip') { tab = 'dip'; }
