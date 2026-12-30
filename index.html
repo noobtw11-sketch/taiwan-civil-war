@@ -128,6 +128,7 @@ body.newson #toasts{top:calc(var(--hudH,100px) + 86px)}
 .card:disabled{opacity:.4}
 .sec{font-size:13px;color:var(--mute);margin:12px 0 2px;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}
+.dipsr{display:flex;gap:6px;margin:4px 0 6px}.dipq{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:var(--hud2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}.dipsr .btn{flex:none}.dipqk .btn{flex:1 1 46%}
 .chip{font-size:12.5px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--hud2);white-space:nowrap}
 .chip.war{background:#5a1f17;border-color:#8c3326}.chip.nap{background:#1f3a52;border-color:#3d6f96}.chip.ally{background:#1f4a2c;border-color:#2f6b40}.chip.off{opacity:.45}
 table.t{width:100%;border-collapse:collapse;font-size:13.5px}table.t td{padding:5px 2px;border-bottom:1px solid var(--line)}table.t td.r{text-align:right;white-space:nowrap}
@@ -1180,7 +1181,7 @@ function power(s, n, withAllies) {
 }
 function vpOf(s, n) { if (s.pv) { let v = 0; for (let p = 0; p < s.prov.length; p++) if (s.prov[p].o === n) v += s.pv[p]; return Math.round(v * 10) / 10; } let v = 0; for (let p = 0; p < s.prov.length; p++) if (s.prov[p].o === n) v += s.map.nodes[p].vp; return v; }
 function totalVP(s) { return s.pv ? s.pv.reduce((a, v) => a + v, 0) : s.map.nodes.slice(0, s.map.P).reduce((a, nd) => a + nd.vp, 0); }
-function log(s, text, important) { s.log.unshift({ d: day(s), h: s.t % DAY, x: text }); if (s.log.length > 160) s.log.length = 160; if (important) s.toasts.push(text); }
+function log(s, text, important) { if (s._quiet) return; s.log.unshift({ d: day(s), h: s.t % DAY, x: text }); if (s.log.length > 160) s.log.length = 160; if (important) s.toasts.push(text); }
 function involves(s, ...ids) { return ids.includes(s.player); }
 function nm(s, n) { return s.nations[n] ? s.nations[n].name : '?'; }
 function genColor(s) {
@@ -2225,6 +2226,49 @@ function proposeTreaty(s, a, b, k) {
   s.tr = s.tr || {}; s.tr[k] = s.tr[k] || {}; s.tr[k][rkey(a, b)] = day(s) + TREATY_DAYS;
   log(s, `${nm(s, a)} 與 ${nm(s, b)} 簽訂${TREATY[k]}，有效到第 ${day(s) + TREATY_DAYS} 天`, involves(s, a, b)); return { ok: true, msg: `${B.name} 同意簽訂${TREATY[k]}（${TREATY_DAYS} 天）` }; }
 function cancelTreaty(s, a, b, k) { if (!treatyUntil(s, k, a, b)) return '沒有這個條約'; delete s.tr[k][rkey(a, b)]; log(s, `${nm(s, a)} 終止了與 ${nm(s, b)} 的${TREATY[k]}`, involves(s, a, b)); return null; }
+/* ---------------- batch diplomacy: one tap, every nation ----------------
+   kind: nap | peace | def | pass | troops | join. dry = only count who would be asked.
+   Returns { yes, no, skip, n }: accepted, refused, can't be asked now (cooldown, puppet, war too new). */
+function neighborsOf(s, a) {
+  const k = a + ':' + s.t; if (s._nb && s._nb.k === k) return s._nb.v;
+  const M = s.map, v = new Set();
+  for (let p = 0; p < M.P; p++) if (s.prov[p].o === a) for (const j of M.nodes[p].adj) if (j < M.P) { const o = s.prov[j].o; if (o !== a && o >= 0) v.add(o); }
+  s._nb = { k, v }; return v;
+}
+function batchDip(s, a, kind, vs, dry) {
+  const R = { yes: [], no: [], skip: [], n: 0 }, d = day(s), cd = l => l !== undefined && d - l < 10;
+  const quiet = ['nap', 'peace', 'def', 'pass'].includes(kind), q0 = s._quiet; if (quiet && !dry) s._quiet = 1;
+  try {
+    for (const B of s.nations) { const b = B.id; if (!B.alive || b === a) continue; let r;
+      if (kind === 'nap') {
+        if (atWar(s, a, b) || friendly(s, a, b) || hasNap(s, a, b)) continue;
+        if (B.master >= 0 || cd(B.askNap && B.askNap[a])) { R.skip.push(b); continue; }
+        R.n++; if (dry) continue; r = proposeNap(s, a, b);
+      } else if (kind === 'peace') {
+        if (!atWar(s, a, b)) continue;
+        const w = s.wars[rkey(a, b)]; if (w && !s.tut && (s.t - w.start) / DAY < 5) { R.skip.push(b); continue; }
+        R.n++; if (dry) continue; r = proposePeace(s, a, b);
+      } else if (kind === 'def' || kind === 'pass') {
+        if (!noParty(s) || atWar(s, a, b) || friendly(s, a, b) || treatyUntil(s, kind, a, b)) continue;
+        if (B.master >= 0 || cd(B.askTr && B.askTr[kind + a])) { R.skip.push(b); continue; }
+        R.n++; if (dry) continue; r = proposeTreaty(s, a, b, kind);
+      } else if (kind === 'troops' || kind === 'join') {
+        if (!friendly(s, a, b)) continue;
+        if ((B.master >= 0 && B.master !== a) || cd(B.helpAsk && B.helpAsk[kind + ':' + a])) { R.skip.push(b); continue; }
+        if (kind === 'join' && (vs === undefined || vs < 0 || !atWar(s, a, vs) || atWar(s, b, vs) || friendly(s, b, vs) || hasNap(s, b, vs))) continue;
+        R.n++; if (dry) continue; r = askHelp(s, a, b, kind, vs >= 0 ? vs : undefined);
+      } else break;
+      (r && r.ok ? R.yes : R.no).push(b);
+    }
+  } finally { if (quiet && !dry) { if (q0) s._quiet = q0; else delete s._quiet; } }
+  if (!dry && R.n) {
+    const what = { nap: '互不侵犯條約', peace: '停戰', def: TREATY.def, pass: TREATY.pass, troops: '派兵', join: '參戰' }[kind];
+    const ask = kind === 'troops' || kind === 'join' ? `向 ${R.n} 個盟友請求${what}${kind === 'join' ? `（對抗 ${nm(s, vs)}）` : ''}` : `向 ${R.n} 國提議${what}`;
+    const nl = ids => ids.slice(0, 12).map(i => nm(s, i)).join('、') + (ids.length > 12 ? ` 等 ${ids.length} 國` : '');
+    log(s, `${nm(s, a)} ${ask}：${R.yes.length} 國同意${R.yes.length ? `（${nl(R.yes)}）` : ''}，${R.no.length} 國拒絕`, false);
+  }
+  return R;
+}
 function proposeAlly(s, a, b) {
   const B = s.nations[b];
   if (noLeague(s)) return { ok: false, msg: '生活圈對戰沒有同盟，每個生活圈各自作戰' };
@@ -3296,7 +3340,7 @@ function cmdRebase(s, w, p) { if (s.prov[p] && airAt(s, w.o, p, w)) { w.b = p; w
 
 /* ---------------- save / load ---------------- */
 function save(s) {
-  const o = {}; for (const k in s) if (!['map', 'sup', 'battle', 'cover', 'toasts', '_bs', '_wo', '_pow', '_bi', '_nc'].includes(k)) o[k] = s[k];
+  const o = {}; for (const k in s) if (!['map', 'sup', 'battle', 'cover', 'toasts', '_bs', '_wo', '_pow', '_bi', '_nc', '_nb', '_quiet'].includes(k)) o[k] = s[k];
   return JSON.stringify(o);
 }
 function load(str) {
@@ -3319,7 +3363,7 @@ return { W, H, DAY, YEAR, year, END_DAY, ekey, qMax, moveCap, moveCapCheck, canc
   genMap, newGame, step, order, etaHours, dijkstra, pathTo, segHours, canStep,
   declareWar, makePeace, proposePeace, proposeAlly, resolveCapit, queueBuild, cancelBuild, buildCheck,
   cmdSplit, cmdMerge, cmdWing, cmdRebase, cmdEvade, save, load,
-  demolish, SPY, SPY_MAX, INTEL_DAYS, CI_COST, CI_UPK, ciLevel, hasIntel, intelUntil, spyOps, spyOdds, spyCheck, sendSpy, buyCI, dropCI, tradeLand, landName, landValue, tradeCheck, tradeOdds, LEND_DAYS, lendArmies, armyVal, lendVal, leaseOf, proposeTrade, TREATY, TREATY_DAYS, treatyUntil, hasPass, proposeTreaty, cancelTreaty, blkOwner, blkOwners, blkOf, facOwner, hostileNear, takeBlock, officeCheck, officeTake, onOwnRoad, BLK_TAKE_H, OFF_TAKE_H, convHas, bridgesOf, bridgeOut, BLOWN_DAYS, BLOWN_H, PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, winShare, holdDays, IND_SHARE, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
+  demolish, SPY, SPY_MAX, INTEL_DAYS, CI_COST, CI_UPK, ciLevel, hasIntel, intelUntil, spyOps, spyOdds, spyCheck, sendSpy, buyCI, dropCI, tradeLand, landName, landValue, tradeCheck, tradeOdds, LEND_DAYS, lendArmies, armyVal, lendVal, leaseOf, proposeTrade, batchDip, neighborsOf, TREATY, TREATY_DAYS, treatyUntil, hasPass, proposeTreaty, cancelTreaty, blkOwner, blkOwners, blkOf, facOwner, hostileNear, takeBlock, officeCheck, officeTake, onOwnRoad, BLK_TAKE_H, OFF_TAKE_H, convHas, bridgesOf, bridgeOut, BLOWN_DAYS, BLOWN_H, PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, winShare, holdDays, IND_SHARE, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
   personName, isBorder, isBorderBlk, setRally, rallyOf, rallySeg, borderSeg, carriers, portWings, airAt, CV_WINGS, rel, atWar, friendly, warsOf, alive, day, provsOf, armyStr, power, vpOf, totalVP, garrison, airSup, dst, log, rnd };
 })();
 if (typeof module !== 'undefined') module.exports = ENG;
@@ -3770,7 +3814,7 @@ const CLIP = (() => {
 
 </script>
 <script>
-const GAME_VER = {"v": "1.55", "date": "2026/12/30", "notes": ["臺北市里內戰、區內戰的道路重做：照真實街道的走向畫，路變直，雙向分開的大馬路合成一條，不再歪扭交錯", "道路再加多（約 3 萬 2 千段，比上一版多一半），巷弄放大後更清楚", "全市道路接成一張網，不會有走不到的孤立路段"]};
+const GAME_VER = {"v": "1.56", "date": "2026/12/30", "notes": ["外交分頁新增「快速外交」：一鍵向所有國家提議互不侵犯、共同抵抗、開放通行，一鍵向所有交戰國求和，一鍵請全部盟友派兵或參戰；送出前會先確認，送出後列出誰同意、誰拒絕", "國家列表可以篩選鄰國、威脅（比你強又沒簽約的鄰國）、交戰中、盟友、有條約、未簽約，也能打字搜尋國名；臺北市里內戰還能打區名，例如「松山」", "國家列表可依勝利點數、軍力、鄰國優先、名稱排序；國家很多時先列 40 國，按「顯示更多」再往下看"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2'; let K = 9; // canvas pixels per map cell (the 臺北市 map uses fewer)
@@ -4552,6 +4596,7 @@ function renderPane(force) {
   if (!S) return; const now = performance.now(); if (!force && now - lastPane < 900) return; lastPane = now;
   document.querySelectorAll('#tabs button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   if (!sheetOpen) return;
+  if (tab === 'dip' && document.activeElement && document.activeElement.id === 'dipQ') return;
   const pane = $('pane'), st = pane.scrollTop;
   pane.innerHTML = tab === 'sel' ? paneSel() : tab === 'nat' ? paneNat() : tab === 'gen' ? paneGen() : tab === 'dip' ? paneDip() : tab === 'pty' && S.pm ? paneParty() : paneLog();
   pane.scrollTop = st;
@@ -4843,19 +4888,82 @@ function paneNat() {
   <ul>${E.SEASONS.map((x, i) => `<li><b style="color:var(--ink)">${x.name}</b>（每年第 ${Math.round(i * 37.5) + 1}–${Math.round((i + 1) * 37.5)} 天，一年 ${E.YEAR} 天）：${x.d}</li>`).join('')}</ul></details>
   <div class="ver">版本 ${GAME_VER.v}・${GAME_VER.date} 更新</div>`;
 }
-function paneDip() {
-  const myG = S.pm ? E.groupOf(S, S.player) : '', gk = n => { const g = E.groupOf(S, n.id); return (g === myG ? '0' : g[0] === 'p' ? '1' : g[0] === 'l' ? '2' : '3') + g; };
-  const others = E.alive(S).filter(n => n.id !== S.player).sort((a, b) => S.pm ? ((gk(a) > gk(b)) - (gk(a) < gk(b)) || E.vpOf(S, b.id) - E.vpOf(S, a.id)) : E.vpOf(S, b.id) - E.vpOf(S, a.id));
-  const myP = E.power(S, S.player, false) || 1;
+let dipF = 'all', dipSort = 'vp', dipQ = '', dipLim = 40;
+const DIP_F = [['all', '全部'], ['nb', '鄰國'], ['threat', '威脅'], ['war', '交戰中'], ['ally', '盟友'], ['tr', '有條約'], ['free', '未簽約']];
+const dipNorm = t => (t || '').trim().replace(/台/g, '臺');
+function dipTr(id) { const P = S.player; return E.hasNap(S, P, id) || (E.noParty(S) && !!(E.treatyUntil(S, 'def', P, id) || E.treatyUntil(S, 'pass', P, id))); }
+function dipIs(n, f, nb, myP) { // filter test for one nation
+  const P = S.player, id = n.id;
+  if (f === 'nb') return nb.has(id);
+  if (f === 'war') return E.atWar(S, P, id);
+  if (f === 'ally') return E.friendly(S, P, id);
+  if (f === 'tr') return dipTr(id);
+  if (f === 'free') return !E.atWar(S, P, id) && !E.friendly(S, P, id) && !dipTr(id);
+  if (f === 'threat') return nb.has(id) && !E.friendly(S, P, id) && !E.hasNap(S, P, id) && E.power(S, id, false) > myP; // a stronger neighbour with no pact
+  return true;
+}
+function dipMatch(n, q) { // name, or the district its capital is in (Taipei maps)
+  if (n.name.replace(/台/g, '臺').includes(q)) return true;
+  const M = S.map, c = n.cap >= 0 ? M.nodes[n.cap] : null;
+  return !!(M.D && c && c.dist >= 0 && M.D[c.dist] && M.D[c.dist].includes(q));
+}
+function dipQuick() { // one tap, every nation
+  if (S.tut) return '';
+  const P = S.player, foes = E.warsOf(S, P); if (!foes.includes(uiVs)) uiVs = foes.length ? foes[0] : -1;
+  const btn = (k, label, cls) => { const r = E.batchDip(S, P, k, k === 'join' ? uiVs : undefined, true); if (!r.n && !r.skip.length) return '';
+    return `<button class="btn ${cls || ''}" data-act="bdip" data-k="${k}" ${r.n ? '' : 'disabled'}>${label}（${r.n ? r.n + ' 國' : r.skip.length + ' 國冷卻中'}）</button>`; };
+  const fr = E.alive(S).some(n => n.id !== P && E.friendly(S, P, n.id));
+  let h = btn('nap', '全部提議互不侵犯') + (foes.length ? btn('peace', '全部交戰國求和', 'pri') : '') + (E.noParty(S) ? btn('def', '全部提議共同抵抗') + btn('pass', '全部提議開放通行') : '');
+  if (fr) h += btn('troops', '全部盟友派兵') + (foes.length ? btn('join', '全部盟友參戰' + (foes.length > 1 ? `對抗 ${esc(S.nations[uiVs].name)}` : '')) : '');
+  if (!h) return '';
+  const vsc = fr && foes.length > 1 ? `<div class="chips">${foes.map(e => `<button class="chip tog ${e === uiVs ? 'on' : ''}" data-act="vs" data-id="${e}">對抗 ${esc(S.nations[e].name)}</button>`).join('')}</div>` : '';
+  return `<div class="sec">快速外交</div><p class="sub">一次對所有國家提出。已經簽過、10 天內回應過的國家會自動跳過，送出前會先讓你確認。</p>${vsc}<div class="btns dipqk">${h}</div>`;
+}
+function dipBatch(k) {
+  const P = S.player, vs = k === 'join' ? uiVs : undefined, r = E.batchDip(S, P, k, vs, true);
+  if (!r.n) { toast('目前沒有可以提出的對象'); return; }
+  const T = { nap: ['互不侵犯條約', `同意的國家 ${E.NAP_DAYS} 天內不會和你互相宣戰，你也不能打他們。`],
+    peace: ['停戰', '向每個交戰國提議直接停戰，不附條件。想附條件，請在下面的國家列表按「談判停戰」。'],
+    def: ['共同抵抗條約', `效期 ${E.TREATY_DAYS} 天。<b class="badc">注意：</b>簽約國被攻擊時，你也會自動對攻擊者宣戰；簽太多國，可能一次被捲進很多場戰爭。`],
+    pass: ['開放通行條約', `效期 ${E.TREATY_DAYS} 天。雙方的軍隊可以通過彼此的領土。`],
+    troops: ['派兵', '盟友答應後，援軍會交給你指揮。'],
+    join: ['參戰', `請盟友對 ${esc(S.nations[uiVs] ? S.nations[uiVs].name : '')} 宣戰。`] }[k];
+  const help = k === 'troops' || k === 'join';
+  confirmBox(help ? `向 ${r.n} 個盟友請求${T[0]}？` : `向 ${r.n} 國提議${T[0]}？`,
+    T[1] + (r.skip.length ? `<br>另有 ${r.skip.length} 國暫時不能問，會跳過。` : '') + (help || k === 'peace' ? '' : '<br>拒絕的國家 10 天內不能再問。'), '全部送出', () => {
+    const R = E.batchDip(S, P, k, vs), yt = { nap: '同意簽約', peace: '同意停戰', def: '同意簽約', pass: '同意簽約', troops: '答應派兵', join: '答應參戰' }[k];
+    const nl = ids => ids.slice(0, 60).map(i => esc(S.nations[i].name)).join('、') + (ids.length > 60 ? ` 等 ${ids.length} 國` : '');
+    showModal(`<div class="mbox"><h2>${T[0]}：結果</h2><p><b class="goodc">${yt} ${R.yes.length} 國</b>${R.yes.length ? `<br><small>${nl(R.yes)}</small>` : ''}</p><p><b class="badc">拒絕 ${R.no.length} 國</b>${R.no.length ? `<br><small>${nl(R.no)}</small>` : ''}</p>${R.skip.length ? `<p class="hint">跳過 ${R.skip.length} 國（${k === 'peace' ? '戰爭開始不到 5 天' : '10 天內回應過，或是傀儡國'}）</p>` : ''}<div class="btns"><button class="btn pri" data-m="ok">好</button></div></div>`, () => { closeModal(); renderPane(true); renderHud(); });
+  });
+}
+function dipBar() { // filters, search, sort
+  const P = S.player, nb = E.neighborsOf(S, P), myP = E.power(S, P, false) || 1, al = E.alive(S).filter(n => n.id !== P);
+  const chips = DIP_F.map(([k, t]) => { const c = k === 'all' ? al.length : al.filter(n => dipIs(n, k, nb, myP)).length;
+    return c || k === dipF ? `<button class="chip tog ${k === dipF ? 'on' : ''}" data-act="dipf" data-k="${k}">${t} ${c}</button>` : ''; }).join('');
+  const so = [['vp', '勝利點數'], ['pow', '軍力'], ['nb', '鄰國優先'], ['nm', '名稱']].map(([k, t]) => `<button class="chip tog ${k === dipSort ? 'on' : ''}" data-act="dips" data-k="${k}">${t}</button>`).join('');
+  return `<div class="sec">國家列表</div><div class="dipsr"><input id="dipQ" class="dipq" type="search" enterkeyhint="search" autocomplete="off" placeholder="搜尋國名${S.map.D ? '或區名（例如 松山）' : ''}" value="${esc(dipQ)}"></div><div class="chips">${chips}</div><div class="chips"><small style="align-self:center">排序</small>${so}</div>`;
+}
+function dipRows() {
+  const tut = !!S.tut, f = tut ? 'all' : dipF, q = tut ? '' : dipNorm(dipQ), P = S.player;
+  const myG = S.pm ? E.groupOf(S, P) : '', gk = n => { const g = E.groupOf(S, n.id); return (g === myG ? '0' : g[0] === 'p' ? '1' : g[0] === 'l' ? '2' : '3') + g; };
+  const myP = E.power(S, P, false) || 1, nb = E.neighborsOf(S, P), srt = tut ? 'vp' : dipSort, grouped = S.pm && srt === 'vp';
+  const list = E.alive(S).filter(n => n.id !== P && dipIs(n, f, nb, myP) && (!q || dipMatch(n, q)));
+  const vp = n => E.vpOf(S, n.id);
+  list.sort(srt === 'pow' ? (a, b) => E.power(S, b.id, false) - E.power(S, a.id, false) : srt === 'nb' ? (a, b) => nb.has(b.id) - nb.has(a.id) || vp(b) - vp(a) : srt === 'nm' ? (a, b) => a.name.localeCompare(b.name, 'zh-Hant') : grouped ? (a, b) => (gk(a) > gk(b)) - (gk(a) < gk(b)) || vp(b) - vp(a) : (a, b) => vp(b) - vp(a));
+  if (!list.length) return `<p class="hint">${q ? `找不到「${esc(q)}」` : '沒有符合的國家'}</p>`;
+  const shown = tut ? list : list.slice(0, dipLim);
   let lastG = '';
-  return warStatus() + spyDesk() + `<p class="sub">${E.noParty(S) ? '宣戰會讓穩定度 −2。同盟成員不能互相宣戰，可以「談條件」用金錢、物資交換土地。不同同盟的軍隊不能通過彼此領土，除非簽了開放通行條約；簽了共同抵抗條約的一方被攻擊時，另一方會自動對攻擊者宣戰。條約效期 ' + E.TREATY_DAYS + ' 天。' : S.pm ? '宣戰會讓穩定度 −2；只有退黨後攻擊原本同黨的國家才算無正當理由宣戰，穩定度 −8。同黨、同互助會不能互相宣戰；不同陣營的軍隊不能通過彼此領土。被攻擊時，同黨與盟友會收到求援，自己決定要不要參戰。' : '無正當理由宣戰會讓穩定度 −8。盟友會在你被攻擊時參戰。'}</p>` + others.map(n => {
-    let head = ''; if (S.pm) { const g = E.groupOf(S, n.id); if (g !== lastG) { lastG = g; head = `<div class="sec">${esc(g[0] === 'n' ? '無黨籍' : E.groupName(S, g))}</div>`; } }
+  return (f !== 'all' || q ? `<p class="hint">找到 ${list.length} 國</p>` : '') + shown.map(n => {
+    let head = ''; if (grouped) { const g = E.groupOf(S, n.id); if (g !== lastG) { lastG = g; head = `<div class="sec">${esc(g[0] === 'n' ? '無黨籍' : E.groupName(S, g))}</div>`; } }
     const [rl, cls] = relName(n.id), war = E.atWar(S, S.player, n.id), ally = E.friendly(S, S.player, n.id), ratio = E.power(S, n.id, false) / myP;
     const pup = n.master >= 0 ? `（${esc(S.nations[n.master].name)}的傀儡）` : '';
     const opp = S.pm && E.opposed(S, S.player, n.id);
-    return head + `<div class="row"><span class="dot" style="background:${n.color}"></span><div class="gr"><b>${nlink(n.id)}</b> <span class="chip ${cls}">${rl}</span><small>${S.pm && n.leader ? '首領 ' + esc(n.leader) + ' · ' : ''}${E.PERS[n.pers] || ''} · 勝利點數 ${E.vpOf(S, n.id)} · 軍力約你的 ${ratio.toFixed(1)} 倍 · 穩定 ${Math.round(n.stab)}${pup}${n.rebelOf >= 0 ? ' · 新興國家' : ''}</small>
+    return head + `<div class="row"><span class="dot" style="background:${n.color}"></span><div class="gr"><b>${nlink(n.id)}</b> <span class="chip ${cls}">${rl}</span>${nb.has(n.id) ? ' <span class="chip">鄰國</span>' : ''}<small>${S.pm && n.leader ? '首領 ' + esc(n.leader) + ' · ' : ''}${E.PERS[n.pers] || ''} · 勝利點數 ${E.vpOf(S, n.id)} · 軍力約你的 ${ratio.toFixed(1)} 倍 · 穩定 ${Math.round(n.stab)}${pup}${n.rebelOf >= 0 ? ' · 新興國家' : ''}</small>
     <div class="btns" style="margin:6px 0 0">${war ? `<button class="btn pri" data-act="neg" data-id="${n.id}">談判停戰</button>` : ally ? `${E.noParty(S) && E.sameBloc(S, S.player, n.id) ? `<button class="btn pri" data-act="trade" data-id="${n.id}">談條件（借兵・割地・租地）</button>` : ''}<button class="btn" data-act="hlpT" data-id="${n.id}">請求派兵</button><button class="btn" data-act="hlpJ" data-id="${n.id}" ${E.warsOf(S, S.player).length ? '' : 'disabled'}>請求參戰</button>` : `<button class="btn red" data-act="war" data-id="${n.id}" ${me().master >= 0 ? 'disabled' : ''}>宣戰</button>${E.noParty(S) ? `<button class="btn" data-act="trade" data-id="${n.id}">談條件（割地・租地）</button>` : ''}${E.noLeague(S) ? '' : `<button class="btn" data-act="ally" data-id="${n.id}">${opp ? '提議結盟（違反黨規）' : '提議結盟'}</button>`}${E.hasNap(S, S.player, n.id) ? `<button class="btn" disabled>條約到第 ${E.napUntil(S, S.player, n.id)} 天</button>` : `<button class="btn" data-act="nap" data-id="${n.id}">提議互不侵犯</button>`}${E.noParty(S) ? ['def', 'pass'].map(k => { const u2 = E.treatyUntil(S, k, S.player, n.id); return u2 ? `<button class="btn" data-act="trx" data-t="${k}" data-id="${n.id}">終止${E.TREATY[k]}（到第 ${u2} 天）</button>` : `<button class="btn" data-act="tr" data-t="${k}" data-id="${n.id}">提議${E.TREATY[k]}</button>`; }).join('') : ''}`}<button class="btn" data-act="spy" data-id="${n.id}">派間諜${E.hasIntel(S, S.player, n.id) ? '（有情報）' : ''}</button><button class="btn" data-act="gocap" data-id="${n.id}">看首都</button></div></div></div>`;
-  }).join('');
+  }).join('') + (list.length > shown.length ? `<button class="btn" data-act="dipMore" style="width:100%;margin:8px 0">顯示更多（還有 ${list.length - shown.length} 國）</button>` : '');
+}
+function paneDip() {
+  return dipQuick() + warStatus() + spyDesk() + `<p class="sub">${E.noParty(S) ? '宣戰會讓穩定度 −2。同盟成員不能互相宣戰，可以「談條件」用金錢、物資交換土地。不同同盟的軍隊不能通過彼此領土，除非簽了開放通行條約；簽了共同抵抗條約的一方被攻擊時，另一方會自動對攻擊者宣戰。條約效期 ' + E.TREATY_DAYS + ' 天。' : S.pm ? '宣戰會讓穩定度 −2；只有退黨後攻擊原本同黨的國家才算無正當理由宣戰，穩定度 −8。同黨、同互助會不能互相宣戰；不同陣營的軍隊不能通過彼此領土。被攻擊時，同黨與盟友會收到求援，自己決定要不要參戰。' : '無正當理由宣戰會讓穩定度 −8。盟友會在你被攻擊時參戰。'}</p>` + (S.tut ? '' : dipBar()) + `<div id="dipList">${dipRows()}</div>`;
 }
 let uiVs = -1;
 function helpSection() {
@@ -4936,6 +5044,8 @@ function abandonCheck(p) {
   });
 }
 function paneLog() { return S.log.slice(0, 80).map(l => `<div class="logl"><span class="num">第${l.d}天</span>${linkify(l.x)}</div>`).join('') || '<p class="hint">還沒有紀錄。</p>'; }
+$('pane').addEventListener('input', e => { if (e.target.id !== 'dipQ') return; dipQ = e.target.value; dipLim = 40; const l = $('dipList'); if (l) l.innerHTML = dipRows(); });
+$('pane').addEventListener('keydown', e => { if (e.target.id === 'dipQ' && e.key === 'Enter') e.target.blur(); });
 $('pane').onclick = e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   const act = b.dataset.act, id = +b.dataset.id;
@@ -4984,6 +5094,11 @@ $('pane').onclick = e => {
   else if (act === 'nat') { viewNation(id); return; }
   else if (act === 'blow') { blowAsk(+b.dataset.id, b.dataset.t); return; }
   else if (act === 'vs') { uiVs = id; }
+  else if (act === 'bdip') { dipBatch(b.dataset.k); return; }
+  else if (act === 'dipf') { dipF = b.dataset.k; dipLim = 40; }
+  else if (act === 'dips') { dipSort = b.dataset.k; dipLim = 40; }
+  else if (act === 'dipMore') { dipLim += 40; }
+  else if (act === 'dipQx') { dipQ = ''; dipLim = 40; }
   else if (act === 'hlpT') { const r = E.askHelp(S, S.player, id, 'troops', uiVs >= 0 ? uiVs : undefined); toast(r.msg); }
   else if (act === 'hlpJ') { const foes = E.warsOf(S, S.player); if (!foes.includes(uiVs)) uiVs = foes[0]; const r = E.askHelp(S, S.player, id, 'join', uiVs); toast(r.msg); }
   else if (act === 'ev' && a) { E.cmdEvade(S, a, b.dataset.t === '1'); toast(a.ev ? '這支部隊在路上會避戰' : '這支部隊在路上會迎戰'); }
