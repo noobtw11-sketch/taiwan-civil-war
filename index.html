@@ -1578,6 +1578,12 @@ function aiConvert(s, n) { // computer 里 slowly put their public buildings on 
   for (const t of pri) for (const p of provsOf(s, n.id)) { const nd = M.nodes[p]; (nd.poi || []).forEach((f, i) => { if (f.t === t && !convertCheck(s, n.id, p, i) && n.money >= 100) convert(s, n.id, p, i); }); if (s.prov[p].cvq) return; }
 }
 function aiBlock(s, n) { // a 里 under threat barricades its streets
+  if (!s.map.rs && s.map.roadLvl && n.money >= 60) { // island maps: close the roads where the enemy is massing next door
+    const foes = new Set(warsOf(s, n.id)); if (!foes.size) return; const M = s.map;
+    const hot = provsOf(s, n.id).filter(p => !blocked(s, p) && M.nodes[p].adj.some(j => s.armies.some(a => a.node === j && foes.has(a.o) && !a.navy)))
+      .sort((p, q) => (q === n.cap) - (p === n.cap) || M.nodes[q].vp - M.nodes[p].vp);
+    if (hot.length && rnd(s) < 0.6) blockRoads(s, n.id, hot[0]); return;
+  }
   if (!s.map.rs || n.money < 12) return; const foes = new Set(warsOf(s, n.id)); if (!foes.size) return; const M = s.map;
   for (const p of provsOf(s, n.id)) { if (!frontEntries(s, p, n.id).some(([j, v]) => !(s.bars || []).some(b => b.j === j && b.v === v))) continue; const near = s.armies.some(a => foes.has(a.o) && !a.navy && (M.nodes[p].adj.includes(a.node) || (a.path.length && a.path.includes(p))));
     if (near && rnd(s) < 0.5 && barFront(s, n.id, p, 6) === null) return; }
@@ -1826,7 +1832,6 @@ function trustAdd(s, n, v, why) { const N = s.nations[n]; if (!s.pm || !N || N.p
 function aiWantsAid(s, c, b, a) {
   if (c.stab < 30 || sameCamp(s, c.id, a)) return false;
   const wc = warsOf(s, c.id).length; if (wc >= 2) return false;
-  if (a === s.player && warsOf(s, a).length >= [2, 3, 4][s.diff]) return false;
   const M = s.map; let adj = false;
   for (let p = 0; p < M.P && !adj; p++) if (s.prov[p].o === c.id && M.nodes[p].adj.some(j => j < M.P && s.prov[j].o === a)) adj = true;
   let pr = (sameBloc(s, c.id, b) ? 0.3 : 0.2) + (adj ? 0.2 : -0.22) + ({ aggressive: 0.12, defensive: -0.1 }[c.pers] || 0) - wc * 0.15;
@@ -1905,7 +1910,7 @@ function aiAcceptPeace(s, ai, other) {
   const age = (s.t - w.start) / DAY, score = (w.sc[ai] || 0) - (w.sc[other] || 0);
   const my = power(s, ai, true), th = power(s, other, true);
   if (A.rebelOf === other && score >= 0) return true;
-  if (other === s.player && age > [6, 10, 15][s.diff] && score <= [3, 1, 0][s.diff]) return true;
+  if (age >= PEACE_WAIT && !inLead(s, ai) && !inLead(s, other) && leadOf(s).on && warsOf(s, ai).some(e => inLead(s, e))) return true; // make peace with each other to fight the leader
   return A.ws < 40 || my < th * 0.8 || (score <= 0 && age > 12) || (warsOf(s, ai).length > 1 && score <= 1) || age > PACE.give;
 }
 function proposePeace(s, a, b) {
@@ -2046,7 +2051,7 @@ function hasNap(s, a, b) { return a !== b && !!napUntil(s, a, b); }
 function signNap(s, a, b) { s.nap = s.nap || {}; s.nap[rkey(a, b)] = day(s) + NAP_DAYS; log(s, `${nm(s, a)} 與 ${nm(s, b)} 簽訂互不侵犯條約，有效到第 ${day(s) + NAP_DAYS} 天`, involves(s, a, b)); }
 function aiAcceptNap(s, ai, other) {
   const A = s.nations[ai];
-  const pr = 0.35 + (warsOf(s, ai).length ? 0.25 : 0) + (power(s, other, true) > power(s, ai, true) * 0.8 ? 0.15 : -0.1) + ({ defensive: 0.15, aggressive: -0.2, opportunist: -0.05 }[A.pers] || 0) - (opposed(s, ai, other) ? 0.1 : 0);
+  const pr = 0.35 + (warsOf(s, ai).length ? 0.25 : 0) + (power(s, other, true) > power(s, ai, true) * 0.8 ? 0.15 : -0.1) + ({ defensive: 0.15, aggressive: -0.2, opportunist: -0.05 }[A.pers] || 0) - (opposed(s, ai, other) ? 0.1 : 0) + (leadOf(s).on && !inLead(s, ai) ? (inLead(s, other) ? -0.35 : 0.15) : 0);
   return rnd(s) < pr;
 }
 function proposeNap(s, a, b) {
@@ -2348,7 +2353,7 @@ function reviewApp(s, ap) {
   else if (ap.n === s.player) log(s, `${PARTIES[ap.p].name}中央駁回你的入黨申請${war ? '（你正和該黨黨員交戰）' : hostile ? '（你的盟友正和該黨黨員交戰）' : ''}`, true);
 }
 const LW = s => noParty(s) ? '同盟' : '互助會';
-function proposeAlliance(s, a, b, ai) {
+function proposeAlliance(s, a, b, ai, force) {
   const A = s.nations[a], B = s.nations[b]; if (noLeague(s)) return { ok: false, msg: '生活圈對戰沒有同盟' };
   if (B.master >= 0 || A.master >= 0) return { ok: false, msg: '傀儡國無法自主結盟' };
   if (atWar(s, a, b)) return { ok: false, msg: '正在交戰中，要先停戰' };
@@ -2359,16 +2364,17 @@ function proposeAlliance(s, a, b, ai) {
   const joiner = A.league >= 0 ? b : B.league >= 0 ? a : b;
   const hostile = warsOf(s, joiner).some(e => (into >= 0 ? alive(s).filter(o => o.league === into).map(o => o.id) : [a === joiner ? b : a]).some(m => friendly(s, m, e) || m === e));
   if (hostile) return { ok: false, msg: '對方正和你這邊的國家交戰' };
-  const now = day(s); B.askAlly = B.askAlly || {}; if (B.askAlly[a] && now - B.askAlly[a] < 10) return { ok: false, msg: `${B.name} 最近才拒絕過，過幾天再問` };
+  const now = day(s); B.askAlly = B.askAlly || {}; if (!force && B.askAlly[a] && now - B.askAlly[a] < 10) return { ok: false, msg: `${B.name} 最近才拒絕過，過幾天再問` };
   const members = new Set([a, b]); if (into >= 0) alive(s).forEach(o => { if (o.league === into) members.add(o.id); });
   const share = [...members].reduce((t, m) => t + vpOf(s, m), 0) / totalVP(s);
   if (share > COAL) return { ok: false, msg: `${B.name} 擔心同盟人口超過${s.map.whole || '全臺'}一半，會引來各國圍攻（合計 ${Math.round(share * 100)}%）` };
   B.askAlly[a] = now;
   const common = warsOf(s, a).some(e => atWar(s, b, e)), weak = power(s, b, false) < power(s, a, false) * 0.9;
-  const ok = common || (rnd(s) < (weak ? 0.55 : 0.35) && B.pers !== 'aggressive') || (B.pers === 'aggressive' && rnd(s) < 0.15);
+  const ok = force || common || (rnd(s) < (weak ? 0.55 : 0.35) && B.pers !== 'aggressive') || (B.pers === 'aggressive' && rnd(s) < 0.15);
   if (!ok) return { ok: false, msg: `${B.name} 婉拒了結盟` };
-  if (into < 0) { createLeague(s, a); joinLeague(s, b, A.league); } else joinLeague(s, joiner, into);
-  return { ok: true, msg: `${B.name} 同意結盟，加入「${s.leagues[A.league].name}」` };
+  if (into < 0) { const e1 = createLeague(s, a); if (e1) return { ok: false, msg: e1 }; const e2 = joinLeague(s, b, A.league); if (e2) return { ok: false, msg: e2 }; }
+  else { const e = joinLeague(s, joiner, into); if (e) return { ok: false, msg: e }; } // joining can still fail (a member is at war with a friend of the joiner)
+  return { ok: true, msg: `${B.name} 同意結盟，加入「${s.leagues[A.league >= 0 ? A.league : B.league].name}」` };
 }
 function leagueSize(s, L) { return alive(s).filter(o => o.league === L).length; }
 function createLeague(s, n) {
@@ -2393,12 +2399,17 @@ function leaveLeague(s, n, quiet) {
   if (!quiet) log(s, `${N.name} 退出「${s.leagues[L].name}」`, true); return null;
 }
 function grantOf(t) { return [Math.round(34 + 1.4 * t), Math.round(8 + 0.35 * t), 0, Math.round(8 + 0.2 * t)]; }
-function aiAlliances(s) { // new modes: computer nations look for partners among their neighbours
+function aiAlliances(s) { // computer nations look for partners: someone fighting the same enemy, or worried about the same big neighbour
   for (const N of alive(s)) {
-    if (N.id === s.player || N.master >= 0 || rnd(s) > 0.05 || (N.league >= 0 && leagueSize(s, N.league) >= LEAGUE_MAX)) continue;
-    const nb = new Set(); for (const p of provsOf(s, N.id)) for (const j of s.map.nodes[p].adj) if (j < s.map.P) nb.add(s.prov[j].o);
-    const cands = [...nb].filter(o => o !== N.id && s.nations[o].alive && o !== s.player && !atWar(s, N.id, o) && !(N.league >= 0 && s.nations[o].league >= 0));
-    const o = cands[Math.floor(rnd(s) * cands.length)]; if (o !== undefined) proposeAlliance(s, N.id, o, true);
+    if (N.id === s.player || N.master >= 0 || rnd(s) > 0.06 || (N.league >= 0 && leagueSize(s, N.league) >= LEAGUE_MAX)) continue;
+    const M = s.map, nb = new Set(), foes = warsOf(s, N.id); for (const p of provsOf(s, N.id)) for (const j of M.nodes[p].adj) if (j < M.P) nb.add(s.prov[j].o);
+    const big = [...nb].filter(o => o >= 0 && o !== N.id && !friendly(s, N.id, o) && power(s, o, true) > power(s, N.id, true) * 1.3);
+    const cands = [...nb].filter(o => o >= 0 && o !== N.id && s.nations[o].alive && !atWar(s, N.id, o) && !(N.league >= 0 && s.nations[o].league >= 0) && !inLead(s, o) && s.nations[o].master < 0);
+    if (!cands.length) continue;
+    const sc = new Map(cands.map(o => [o, (foes.some(e => atWar(s, o, e)) ? 3 : 0) + (big.some(b => b !== o && neighborsOf(s, o).has(b)) ? 1.5 : 0) + rnd(s) * 2]));
+    const o = cands.reduce((b, x) => sc.get(x) > sc.get(b) ? x : b, cands[0]);
+    if (o === s.player) { const d = day(s); if (d >= 15 && !(N.askPl > d - 25) && !s.pending.some(x => x.type === 'ally')) { N.askPl = d; s.pending.push({ type: 'ally', from: N.id }); log(s, `${N.name} 邀請你結盟`, true); } }
+    else proposeAlliance(s, N.id, o, true);
   }
 }
 function congress(s) {
@@ -3077,6 +3088,14 @@ function frontier(s, n) {
 }
 function aiProduce(s, n) {
   const M = s.map, id = n.id, enemies = warsOf(s, id);
+  if (APF.budget && n.money < 15 && n.upk > n.gross * 1.02 && !s.tut) { // about to go broke (stability −15): disband the worst value-for-upkeep units away from the front
+    let over = n.upk - n.gross * 0.95; const eS = new Set(enemies), hot = new Set();
+    for (const a of s.armies) if (eS.has(a.o) && !a.navy) { hot.add(a.node); for (const j of M.nodes[a.node].adj) hot.add(j); }
+    const cand = []; for (const a of s.armies) if (a.o === id && !a.navy && !hot.has(a.node) && a.u.length > 1) for (const u of a.u) if (UT[u.t].upk > 0) cand.push([a, u]);
+    cand.sort((x, y) => unitStr(x[1]) / UT[x[1].t].upk - unitStr(y[1]) / UT[y[1].t].upk);
+    for (const [a, u] of cand) { if (over <= 0) break; const i = a.u.indexOf(u); if (i >= 0 && a.u.length > 1) { a.u.splice(i, 1); over -= UT[u.t].upk; n.mp += 5; } }
+    return;
+  }
   const mine = provsOf(s, id);
   const front = new Set(frontier(s, id));
   if (n.money > 150 && day(s) % 4 === id % 4) {
@@ -3087,8 +3106,10 @@ function aiProduce(s, n) {
     if (p !== undefined && n.money > 170 && queueBuild(s, id, p, 'b', 'rec') === null) return;
     p = mine.find(q => s.prov[q].m < 38 && !s.prov[q].b.prop); if (p !== undefined && n.money > 200 && queueBuild(s, id, p, 'b', 'prop') === null) return;
     if (!mine.some(q => s.prov[q].b.air) && day(s) > 10) { if (queueBuild(s, id, n.cap, 'b', 'air') === null) return; }
-    const f = [...front].filter(q => s.prov[q].b.fort < 2 && (enemies.length || n.pers === 'defensive'));
-    if (f.length && n.money > 220) { if (queueBuild(s, id, f[Math.floor(rnd(s) * f.length)], 'b', 'fort') === null) return; }
+    const my = power(s, id, true), hostile = o => o >= 0 && o !== id && !friendly(s, id, o) && (atWar(s, id, o) || (!hasNap(s, id, o) && power(s, o, true) > my * 1.3));
+    const risk = q => { let r = 0; for (const j of M.nodes[q].adj) if (j < M.P && hostile(s.prov[j].o)) r += 1 + power(s, s.prov[j].o, true) / (my + 5); return r * ((q === n.cap ? 4 : 1) + M.nodes[q].vp + (M.nodes[q].city ? 1 : 0)); };
+    const f = !APF.fort ? [...front].filter(q => s.prov[q].b.fort < 2 && (enemies.length || n.pers === 'defensive')).map(q => [q, 1 + rnd(s)]) : [...front].filter(q => (s.prov[q].b.fort || 0) < (q === n.cap ? 3 : 2)).map(q => [q, risk(q)]).filter(x => x[1] > 0 && (enemies.length || n.pers === 'defensive' || x[1] > 6)).sort((x, y) => y[1] - x[1]);
+    if (f.length && n.money > (APF.fort ? 200 : 220)) { for (const [q] of f.slice(0, APF.fort ? 3 : 1)) if (queueBuild(s, id, q, 'b', 'fort') === null) return; }
   }
   // (oil removed: no refinery building)
   const sc = smallCap(s, id);
@@ -3102,9 +3123,23 @@ function aiProduce(s, n) {
   if (n.island || mine.every(p => M.nodes[p].isl > 1)) { mix.dd = 3; mix.bb = 1; mix.tank = 0.5; mix.sub = 1; mix.mar = 1.5; mix.gb = 1; mix.cv = 0.3; }
   else if (mine.some(p => s.prov[p].b.port)) { mix.dd = 0.6; mix.sub = 0.4; mix.gb = 0.5; mix.cv = 0.1; }
   if (M.riverOnly) { mix.sub = 0; mix.cv = Math.min(mix.cv || 0, 0.03); mix.bb = Math.min(mix.bb || 0, 0.06); }
+  if (APF.counter && enemies.length) { // counter the enemy: anti-air against planes, guns against forts and armour, infantry where tanks bog down
+    const eS = new Set(enemies); let air = 0, armor = 0, all = 0, forts = 0, rough = 0, fn = 0;
+    for (const w of s.wings) if (eS.has(w.o)) air++;
+    for (const a of s.armies) if (eS.has(a.o) && !a.navy) for (const u of a.u) { all++; if (UT[u.t].heli) air++; if (u.t === 'tank' || u.t === 'mech') armor++; }
+    for (const q of front) for (const j of M.nodes[q].adj) if (j < M.P && eS.has(s.prov[j].o)) { fn++; forts += s.prov[j].b.fort || 0; const nd = M.nodes[j]; if (nd.city || !['plains', 'farm', 'desert'].includes(nd.terr)) rough++; }
+    if (air >= 3) { mix.aa = (mix.aa || 0) + Math.min(3, air / 3); mix.ftr = (mix.ftr || 0) + 1; }
+    if (forts) mix.art = (mix.art || 0) + Math.min(3, 1 + forts / Math.max(1, fn) * 4);
+    if (all && armor > all * 0.3) { mix.art = (mix.art || 0) + 1; mix.inf = (mix.inf || 0) + 1; }
+    if (fn && rough / fn > 0.6) { mix.tank = (mix.tank || 0) * 0.4; mix.mech = (mix.mech || 0) * 0.7; mix.inf = (mix.inf || 0) + 2; }
+  }
+  if (APF.counter && M.rs) { mix.tank = (mix.tank || 0) * 0.3; mix.inf = (mix.inf || 0) + 1; } // streets: armour gets bogged down
+  { const st = s.armies.filter(a => a.o === id && !a.navy); const avg = st.length ? st.reduce((t, a) => t + a.u.length, 0) / st.length : 0;
+    if (APF.quality && avg > 14) { mix.art = (mix.art || 0) + 2; mix.inf = (mix.inf || 0) * 0.6; if (!M.rs) mix.tank = (mix.tank || 0) + 1; } } // only the front rank fights at full strength: field more firepower
   const pri = q => (q === n.cap ? 5 : 0) + (front.has(q) ? 3 : 0) + M.nodes[q].vp + (s.prov[q].b.rec || 0) * 4;
   const order = mine.filter(p => s.prov[p].q.length === 0).sort((a, b) => pri(b) - pri(a));
-  let made = 0, maxMake = 1 + (enemies.length ? 1 : 0) + (s.diff === 2 ? 1 : 0);
+  const pressed = enemies.length && [...front].some(q => M.nodes[q].adj.some(j => s.armies.some(a => a.node === j && enemies.includes(a.o) && !a.navy)));
+  let made = 0, maxMake = 1 + (enemies.length ? 1 : 0) + (APF.pressed && pressed ? 1 : 0) + (s.diff === 2 ? 1 : 0);
   for (let tries = 0; tries < 8 && made < maxMake; tries++) {
     const t = pickW(s, mix), T = UT[t];
     const p = order.find(q => s.prov[q].q.length === 0 && buildCheck(s, id, q, 'u', t) === null);
@@ -3113,53 +3148,63 @@ function aiProduce(s, n) {
     if (queueBuild(s, id, p, 'u', t) === null) made++;
   }
 }
+function aiNapWith(s, id, o) { // ask o for a non-aggression pact (the player gets a prompt)
+  if (o === s.player) { if (day(s) >= 15 && !s.pending.some(x => x.type === 'nap' && x.from === id)) { s.pending.push({ type: 'nap', from: id }); log(s, `${s.nations[id].name} 提議與你簽訂互不侵犯條約`, true); } return; }
+  const O = s.nations[o]; O.askNap = O.askNap || {}; const l = O.askNap[id]; if (l !== undefined && day(s) - l < 10) return;
+  if (aiAcceptNap(s, o, id)) signNap(s, id, o, true); else O.askNap[id] = day(s);
+}
 function aiDiplo(s, n) {
   const id = n.id; if (n.master >= 0) return;
-  const enemies = warsOf(s, id), d = day(s);
+  const enemies = warsOf(s, id), real = realFoes(s, id), d = day(s), my = power(s, id, true);
+  // fighting on two fronts: settle the war that is going worst
+  let drop = -1; if (real.length >= 2) { let ws = 1e9; for (const e of real) { const w = s.wars[rkey(id, e)], sc = (w && w.sc[id] || 0) - (w && w.sc[e] || 0) + 4 * Math.log((my + 5) / (power(s, e, true) + 5)) + (inLead(s, e) ? 6 : 0); if (sc < ws) { ws = sc; drop = e; } } }
   for (const e of enemies) {
-    const w = s.wars[rkey(id, e)]; const age = w ? (s.t - w.start) / DAY : 99; if (age < 8) continue;
+    const w = s.wars[rkey(id, e)]; const age = w ? (s.t - w.start) / DAY : 99;
     const E = s.nations[e]; if (E.master >= 0) continue;
-    if (n.ws < 35 || power(s, id, true) < power(s, e, true) * 0.6 || (age > PACE.seek && rnd(s) < 0.1)) {
+    const two = e === drop && age >= PEACE_WAIT && rnd(s) < 0.5;
+    if (age < 8 && !two) continue;
+    if (two || n.ws < 35 || my < power(s, e, true) * 0.6 || (age > PACE.seek && rnd(s) < 0.1)) {
       if (e === s.player) { if (!s.tut && !s.pending.some(x => x.type === 'peace' && x.from === id)) {
         const sc = (w && w.sc[id] || 0) - (w && w.sc[e] || 0), money = sc < 0 ? Math.max(0, Math.round(Math.min(n.money * 0.4, 30 + 30 * -sc) / 10) * 10) : 0;
         s.pending.push({ type: 'peace', from: id, terms: money ? { get: { m: money } } : null }); log(s, `${n.name} 提議和談${money ? `，願意賠款 ${money} 金錢` : ''}`, true); } }
       else if (aiAcceptPeace(s, e, id)) makePeace(s, id, e, !involves(s, id, e));
     }
   }
-  if (enemies.length && d >= 10 && rnd(s) < 0.06) { // secure a quiet flank while fighting elsewhere
-    const Mp = s.map, nbs = new Set(); for (let p = 0; p < Mp.P; p++) if (s.prov[p].o === id) for (const j of Mp.nodes[p].adj) if (j < Mp.P) nbs.add(s.prov[j].o);
-    const nb = [...nbs].filter(c => c !== id && s.nations[c].alive && !atWar(s, id, c) && !friendly(s, id, c) && !hasNap(s, id, c) && s.nations[c].master < 0);
-    const o = nb[Math.floor(rnd(s) * nb.length)];
-    if (o !== undefined) { if (o === s.player) { if (d >= 15 && !s.pending.some(x => x.type === 'nap' && x.from === id)) { s.pending.push({ type: 'nap', from: id }); log(s, `${n.name} 提議與你簽訂互不侵犯條約`, true); } } else if (aiAcceptNap(s, o, id)) signNap(s, id, o); }
-  }
+  const M = s.map, nbs = new Set(); for (let p = 0; p < M.P; p++) if (s.prov[p].o === id) for (const j of M.nodes[p].adj) if (j < M.P) nbs.add(s.prov[j].o);
+  const open = [...nbs].filter(c => c >= 0 && c !== id && s.nations[c].alive && !atWar(s, id, c) && !friendly(s, id, c) && !hasNap(s, id, c) && s.nations[c].master < 0 && !(s.tut && c === s.player));
+  const strongest = l => l.reduce((b, c) => b < 0 || power(s, c, true) > power(s, b, true) ? c : b, -1);
+  // keep quiet flanks: pacts with the strongest neighbour we are not fighting (never with a runaway leader)
+  const flank = open.filter(c => !(leadOf(s).on && !inLead(s, id) && inLead(s, c)));
+  if (d >= 10 && flank.length && rnd(s) < (enemies.length ? 0.15 : 0.04)) { const o = strongest(flank); if (o >= 0 && (enemies.length || power(s, o, true) > my * 1.2)) aiNapWith(s, id, o); }
   if (d < (s.pm ? 10 : 6)) return;
-  if (enemies.length >= (n.pers === 'aggressive' ? 2 : 1)) return;
-  if (n.stab < 40 || n.ws < 35 || d - n.lastDecl < PACE.gap) return;
-  const M = s.map, cands = new Set();
+  if (real.length >= 1) return tail_(); // one war at a time
+  if (n.stab < 40 || n.ws < 35 || d - n.lastDecl < PACE.gap) return tail_();
+  const cands = new Set();
   provsOf(s, id).forEach(p => M.nodes[p].adj.forEach(j => { if (j < M.P) cands.add(s.prov[j].o); else M.nodes[j].adj.forEach(k => { if (k < M.P && s.prov[p].b.port) cands.add(s.prov[k].o); }); }));
   let best = -1, bs = 1;
-  const my = power(s, id, true);
+  const L = leadOf(s), meLead = inLead(s, id);
   cands.forEach(c => {
     if (c === id || c < 0) return; const C = s.nations[c]; if (!C.alive || friendly(s, id, c) || atWar(s, id, c)) return;
+    if (s.tut && c === s.player) return;
     if (C.master >= 0 && friendly(s, C.master, id)) return;
     let need = { aggressive: 1.2, balanced: 1.5, opportunist: 1.4, defensive: 2.4 }[n.pers] || 1.5;
-    if (c === s.player) {
-      if (d < [40, 20, 10][s.diff]) return;
-      const foes = warsOf(s, c).filter(e => s.nations[e].master < 0 && s.nations[e].rebelOf !== c).length;
-      if (foes >= [1, 1, 2][s.diff]) return;
-      need *= [2.0, 1.4, 1.0][s.diff];
-    } else if (warsOf(s, c).length) need *= 0.8;
+    if (warsOf(s, c).length) need *= 0.8;
     if (C.rebelOf === id) need = 0.8;
     if (hasNap(s, id, c) || truceLeft(s, id, c)) return;
-    if (s.pm) { if (sameCamp(s, id, c) && !(n.pers === 'opportunist' && rnd(s) < 0.05)) return; if (opposed(s, id, c)) need *= 0.85;
-      if (!coalitionVs(s, id)) { const L = leadInfo(s); if (L.sh > COAL) need *= coalitionVs(s, c) ? 0.55 : 1.8; } }
+    if (s.pm && !noParty(s)) { if (sameCamp(s, id, c) && !(n.pers === 'opportunist' && rnd(s) < 0.05)) return; if (opposed(s, id, c)) need *= 0.85; }
+    if (L.on && !meLead) need *= inLead(s, c) ? 0.6 : 1.5; // everyone else turns on the leader
     const sc = my / (power(s, c, true) + 5) / need;
     if (sc > bs) { bs = sc; best = c; }
   });
-  if (best >= 0 && rnd(s) < PACE.p) declareWar(s, id, best);
-
-  if (enemies.length && rnd(s) < 0.15) {
-    for (const o of alive(s)) { if (o.id === id || o.id === s.player || o.master >= 0 || friendly(s, id, o.id) || atWar(s, id, o.id) || opposed(s, id, o.id)) continue; if (enemies.some(e => atWar(s, o.id, e))) { setRel(s, id, o.id, 'ally'); log(s, `${n.name} 與 ${o.name} 結盟`, false); break; } }
+  if (best >= 0 && rnd(s) < PACE.p) {
+    const other = open.filter(c => c !== best && power(s, c, true) > my * 0.7); const o = strongest(other); if (o >= 0) aiNapWith(s, id, o); // secure the other border first
+    declareWar(s, id, best);
+  }
+  return tail_();
+  function tail_() {
+    if (enemies.length && rnd(s) < 0.15) {
+      for (const o of alive(s)) { if (o.id === id || o.id === s.player || o.master >= 0 || friendly(s, id, o.id) || atWar(s, id, o.id) || opposed(s, id, o.id)) continue; if (enemies.some(e => atWar(s, o.id, e))) { setRel(s, id, o.id, 'ally'); log(s, `${n.name} 與 ${o.name} 結盟`, false); break; } }
+    }
   }
 }
 function aiHourly(s) {
@@ -3176,7 +3221,85 @@ function mergeIdle(s, n) {
   for (const k in by) { const l = by[k]; if (l.length < 2) continue; const m = l[0]; for (let i = 1; i < l.length; i++) mergeInto(s, m, l[i]); }
   s.armies = s.armies.filter(a => !a.dead);
 }
-function aiArmies(s, id) {
+/* ---------------- smarter computer: who leads, where to strike, when to fall back ---------------- */
+function leadOf(s) { // the biggest bloc and whether it is far enough ahead for everyone else to gang up on it (player included)
+  if (s._lead2 && s._lead2.d === day(s)) return s._lead2;
+  const tv = totalVP(s) || 1, g = {}; for (const n of alive(s)) { const k = groupOf(s, n.id); g[k] = (g[k] || 0) + vpOf(s, n.id); }
+  const ks = Object.keys(g).sort((a, b) => g[b] - g[a]), sh = ks.length ? g[ks[0]] / tv : 0, sh2 = ks.length > 1 ? g[ks[1]] / tv : 0;
+  return (s._lead2 = { d: day(s), g: ks[0], sh, sh2, on: sh >= (s.nations.length > 60 ? 0.2 : 0.3) && sh >= sh2 * 1.4 });
+}
+const inLead = (s, x) => { const L = leadOf(s); return L.on && groupOf(s, x) === L.g; };
+const realFoes = (s, id) => warsOf(s, id).filter(e => { const E = s.nations[e]; return E.master < 0 && E.rebelOf !== id && s.nations[id].rebelOf !== e; });
+function aiGo(s, a, v, dj) { // send a computer army to province v (streets on the city maps)
+  if (a.node === v) return false;
+  if (s.map.rs) return !!order(s, a, v).ok;
+  const path = pathTo(dj || dijkstra(s, a, a.node), a.node, v); if (!path) return false;
+  a.path = path; a.sc = 1; a.st = 0; a.sd = segHours(s, a, a.node, path[0]); a.gar = -1;
+  let h = 0, pv = a.node; for (const w of path) { h += segHours(s, a, pv, w); pv = w; } if (h > MAX_ORDER_H) { a.sc = MAX_ORDER_H / h; a.sd *= a.sc; }
+  return true;
+}
+const AIF = globalThis.__AIF || { ret: 1, def: 1, grp: 1, art: 1 }, APF = globalThis.__APF || { budget: 1, counter: 1, quality: 1, fort: 1, pressed: 1 }; // smarter-computer features (kept switchable for testing)
+function aiWarPrep(s, id, mine, free, eStr, oStr) { // before the usual attack orders: pull out of hopeless attacks, rush help to a threatened capital
+  const M = s.map, N = s.nations[id], eSet = new Set(warsOf(s, id)), busy = new Set(), nn = M.nodes.length, inc = new Float64Array(nn), oInc = new Float64Array(nn), fStr = new Float64Array(nn);
+  for (const a of s.armies) { if (a.navy || !a.path.length) continue; const v = armyStr(a), t = a.path[a.path.length - 1]; if (eSet.has(a.o)) { inc[a.path[0]] += v; inc[t] += v * 0.5; } else if (a.o === id) oInc[t] += v; }
+  for (const a of s.armies) if (!a.navy && a.o !== id && friendly(s, id, a.o)) fStr[a.node] += armyStr(a);
+  const fr = p => p < M.P && (s.prov[p].o === id || friendly(s, id, s.prov[p].o));
+  if (AIF.ret) for (const a of mine) { // an attack that has clearly failed: fall back to the nearest safe province of ours
+    const v = a.node; if (a.path.length || !(s.battle && s.battle[v]) || fr(v) || eStr[v] < 5) continue;
+    if ((oStr[v] + fStr[v] + oInc[v]) / eStr[v] >= 0.3) continue;
+    const dj = dijkstra(s, a, v); let best = -1, bs = 1e9;
+    for (const p of provsOf(s, id)) { if (!isFinite(dj.dist[p]) || dj.dist[p] > 60 || eStr[p] > 0 || inc[p] > oStr[p]) continue; const sc = dj.dist[p] - (oStr[p] > 0 ? 12 : 0) - (s.prov[p].b.fort || 0) * 6; if (sc < bs) { bs = sc; best = p; } }
+    if (best >= 0 && aiGo(s, a, best, dj)) busy.add(a);
+  }
+  if (AIF.def && N.cap >= 0 && s.prov[N.cap].o === id) { // the capital is about to be hit and is short of defenders
+    const c = N.cap; let th = eStr[c] + inc[c]; // enemy troops already inside or marching on it
+    let need = th * 1.1 - (oStr[c] + fStr[c]) * defMod(s, c);
+    if (need > 3) { const cand = free.filter(a => !busy.has(a) && a.node !== c); if (cand.length) { const dj = dijkstra(s, cand[0], c);
+      for (const a of cand.filter(a => isFinite(dj.dist[a.node]) && dj.dist[a.node] <= 36).sort((a, b) => dj.dist[a.node] - dj.dist[b.node])) { if (need <= 0) break; if (aiGo(s, a, c)) { busy.add(a); need -= armyStr(a) * defMod(s, c); } } } }
+  }
+  return { busy, inc };
+}
+function aiStrike(s, id, spare, eStr, oStr, eSet, xt) { // armies too weak to attack alone: gather on our side of the line and hit one target together, from several sides
+  const M = s.map, N = s.nations[id], diffK = s.diff === 2 ? 1.1 : 1, prev = Array.isArray(N.aip) ? N.aip : [], bad = N.aiBad || (N.aiBad = {});
+  const fr = p => p < M.P && (s.prov[p].o === id || friendly(s, id, s.prov[p].o));
+  const djs = new Map(spare.map(a => [a, dijkstra(s, a, a.node)]));
+  const def = v => eStr[v] + (3 + (s.prov[v].b.fort || 0) * 4) * TER[M.nodes[v].terr].def;
+  const caps = new Set([...eSet].map(e => s.nations[e].cap));
+  const plan = (v, left) => {
+    const need = def(v) * (s.diff === 2 ? 1.0 : 1.1), list = left.filter(a => isFinite(djs.get(a).dist[v]) && djs.get(a).dist[v] <= 120).sort((a, b) => djs.get(a).dist[v] - djs.get(b).dist[v]);
+    let str = 0, far = 0; const g = []; for (const a of list) { if (str >= need) break; g.push(a); str += armyStr(a) * diffK; far = djs.get(a).dist[v]; }
+    if (str < need || g.length < 2) return null;
+    return { T: v, g, need, sc: (20 + M.nodes[v].vp * 14 + (caps.has(v) ? 40 : 0)) / (far + def(v) * 0.5 + 10) };
+  };
+  const targets = []; for (let v = 0; v < M.P; v++) if (eSet.has(s.prov[v].o) && !(bad[v] > s.t)) targets.push(v);
+  let left = spare.slice(); const out = [];
+  const stageOf = (a, T) => { const path = pathTo(djs.get(a), a.node, T); if (!path) return a.node; let st = a.node; for (let i = 0; i < path.length - 1; i++) { if (fr(path[i])) st = path[i]; else break; } return st; };
+  for (let k = 0; k < 3 && left.length >= 2; k++) {
+    let best = null; for (const v of targets) { if (out.some(o => o.T === v)) continue; const p = plan(v, left); if (p && (!best || p.sc > best.sc)) best = p; }
+    const old = prev.map(o => { if (out.some(x => x.T === o.T) || !eSet.has(s.prov[o.T].o)) return null; const q = plan(o.T, left); if (q) q.t0 = o.t0; return q; }).filter(Boolean).sort((x, y) => y.sc - x.sc)[0];
+    if (old && (!best || best.sc < old.sc * 1.5)) best = old; else if (best) best.t0 = s.t;
+    if (!best) break;
+    const T = best.T; left = left.filter(a => !best.g.includes(a));
+    const eta = best.g.map(a => djs.get(a).dist[T]), direct = Math.max(...eta) - Math.min(...eta) < 12, ready = []; let rs = 0;
+    for (const a of best.g) { const st = stageOf(a, T); if (direct || a.node === st || M.nodes[a.node].adj.includes(T)) { ready.push(a); rs += armyStr(a) * diffK; } else aiGo(s, a, st, djs.get(a)); }
+    const age = s.t - best.t0, fort = AIF.art && (s.prov[T].b.fort || 0) > 0;
+    if (rs >= best.need || (age > 36 && rs >= best.need * 0.8)) {
+      const art = u => u.t === 'art';
+      for (const a of ready) { // with a fort in the way the guns stay one step back and fire into the fight
+        if (fort && a.u.some(art) && a.u.some(u => !art(u)) && !direct) { const guns = a.u.filter(art); a.u = a.u.filter(u => !art(u)); newArmy(s, id, a.node, guns); }
+        else if (fort && a.u.every(art) && ready.some(b => b !== a && !b.u.every(art))) continue;
+        aiGo(s, a, T, djs.get(a));
+      }
+    } else if (age > 72) bad[T] = s.t + 96;
+    else out.push({ T, t0: best.t0 });
+  }
+  N.aip = out;
+  for (const a of left) { // the rest join a stronger friend nearby, as before
+    const dj = djs.get(a); let mate = null, md = 1e9; for (const b of s.armies) { if (b === a || b.o !== id || b.navy || b.dead) continue; const h = dj.dist[b.node]; if (h < md && h < 96 && armyStr(b) >= armyStr(a)) { md = h; mate = b; } }
+    if (mate) order(s, a, mate.node);
+  }
+}
+function aiArmies(s, id) { // v1.61: the proven greedy attack, plus grouped strikes, hopeless-fight retreats and capital defence
   const M = s.map, enemies = warsOf(s, id), eSet = new Set(enemies);
   mergeIdle(s, id);
   const eStr = new Float64Array(M.nodes.length), oStr = new Float64Array(M.nodes.length);
@@ -3193,7 +3316,9 @@ function aiArmies(s, id) {
   }
   const free = idle.filter(a => !a.dead && !(a.gar >= 0 && a.node === a.gar && ((s.prov[a.gar].c !== id && s.prov[a.gar].rs > 35) || s.prov[a.gar].m < 40)) && !a.path.length);
   if (enemies.length) {
+    const xt = aiWarPrep(s, id, mine, free, eStr, oStr); const spare = [];
     free.sort((a, b) => armyStr(b) - armyStr(a));
+    for (let i = free.length - 1; i >= 0; i--) if (xt.busy.has(free[i])) free.splice(i, 1);
     for (const a of free) {
       const str = armyStr(a) * (s.diff === 2 ? 1.1 : 1);
       if (a.node === s.nations[id].cap && mine.filter(x => x.node === a.node).length <= 1 && eStr.some((v, j) => v > 0 && j < M.P && M.nodes[j].adj.includes(a.node))) {
@@ -3212,10 +3337,12 @@ function aiArmies(s, id) {
         if (sc < bs) { bs = sc; best = v; }
       }
       if (best >= 0) { const path = pathTo(dj, a.node, best); if (path) { a.path = path; a.sc = 1; a.st = 0; a.sd = segHours(s, a, a.node, path[0]); a.gar = -1; let h = 0, pv = a.node; for (const v of path) { h += segHours(s, a, pv, v); pv = v; } if (h > MAX_ORDER_H) { a.sc = MAX_ORDER_H / h; a.sd *= a.sc; } continue; } }
+      if (AIF.grp) { spare.push(a); continue; }
       // merge with a stronger friend nearby
       let mate = null, md = 1e9; for (const b of free) { if (b === a || b.dead) continue; const h = dj.dist[b.node]; if (h < md && h < 96 && armyStr(b) >= armyStr(a)) { md = h; mate = b; } }
       if (mate) order(s, a, mate.node);
     }
+    if (spare.length) aiStrike(s, id, spare, eStr, oStr, eSet, xt);
   } else if (rnd(s) < 0.35) {
     const front = frontier(s, id); if (!front.length) return;
     for (const a of free) {
@@ -3342,6 +3469,47 @@ function step(s) {
 }
 
 /* ---------------- player commands ---------------- */
+/* ---------------- quick garrisons: spread one army over our provinces, more troops where it matters ---------------- */
+function garrisonWeight(s, o, p, front) { // capital, population, the front line and buildings
+  const M = s.map, nd = M.nodes[p], b = s.prov[p].b, N = s.nations[o];
+  return 1 + (p === N.cap ? 6 : 0) + (nd.vp || 0) * 1.5 + (front.has(p) ? 3 : 0) + (b.fac ? 1.5 : 0) + (b.port ? 1 : 0) + (b.air ? 1 : 0) + (b.rec ? 0.5 : 0) + (b.fort ? 0.5 : 0);
+}
+function garrisonPlan(s, a, scope, min) { // scope: all | front | rear; min: troops per place before the rest goes by importance
+  const M = s.map, o = a.o, front = new Set(frontier(s, o)), dj = dijkstra(s, a, a.node);
+  let ps = provsOf(s, o).filter(p => scope === 'front' ? front.has(p) : scope === 'rear' ? !front.has(p) : true);
+  const unreach = ps.filter(p => p !== a.node && !isFinite(dj.dist[p])); ps = ps.filter(p => p === a.node || isFinite(dj.dist[p]));
+  const w = new Map(ps.map(p => [p, garrisonWeight(s, o, p, front)])); ps.sort((x, y) => w.get(y) - w.get(x));
+  const U = a.u.length, cnt = new Map(ps.map(p => [p, 0]));
+  if (!ps.length || !U) return { list: [], unreach: unreach.length, left: U, places: 0 };
+  let left = U;
+  if (min > 0) { const k = Math.min(ps.length, Math.floor(U / min)); for (let i = 0; i < k; i++) { cnt.set(ps[i], min); left -= min; } } // too few troops: the most important places first
+  if (left > 0) { // the rest in proportion to importance (largest remainder)
+    const tw = ps.reduce((t, p) => t + w.get(p), 0), share = ps.map(p => [p, left * w.get(p) / tw]); let given = 0;
+    for (const [p, x] of share) { const f = Math.floor(x); cnt.set(p, cnt.get(p) + f); given += f; }
+    share.sort((x, y) => (y[1] % 1) - (x[1] % 1)); for (let i = 0; given < left; i++, given++) cnt.set(share[i % share.length][0], cnt.get(share[i % share.length][0]) + 1);
+    left = 0;
+  }
+  const list = ps.filter(p => cnt.get(p) > 0).map(p => ({ p, n: cnt.get(p), w: w.get(p), cap: p === s.nations[o].cap, front: front.has(p), h: p === a.node ? 0 : Math.round(dj.dist[p]) }));
+  return { list, unreach: unreach.length, left, places: ps.length };
+}
+function garrisonSpread(s, a, scope, min) { // carry it out: the toughest units go to the most important places
+  if (a.navy || a.path.length || a.road) return { ok: false, msg: '部隊要先停下來' }; if (a.lend) return { ok: false, msg: '借來的部隊不能拆去駐守' };
+  const P = garrisonPlan(s, a, scope, min); if (!P.list.length) return { ok: false, msg: '沒有可以駐守的地方' };
+  const units = a.u.slice().sort((x, y) => (UT[y.t].def * y.hp / UT[y.t].hp) - (UT[x.t].def * x.hp / UT[x.t].hp));
+  let i = 0, sent = 0, fail = 0; const stay = [];
+  for (const g of P.list) {
+    const part = units.slice(i, i + g.n); i += g.n; if (!part.length) continue;
+    if (g.p === a.node) { stay.push(...part); continue; }
+    const b = newArmy(s, a.o, a.node, part); b.gar = g.p; b.g = -1;
+    const r = order(s, b, g.p); if (r && r.ok === false) { stay.push(...part); b.dead = true; fail++; } else sent++;
+  }
+  stay.push(...units.slice(i));
+  a.u = stay; a.gar = a.u.length ? a.node : -1;
+  if (!a.u.length) { a.dead = true; if (a.g >= 0) { const g = s.gens.find(q => q.id === a.g); if (g) g.a = -1; a.g = -1; } }
+  s.armies = s.armies.filter(x => !x.dead);
+  if (a.o === s.player) log(s, `${armyName(a)}分散駐守 ${sent + (stay.length ? 1 : 0)} 個地方`, false);
+  return { ok: true, sent, fail, places: P.list.length, unreach: P.unreach };
+}
 function cmdSplit(s, a) { if (a.u.length < 2 || a.path.length) return null; const half = a.u.splice(0, Math.floor(a.u.length / 2)); const b = newArmy(s, a.o, a.node, half, a.navy); return b; }
 function cmdMerge(s, a) { let c = 0; for (const b of s.armies) if (b !== a && b.o === a.o && b.node === a.node && b.navy === a.navy && !b.path.length) { mergeInto(s, a, b); c++; } s.armies = s.armies.filter(x => !x.dead); return c; }
 function cmdWing(s, w, kind, n) {
@@ -3356,7 +3524,7 @@ function cmdRebase(s, w, p) { if (s.prov[p] && airAt(s, w.o, p, w)) { w.b = p; w
 
 /* ---------------- save / load ---------------- */
 function save(s) {
-  const o = {}; for (const k in s) if (!['map', 'sup', 'battle', 'cover', 'toasts', '_bs', '_wo', '_pow', '_bi', '_nc', '_nb', '_quiet', '_lone'].includes(k)) o[k] = s[k];
+  const o = {}; for (const k in s) if (!['map', 'sup', 'battle', 'cover', 'toasts', '_bs', '_wo', '_pow', '_bi', '_nc', '_nb', '_quiet', '_lone', '_lead2'].includes(k)) o[k] = s[k];
   return JSON.stringify(o);
 }
 function load(str) {
@@ -3382,7 +3550,7 @@ return { W, H, DAY, YEAR, year, END_DAY, ekey, qMax, moveCap, moveCapCheck, canc
   genMap, newGame, step, order, etaHours, dijkstra, pathTo, segHours, canStep,
   declareWar, makePeace, proposePeace, proposeAlly, resolveCapit, queueBuild, cancelBuild, buildCheck,
   cmdSplit, cmdMerge, cmdWing, cmdRebase, cmdEvade, save, load,
-  demolish, SPY, SPY_MAX, INTEL_DAYS, CI_COST, CI_UPK, ciLevel, hasIntel, intelUntil, spyOps, spyOdds, spyCheck, sendSpy, buyCI, dropCI, tradeLand, landName, landValue, tradeCheck, tradeOdds, LEND_DAYS, lendArmies, armyVal, lendVal, leaseOf, proposeTrade, PEACE_WAIT, LONE_BONUS, loneMode, isLone, DEF_BASE, PLAIN_DEF_BASE, DEF_CAP, P_ATK, batchDip, neighborsOf, TREATY, TREATY_DAYS, treatyUntil, hasPass, proposeTreaty, cancelTreaty, blkOwner, blkOwners, blkOf, facOwner, hostileNear, takeBlock, officeCheck, officeTake, onOwnRoad, BLK_TAKE_H, OFF_TAKE_H, convHas, bridgesOf, bridgeOut, BLOWN_DAYS, BLOWN_H, PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, winShare, holdDays, IND_SHARE, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
+  demolish, SPY, SPY_MAX, INTEL_DAYS, CI_COST, CI_UPK, ciLevel, hasIntel, intelUntil, spyOps, spyOdds, spyCheck, sendSpy, buyCI, dropCI, tradeLand, landName, landValue, tradeCheck, tradeOdds, LEND_DAYS, lendArmies, armyVal, lendVal, leaseOf, proposeTrade, proposeAlliance, garrisonPlan, garrisonSpread, PEACE_WAIT, LONE_BONUS, loneMode, isLone, DEF_BASE, PLAIN_DEF_BASE, DEF_CAP, P_ATK, batchDip, neighborsOf, TREATY, TREATY_DAYS, treatyUntil, hasPass, proposeTreaty, cancelTreaty, blkOwner, blkOwners, blkOf, facOwner, hostileNear, takeBlock, officeCheck, officeTake, onOwnRoad, BLK_TAKE_H, OFF_TAKE_H, convHas, bridgesOf, bridgeOut, BLOWN_DAYS, BLOWN_H, PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, winShare, holdDays, IND_SHARE, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
   personName, isBorder, isBorderBlk, setRally, rallyOf, rallySeg, borderSeg, carriers, portWings, airAt, CV_WINGS, rel, atWar, friendly, warsOf, alive, day, provsOf, armyStr, power, vpOf, totalVP, garrison, airSup, dst, log, rnd };
 })();
 if (typeof module !== 'undefined') module.exports = ENG;
@@ -3833,7 +4001,7 @@ const CLIP = (() => {
 
 </script>
 <script>
-const GAME_VER = {"v": "1.60", "date": "2026/12/31", "notes": ["同盟分頁新增「所有同盟」：列出每個同盟的成員和人口占比，以及哪些國家沒有同盟，按「全部列出」就跳到外交分頁", "外交國家列表新增「無同盟」篩選和「依同盟」排序（同一個同盟的國家排在一起）", "臺北市里內戰等國家很多的模式：沒有同盟的國家攻擊力、防守力各 +15%（砲擊也算）", "國家分頁、同盟分頁新增「攻防加成一覽」：列出所有讓攻擊、防守變強或變弱的條件"]};
+const GAME_VER = {"v": "1.61", "date": "2026/12/31", "notes": ["電腦變聰明（所有模式、所有難度）：兵力不夠時會集合幾支部隊從不同方向一起進攻；攻要塞時砲兵留在旁邊支援；明顯打不贏的進攻會撤退保住部隊；首都被敵軍逼近時調兵回防", "電腦會依威脅程度在前線蓋要塞、敵軍集結時封路；快破產時裁掉最不划算的部隊；被打時加快生產，並針對敵人配兵（防空、砲兵）", "電腦外交：一次只打一場仗，兩面作戰時先跟打得最差的那邊議和；開戰前先跟其他強鄰簽互不侵犯；找有共同敵人的國家結盟，也會邀請你結盟", "誰太強（包括你）其他國家就會聯手圍攻：彼此議和、拒絕跟領先者簽約、一起對它宣戰", "電腦對你一視同仁：拿掉簡單、普通難度「開局前幾十天不打你」等照顧；難度仍保留你的攻擊加成和開局資源", "新增「分散駐守」：選一支部隊，可選全部／前線／後方、每地最少幾個，其餘依首都、人口、前線、建築多寡分配，防禦力強的兵先派到最重要的地方", "修正電腦結盟時偶爾會讓遊戲卡住的錯誤"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2'; let K = 9; // canvas pixels per map cell (the 臺北市 map uses fewer)
@@ -4702,7 +4870,7 @@ function paneSel() {
     <p class="sub" style="margin-top:6px">戰力 ${Math.round(E.armyStr(a))}${E.hasScout(a) ? (S.map.rs ? ' · 有偵查兵：視野更遠' : ' · 有偵查兵：視野更遠、能攔截避戰的敵軍') : ''}${E.isHeli(a) ? ' · 全直升機：可直接飛越海面' : ''}${E.isEvasive(a) ? ' · <b style="color:var(--ink)">迴避部隊</b>：可以隨時脫離戰鬥，設成避戰時敵軍逼近會自動撤走，偵查兵也攔不住' : ''}${E.riverFleet(a) ? ' · 可沿河開進內陸' : ''}</p>
     ${own && !a.navy ? `<div class="ev"><span class="sub" style="margin:0">路上遇敵</span><div class="seg sm"><button data-act="ev" data-t="0" class="${a.ev ? '' : 'on'}">迎戰</button><button data-act="ev" data-t="1" class="${a.ev ? 'on' : ''}">避戰</button></div></div><p class="hint" style="font-size:12.5px;margin-top:0">${S.map.rs ? (a.ev ? '避戰：照命令一路走到底，經過敵軍也不停下來。' : '迎戰：照命令一路前進，只有走進敵軍所在的街區才會停下來開打；從敵軍旁邊的街區經過會邊走邊打，不會停。') : a.ev ? '避戰：在路上遇到敵軍會擦身而過；但對方帶著偵查兵就會被攔下來打。' : '迎戰：在路上遇到敵軍就開打（對方設避戰而且你沒有偵查兵時，會擦身而過）。'}</p>` : ''}
 
-    ${own ? `<div class="btns"><button class="btn pri" data-act="move" ${a.road ? 'disabled' : ''}>移動</button><button class="btn" data-act="split" ${a.u.length < 2 || a.path.length ? 'disabled' : ''}>拆成兩支</button><button class="btn" data-act="merge" ${others ? '' : 'disabled'}>合併同地部隊${others ? '（' + others + '）' : ''}</button><button class="btn ${a.road ? 'red' : ''}" data-act="stop" ${a.path.length ? '' : 'disabled'}>${a.road ? '撤退' : '停止'}</button></div>
+    ${own ? `<div class="btns"><button class="btn pri" data-act="move" ${a.road ? 'disabled' : ''}>移動</button><button class="btn" data-act="split" ${a.u.length < 2 || a.path.length ? 'disabled' : ''}>拆成兩支</button>${a.navy ? '' : `<button class="btn" data-act="garr" ${a.path.length || a.road || a.lend ? 'disabled' : ''}>分散駐守</button>`}<button class="btn" data-act="merge" ${others ? '' : 'disabled'}>合併同地部隊${others ? '（' + others + '）' : ''}</button><button class="btn ${a.road ? 'red' : ''}" data-act="stop" ${a.path.length ? '' : 'disabled'}>${a.road ? '撤退' : '停止'}</button></div>
     <p class="hint" style="font-size:12.5px">${a.navy ? '艦隊可在海上移動並停靠友方港口；戰艦、炮艦能砲擊相鄰沿岸的戰鬥，航母提供附近的制空權並空襲陸地戰場。全由炮艦和驅逐艦組成的艦隊可以沿著河開進內陸（地圖上的藍色河流，山區河段除外）。' : '陸軍可以從自己的海岸下海渡海：在港口上下船各 10 小時；沒有港口的海岸要準備比較久（下海 30 小時、登陸 24 小時，海灘 20／14 小時），陸戰隊任何海岸都只要 4～6 小時。抵達敵方省份會自動進攻。單次移動最長 10 分鐘（1× 速度）。'}</p>` : `<p class="hint">${E.atWar(S, S.player, a.o) ? '敵軍' : '他國部隊'}</p>`}
     ${E.genOf(S, a) ? genCard(E.genOf(S, a), own, true) : own ? `<div class="gempty"><span>沒有將軍指揮</span><button class="btn" data-act="gpick">指派將軍</button></div>` : ''}`;
   }
@@ -5122,6 +5290,7 @@ $('pane').onclick = e => {
   const a = sel && sel.kind === 'army' ? S.armies.find(x => x.id === sel.id) : null;
   if (act === 'move' && a) { setMode({ type: 'move', id: a.id }, '點地圖上的目的地（橘色是要移動的部隊）'); const [ax, ay] = armyPos(a), r = viewR(), px = ox + ax * z, py = oy + ay * z; if (px < r.x0 + 30 || px > r.x1 - 30 || py < r.y0 + 30 || py > r.y1 - 30) centerOn(a.node, Math.max(z, 6)); }
   else if (act === 'split' && a) { const nb = E.cmdSplit(S, a); if (nb) toast('已拆成兩支部隊'); }
+  else if (act === 'garr' && a) { garrisonAsk(a); return; }
   else if (act === 'merge' && a) { const c = E.cmdMerge(S, a); toast(`合併了 ${c} 支部隊`); }
   else if (act === 'stop' && a) { const wasRoad = a.road; E.cmdStop(S, a); if (wasRoad) toast(`${E.armyName(a)}撤退回 ${nodeName(a.path[0])}`); }
   else if (act === 'pick') select({ kind: 'army', id });
@@ -5278,6 +5447,27 @@ function negModal(id) {
 function justifiedTxt(id) { return (E.hasNap(S, S.player, id) ? `<b class="badc">你們簽有互不侵犯條約（到第 ${E.napUntil(S, S.player, id)} 天），宣戰會撕毀條約：穩定度再 −10、戰爭支持 −5。</b><br>` : '') + (E.betrays(S, S.player, id) ? `<b class="badc">你退出${E.PARTIES[me().exParty].name}後攻擊原本同黨的國家，算無正當理由宣戰，穩定度 −8。</b>` : '穩定度 −2。'); }
 
 /* ---------- modals ---------- */
+let garSc = 'all', garMin = 1;
+function garrisonAsk(a) { // quick garrisons: spread this army over our provinces, more troops where it matters
+  const render = () => {
+    const P = E.garrisonPlan(S, a, garSc, garMin), cnt = sc => E.garrisonPlan(S, a, sc, 0).places;
+    const rows = P.list.slice(0, 12).map(g => `<div class="row"><div class="gr"><b>${esc(nodeName(g.p))}</b>${g.cap ? ' <span class="chip good">首都</span>' : ''}${g.front ? ' <span class="chip bad">前線</span>' : ''}<small>${g.h ? `約 ${g.h} 小時走到` : '就在這裡'}</small></div><span class="num">${g.n} 個</span></div>`).join('');
+    showModal(`<div class="mbox"><h2>分散駐守</h2><p class="sub">把${E.armyName ? E.armyName(a) : '這支部隊'}的 ${a.u.length} 個單位拆開，派到各地當守軍：每地先放「最少」的數量，剩下的依重要程度多分（首都最多，其次是人口多、在前線、有工廠港口機場等建築的地方）。防禦力強的單位會先派到最重要的地方。</p>
+      <div class="sec">範圍</div><div class="chips">${[['all', '全部'], ['front', '前線'], ['rear', '後方']].map(([k, t]) => `<button class="chip tog ${k === garSc ? 'on' : ''}" data-m="sc:${k}">${t} ${cnt(k)} 地</button>`).join('')}</div>
+      <div class="sec">每地最少</div><div class="chips">${[0, 1, 2, 3, 4, 5].map(n => `<button class="chip tog ${n === garMin ? 'on' : ''}" data-m="mn:${n}">${n} 個</button>`).join('')}</div>
+      <div class="sec">分配結果（${P.list.length} 地）</div>${rows || '<p class="hint">這個範圍沒有可以駐守的地方。</p>'}${P.list.length > 12 ? `<p class="hint">還有 ${P.list.length - 12} 地。</p>` : ''}
+      ${P.places > P.list.length ? `<p class="hint">兵不夠分：只派到最重要的 ${P.list.length} 地（共 ${P.places} 地）。</p>` : ''}${P.unreach ? `<p class="hint">另有 ${P.unreach} 地這支部隊走不到，不會派。</p>` : ''}
+      <div class="btns"><button class="btn pri" data-m="go" ${P.list.length ? '' : 'disabled'}>派駐</button><button class="btn" data-m="no">取消</button></div></div>`, k => {
+      if (k.startsWith('sc:')) { garSc = k.slice(3); render(); return; }
+      if (k.startsWith('mn:')) { garMin = +k.slice(3); render(); return; }
+      closeModal(); if (k !== 'go') return;
+      const r = E.garrisonSpread(S, a, garSc, garMin);
+      toast(r.ok ? `已派出 ${r.sent} 支守軍${r.fail ? `，${r.fail} 地走不到，留在原地` : ''}` : r.msg);
+      if (!S.armies.includes(a)) sel = null; renderPane(true); renderHud();
+    });
+  };
+  render();
+}
 function showModal(html, onClick) { const m = $('modal'); m.innerHTML = html; m.hidden = false; modalOpen = true; m.onclick = e => { const b = e.target.closest('[data-m]'); if (b) onClick(b.dataset.m, b); }; }
 function closeModal() { $('modal').hidden = true; $('modal').innerHTML = ''; modalOpen = false; }
 function confirmBox(title, body, okTxt, ok) { showModal(`<div class="mbox"><h2>${title}</h2><p>${body}</p><div class="btns"><button class="btn red" data-m="ok">${okTxt}</button><button class="btn" data-m="no">取消</button></div></div>`, k => { closeModal(); if (k === 'ok') ok(); renderHud(); }); }
@@ -5291,6 +5481,10 @@ function handlePending() {
   } else if (ev.type === 'nap') {
     const n = S.nations[ev.from]; if (!n.alive || E.atWar(S, S.player, ev.from) || E.hasNap(S, S.player, ev.from) || E.friendly(S, S.player, ev.from)) { S.pending.shift(); return; }
     showModal(`<div class="mbox"><h2>${esc(n.name)} 提議互不侵犯</h2><p>簽約後 ${E.NAP_DAYS} 天內雙方不能互相宣戰（你可以撕毀，但穩定度 −10），彼此的同黨也不會因為求援而互打。不能借道，也不算違反黨規。</p><div class="btns"><button class="btn pri" data-m="y">簽約</button><button class="btn" data-m="n">婉拒</button></div></div>`, k => { S.pending.shift(); if (k === 'y') E.signNap(S, S.player, ev.from); closeModal(); renderPane(true); });
+  } else if (ev.type === 'ally') {
+    const n = S.nations[ev.from], P = me(); if (!n.alive || E.atWar(S, S.player, ev.from) || E.friendly(S, S.player, ev.from) || n.master >= 0 || P.master >= 0 || (P.league >= 0 && n.league >= 0)) { S.pending.shift(); return; }
+    const into = n.league >= 0 ? n.league : P.league, mem = E.alive(S).filter(o => into >= 0 && o.league === into).map(o => esc(o.name));
+    showModal(`<div class="mbox"><h2>${esc(n.name)} 邀請你結盟</h2><p>${into >= 0 ? `加入「${esc(S.leagues[into].name)}」（${mem.join('、')}）。` : '雙方一起成立新的同盟。'}同盟成員之間可以通過領土、被攻擊時互相求援，也不能互相宣戰；勝利以整個同盟的人口計算。${E.loneMode(S) && E.isLone(S, S.player) ? `<br><b class="badc">注意：</b>結盟後就沒有「無同盟」的攻防 +${Math.round(E.LONE_BONUS * 100)}%。` : ''}</p><div class="btns"><button class="btn pri" data-m="y">結盟</button><button class="btn" data-m="n">婉拒</button></div></div>`, k => { S.pending.shift(); if (k === 'y') { const r = E.proposeAlliance(S, ev.from, S.player, true, true); toast(r.ok ? `已和 ${n.name} 結盟` : r.msg || '沒辦法結盟'); } closeModal(); renderPane(true); renderHud(); });
   } else if (ev.type === 'capit') {
     const n = S.nations[ev.loser];
     showModal(`<div class="mbox"><h2>${esc(n.name)} 向你投降</h2><p>選擇如何處置這個國家：</p><div class="grid"><button class="card" data-m="annex"><b>吞併</b><small>它剩下的省份全部歸你，但都是佔領區，要慢慢同化，叛亂風險較高。</small></button><button class="card" data-m="puppet"><b>扶植傀儡</b><small>保留這個國家，它會跟你同盟、參與你的戰爭，並上繳 20% 金錢收入。</small></button></div></div>`, k => { S.pending.shift(); E.resolveCapit(S, ev.loser, ev.winner, k === 'annex'); closeModal(); renderPane(true); });
