@@ -1227,11 +1227,24 @@ function isBorderBlk(s, n, q) { const R = s.map.rs; if (!R || !R.blocks || !(q >
 function setRally(s, n, p, q) { const N = s.nations[n], R = s.map.rs; if (p < 0 && !(q >= 0)) { N.rally = -1; N.rallyB = -1; return null; }
   if (R && R.blocks) { if (!(q >= 0)) return '要選一個街區'; if (!isBorderBlk(s, n, q)) return '出兵點只能設在我方手上、旁邊有別人街區的街區'; N.rallyB = q; N.rally = R.blocks[q].k; return null; }
   if (!isBorder(s, n, p)) return '出兵點只能設在我方領土的邊界上（旁邊要有別人的地）'; N.rally = p; return null; }
-function rallyOf(s, n) { const N = s.nations[n], p = N.rally ?? -1, R = s.map.rs; if (p < 0) return -1;
-  if (R && R.blocks) { let q = N.rallyB ?? -1; if (q < 0) { const j = borderSeg(s, n, p); q = j >= 0 ? R.blk[j] : -1; N.rallyB = q; } // an older save: the 里's border block
-    if (!isBorderBlk(s, n, q)) { N.rally = -1; N.rallyB = -1; if (n === s.player) log(s, `出兵點「${q >= 0 ? R.blocks[q].nm : '?'}」街區已經失守或不在邊界上了，新兵改回在生產的地方出現`, true); return -1; }
-    if (R.blocks[q].k !== p) N.rally = R.blocks[q].k; return N.rally; }
-  if (!isBorder(s, n, p)) { N.rally = -1; if (n === s.player) log(s, `出兵點${s.map.nodes[p].name}已經失守或不在邊界上了，新兵改回在生產的地方出現`, true); return -1; } return p; }
+function rallyOf(s, n) { // the 出兵點 stays while it is ours, even after the front has moved on; if it falls, it moves to our nearest spot
+  const N = s.nations[n], p = N.rally ?? -1, R = s.map.rs, M = s.map; if (p < 0) return -1;
+  const tell = t => { if (n === s.player) log(s, t, true); };
+  if (R && R.blocks) {
+    let q = N.rallyB ?? -1; if (!(q >= 0 && q < R.blocks.length)) { const j = borderSeg(s, n, p); q = j >= 0 ? R.blk[j] : -1; N.rallyB = q; } // an older save or a rebuilt street map: the 里's border block
+    if (q >= 0 && blkOwner(s, q) === n) { if (R.blocks[q].k !== p) N.rally = R.blocks[q].k; return N.rally; }
+    const seen = new Set([q]), Q = q >= 0 ? [q] : []; let nq = -1; // nearest block of ours, block by block
+    while (Q.length && nq < 0 && seen.size < 4000) { const b = Q.shift(); for (const c of R.bnb[b]) if (!seen.has(c)) { seen.add(c); if (blkOwner(s, c) === n) { nq = c; break; } Q.push(c); } }
+    if (nq < 0) for (let c = 0; c < R.blocks.length && nq < 0; c++) if (blkOwner(s, c) === n && R.blocks[c].k === p) nq = c;
+    if (nq >= 0) { N.rallyB = nq; N.rally = R.blocks[nq].k; tell(`出兵點「${q >= 0 ? R.blocks[q].nm : '?'}」街區失守，改到最近的「${R.blocks[nq].nm}」街區`); return N.rally; }
+    N.rally = -1; N.rallyB = -1; tell('出兵點附近已經沒有我方街區，新兵改回在生產的地方出現'); return -1;
+  }
+  if (s.prov[p] && s.prov[p].o === n) return p;
+  const seen = new Set([p]), Q = [p]; let np = -1;
+  while (Q.length && np < 0) { const v = Q.shift(); for (const j of M.nodes[v].adj) if (j < M.P && !seen.has(j)) { seen.add(j); if (s.prov[j].o === n) { np = j; break; } Q.push(j); } }
+  if (np >= 0) { N.rally = np; tell(`出兵點${M.nodes[p].name}失守，改到最近的${M.nodes[np].name}`); return np; }
+  N.rally = -1; tell(`出兵點${M.nodes[p].name}已經失守，新兵改回在生產的地方出現`); return -1;
+}
 function rallySeg(s, n) { // the street of the 出兵點 block that touches the most foreign streets, enemies counting most
   const R = s.map.rs, N = s.nations[n], q = N.rallyB ?? -1; if (!R || !R.blocks || q < 0) return -1; const B = R.blocks[q]; let best = B.segs[0], bs = -1;
   for (const i of B.segs) { if (s.sego[i] !== n) continue; let sc = 0; for (const j of R.nb[i]) { const o = s.sego[j]; if (o !== n && o >= 0) sc += atWar(s, n, o) ? 3 : 1; } if (sc > bs) { bs = sc; best = i; } } return best; }
@@ -3534,7 +3547,8 @@ function load(str) {
     for (const a of s.armies) { if (a.node >= P && a.node < P + 3) a.node = P + to[a.node - P]; if (a.navy) { a.path = []; a.st = 0; a.sd = 0; a.road = 0; } } for (const w of s.wings) w.m = null; s.rv = 2; }
   if (s.map.rs) { const R = s.map.rs, sig = R.segs.length * 8 + R.vx.length; // the street map was rebuilt since this save: put armies back on their 里's streets
     if (!s.sego || s.sego.length !== R.segs.length || (s.rsig && s.rsig !== sig)) { s.sego = R.segs.map(sg => sg.k >= 0 ? s.prov[sg.k].o : -1); s.sblk = {}; s.bars = [];
-      for (const a of s.armies) if (!a.navy) { a.seg = R.hub[a.node]; stopRoad(a); } }
+      for (const a of s.armies) if (!a.navy) { a.seg = R.hub[a.node]; stopRoad(a); }
+      for (const X of s.nations) if (X.rallyB !== undefined) X.rallyB = -1; }
     s.rsig = sig; }
   for (const n of s.nations) { if (n.party === undefined) { n.party = -1; n.league = -1; n.trust = 0; n.left = {}; } }
   if (noLeague(s)) for (const n of s.nations) n.league = -1; // 生活圈對戰 dropped alliances: old saves break theirs up
@@ -4001,7 +4015,7 @@ const CLIP = (() => {
 
 </script>
 <script>
-const GAME_VER = {"v": "1.61", "date": "2026/12/31", "notes": ["電腦變聰明（所有模式、所有難度）：兵力不夠時會集合幾支部隊從不同方向一起進攻；攻要塞時砲兵留在旁邊支援；明顯打不贏的進攻會撤退保住部隊；首都被敵軍逼近時調兵回防", "電腦會依威脅程度在前線蓋要塞、敵軍集結時封路；快破產時裁掉最不划算的部隊；被打時加快生產，並針對敵人配兵（防空、砲兵）", "電腦外交：一次只打一場仗，兩面作戰時先跟打得最差的那邊議和；開戰前先跟其他強鄰簽互不侵犯；找有共同敵人的國家結盟，也會邀請你結盟", "誰太強（包括你）其他國家就會聯手圍攻：彼此議和、拒絕跟領先者簽約、一起對它宣戰", "電腦對你一視同仁：拿掉簡單、普通難度「開局前幾十天不打你」等照顧；難度仍保留你的攻擊加成和開局資源", "新增「分散駐守」：選一支部隊，可選全部／前線／後方、每地最少幾個，其餘依首都、人口、前線、建築多寡分配，防禦力強的兵先派到最重要的地方", "修正電腦結盟時偶爾會讓遊戲卡住的錯誤"]};
+const GAME_VER = {"v": "1.62", "date": "2026/12/31", "notes": ["修正出兵點會自己消失：以前前線一往前推，出兵點不在邊界上就被取消；現在只要還是我方的地方就會保留", "出兵點被敵人攻下時，會自動改到最近的我方街區（或最近的我方領土），並通知你，不會直接不見", "道路重建前的舊存檔讀進來時，出兵點會重新對應到原本那個里的街區"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2'; let K = 9; // canvas pixels per map cell (the 臺北市 map uses fewer)
@@ -4934,9 +4948,9 @@ function barPane(a, own) { // 拒馬 controls for an army standing on a street
 }
 function rallyName() { const N = me(), R = S.map.rs; if ((N.rally ?? -1) < 0) return ''; return R && R.blocks && (N.rallyB ?? -1) >= 0 ? `${S.map.nodes[R.blocks[N.rallyB].k].name}的「${R.blocks[N.rallyB].nm}」街區` : S.map.nodes[N.rally].name; }
 function rallyBlocks(p) { // 出兵點 on a 街區 map: the blocks of this 里 that we hold and that touch someone else's block
-  const R = S.map.rs, N = me(), cur = N.rally >= 0 ? N.rallyB ?? -1 : -1, bs = R.blocks.map((B, q) => q).filter(q => R.blocks[q].k === p && E.isBorderBlk(S, S.player, q));
+  const R = S.map.rs, N = me(), cur = N.rally >= 0 ? N.rallyB ?? -1 : -1, bs = R.blocks.map((B, q) => q).filter(q => R.blocks[q].k === p && (E.isBorderBlk(S, S.player, q) || q === cur)); // the current one stays listed even after the front moves on
   if (!bs.length && !(cur >= 0 && R.blocks[cur].k === p)) return cur >= 0 ? `<div class="sec">出兵點</div><p class="sub">目前出兵點：<b>${esc(rallyName())}</b>。</p><button class="btn" data-act="rallygo" data-id="${R.blocks[cur].k}">看出兵點</button> <button class="btn" data-act="rally" data-id="-1">取消出兵點</button>` : '';
-  return `<div class="sec">出兵點（以街區計算）</div><p class="sub">${cur >= 0 ? `目前出兵點：<b>${esc(rallyName())}</b>。` : '還沒有設出兵點：陸軍在哪裡造好就在哪裡出現。'}出兵點要設在我方手上、旁邊有別人街區的街區；各地造好的陸軍會直接出現在那個街區最靠近敵人的路上（艦隊和飛機照舊）。</p>`
+  return `<div class="sec">出兵點（以街區計算）</div><p class="sub">${cur >= 0 ? `目前出兵點：<b>${esc(rallyName())}</b>。` : '還沒有設出兵點：陸軍在哪裡造好就在哪裡出現。'}出兵點要設在我方手上、旁邊有別人街區的街區；之後前線推進了也會保留，被攻下時會自動改到最近的我方街區。各地造好的陸軍會直接出現在那個街區最靠近敵人的路上（艦隊和飛機照舊）。</p>`
     + `<div class="btns">${bs.map(q => q === cur ? `<button class="btn" data-act="rally" data-id="-1">取消「${esc(R.blocks[q].nm)}」出兵點</button>` : `<button class="btn pri" data-act="rallyb" data-id="${q}">設「${esc(R.blocks[q].nm)}」為出兵點</button>`).join('')}${cur >= 0 && R.blocks[cur].k !== p ? `<button class="btn" data-act="rallygo" data-id="${R.blocks[cur].k}">看出兵點</button>` : ''}</div>`; }
 function cityInfo(p, own) { // 松山: the real facilities of this 里, its MRT station, its road links and the roadblock
   const M = S.map, nd = M.nodes[p], P = S.prov[p]; let h = '';
