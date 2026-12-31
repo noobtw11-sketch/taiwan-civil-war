@@ -3524,6 +3524,7 @@ function step(s) {
   move(s); autoEvade(s); airPhase(s); combat(s); reinforce(s);
   if (s.t % 6 === 0) aiHourly(s);
   if (s.t % 2 === 0) threatWatch(s);
+  gatherMerge(s);
   if (s.t % DAY === 0) {
     supply(s); provinceDaily(s); economy(s); production(s); heal(s); ssDaily(s); nationDaily(s); moveCapDaily(s); spyDaily(s); lendDaily(s); aiDaily(s); syncGenerals(s);
     if (s.nap) for (const k in s.nap) if (s.nap[k] < day(s)) { const [x, y] = k.split('|').map(Number); delete s.nap[k]; if (involves(s, x, y)) log(s, `與 ${nm(s, x === s.player ? y : x)} 的互不侵犯條約到期`, true); }
@@ -3582,6 +3583,55 @@ function quickBuild(s, n, t, count, keep, dry) { // t: a unit type or 'auto'; ke
   if (dry) return { n: plan.length, by, cost, places: new Set(plan.map(x => x[0])).size, stop, days };
   let made = 0; for (const [p, u] of plan) if (queueBuild(s, n, p, 'u', u) === null) made++;
   return { n: made, by, cost, places: new Set(plan.map(x => x[0])).size, stop, days };
+}
+/* ---------------- quick muster: call armies to one or several places; they merge on arrival ---------------- */
+// opts: { hours: 0 (any) | 24 | 48 | 72, types: null | [unit types], keep: 'core' (capital, front line and assigned garrisons keep 1) | 'each' (every place with troops keeps 1) }
+function gatherPlan(s, n, pts, opts) {
+  const M = s.map, N = s.nations[n], front = new Set(frontier(s, n)), hours = opts.hours || 0, types = opts.types && opts.types.length ? new Set(opts.types) : null;
+  pts = pts.filter(p => p >= 0 && p < M.P && (s.prov[p].o === n || friendly(s, n, s.prov[p].o)));
+  if (!pts.length) return { moves: [], by: [], skipped: 0 };
+  const cand = s.armies.filter(a => a.o === n && !a.navy && !a.road && !a.lend && !(s.battle && s.battle[a.node]) && !(a.gar >= 0 && a.node === a.gar && !pts.includes(a.node)));
+  const guarded = new Set(s.armies.filter(a => a.o === n && !a.navy && a.gar >= 0 && a.node === a.gar).map(a => a.node));
+  const mustKeep = p => p < M.P && s.prov[p].o === n && (opts.keep === 'each' || p === N.cap || front.has(p) || guarded.has(p));
+  const left = new Map(); for (const a of s.armies) if (a.o === n && !a.navy) left.set(a.node, (left.get(a.node) || 0) + a.u.length); // units standing on each place now
+  const moves = [], by = pts.map(p => ({ p, armies: 0, units: 0, h: 0, here: 0 })); let skipped = 0;
+  for (const a of cand.sort((x, y) => y.u.length - x.u.length)) {
+    if (pts.includes(a.node) && !a.path.length && !(a.rp && a.rp.length)) { const b = by[pts.indexOf(a.node)]; b.here += a.u.length; continue; } // already there
+    const dj = dijkstra(s, a, a.node); let bi = -1, bh = 1e9; pts.forEach((p, i) => { const h = dj.dist[p]; if (isFinite(h) && h < bh) { bh = h; bi = i; } });
+    if (bi < 0 || (hours && bh > hours)) { skipped++; continue; }
+    let take = a.u.filter(u => !types || types.has(u.t)); if (!take.length) continue;
+    if (mustKeep(a.node) && (left.get(a.node) || 0) - take.length < 1) { // leave the toughest one behind
+      const stay = take.slice().sort((x, y) => UT[y.t].def - UT[x.t].def)[0]; take = take.filter(u => u !== stay); if (!take.length) continue; }
+    left.set(a.node, (left.get(a.node) || 0) - take.length);
+    moves.push({ a, take, to: pts[bi], h: Math.round(bh) }); const b = by[bi]; b.armies++; b.units += take.length; b.h = Math.max(b.h, Math.round(bh));
+  }
+  return { moves, by, skipped };
+}
+function gatherGo(s, n, pts, opts) {
+  const P = gatherPlan(s, n, pts, opts); let sent = 0, units = 0, fail = 0;
+  for (const m of P.moves) {
+    let a = m.a; if (m.take.length < a.u.length) { a.u = a.u.filter(u => !m.take.includes(u)); a = newArmy(s, n, a.node, m.take); if (m.a.seg >= 0) a.seg = m.a.seg; }
+    else if (a.path.length || (a.rp && a.rp.length)) { if (s.map.rs) stopRoad(a); else if (a.st === 0) a.path = []; }
+    a.gar = -1; const r = order(s, a, m.to);
+    if (r && r.ok === false) { fail++; if (a !== m.a) { m.a.u.push(...a.u); a.dead = true; } continue; }
+    a.gat = m.to; sent++; units += m.take.length;
+  }
+  for (const b of P.by) if (b.here) for (const a of s.armies) if (a.o === n && !a.navy && a.node === b.p && !a.path.length) a.gat = b.p; // those already there merge with the newcomers
+  s.armies = s.armies.filter(a => !a.dead);
+  if (n === s.player && sent) log(s, `下令 ${sent} 支部隊（${units} 個單位）集結到 ${P.by.filter(b => b.units).map(b => s.map.nodes[b.p].name).join('、')}`, false);
+  return { sent, units, fail, by: P.by, skipped: P.skipped };
+}
+function gatherMerge(s) { // armies that reached their muster point join into one
+  const at = new Map();
+  for (const a of s.armies) { if (!(a.gat >= 0) || a.navy || a.dead) continue;
+    const moving = a.path.length || (a.rp && a.rp.length) || a.road; if (moving) continue;
+    if (a.node !== a.gat) { a.gat = -1; continue; } // the order was changed or cut short
+    const k = a.o + ':' + a.node; if (!at.has(k)) at.set(k, []); at.get(k).push(a); }
+  at.forEach(L => { if (L.length < 2) { L.forEach(a => { if (!s.armies.some(b => b !== a && b.gat === a.gat && b.o === a.o && !b.dead)) a.gat = -1; }); return; }
+    const m = L.sort((x, y) => y.u.length - x.u.length)[0]; for (const b of L) if (b !== m) mergeInto(s, m, b);
+    if (!s.armies.some(b => b !== m && !b.dead && b.gat === m.gat && b.o === m.o && !L.includes(b))) m.gat = -1; // everyone is in
+    if (m.o === s.player) log(s, `${armyName(m)}在 ${s.map.nodes[m.node].name} 集結完成：${m.u.length} 個單位`, false); });
+  if (at.size) s.armies = s.armies.filter(a => !a.dead);
 }
 /* ---------------- quick garrisons: spread one army over our provinces, more troops where it matters ---------------- */
 function garrisonWeight(s, o, p, front) { // capital, population, the front line and buildings
@@ -3665,7 +3715,7 @@ return { W, H, DAY, YEAR, year, END_DAY, ekey, qMax, moveCap, moveCapCheck, canc
   genMap, newGame, step, order, etaHours, dijkstra, pathTo, segHours, canStep,
   declareWar, makePeace, proposePeace, proposeAlly, resolveCapit, queueBuild, cancelBuild, buildCheck,
   cmdSplit, cmdMerge, cmdWing, cmdRebase, cmdEvade, save, load,
-  demolish, SPY, SPY_MAX, INTEL_DAYS, CI_COST, CI_UPK, ciLevel, hasIntel, intelUntil, spyOps, spyOdds, spyCheck, sendSpy, buyCI, dropCI, tradeLand, landName, landValue, tradeCheck, tradeOdds, LEND_DAYS, lendArmies, armyVal, lendVal, leaseOf, proposeTrade, proposeAlliance, quickBuild, mixFor, rallyList, rallyAll, rallyFor, landParts, garrisonPlan, garrisonSpread, PEACE_WAIT, LONE_BONUS, loneMode, isLone, DEF_BASE, PLAIN_DEF_BASE, DEF_CAP, P_ATK, batchDip, neighborsOf, TREATY, TREATY_DAYS, treatyUntil, hasPass, proposeTreaty, cancelTreaty, blkOwner, blkOwners, blkOf, facOwner, hostileNear, takeBlock, officeCheck, officeTake, onOwnRoad, BLK_TAKE_H, OFF_TAKE_H, convHas, bridgesOf, bridgeOut, BLOWN_DAYS, BLOWN_H, PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, winShare, holdDays, IND_SHARE, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
+  demolish, SPY, SPY_MAX, INTEL_DAYS, CI_COST, CI_UPK, ciLevel, hasIntel, intelUntil, spyOps, spyOdds, spyCheck, sendSpy, buyCI, dropCI, tradeLand, landName, landValue, tradeCheck, tradeOdds, LEND_DAYS, lendArmies, armyVal, lendVal, leaseOf, proposeTrade, proposeAlliance, gatherPlan, gatherGo, quickBuild, mixFor, rallyList, rallyAll, rallyFor, landParts, garrisonPlan, garrisonSpread, PEACE_WAIT, LONE_BONUS, loneMode, isLone, DEF_BASE, PLAIN_DEF_BASE, DEF_CAP, P_ATK, batchDip, neighborsOf, TREATY, TREATY_DAYS, treatyUntil, hasPass, proposeTreaty, cancelTreaty, blkOwner, blkOwners, blkOf, facOwner, hostileNear, takeBlock, officeCheck, officeTake, onOwnRoad, BLK_TAKE_H, OFF_TAKE_H, convHas, bridgesOf, bridgeOut, BLOWN_DAYS, BLOWN_H, PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, winShare, holdDays, IND_SHARE, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
   personName, isBorder, isBorderBlk, setRally, rallyOf, rallySeg, borderSeg, carriers, portWings, airAt, CV_WINGS, rel, atWar, friendly, warsOf, alive, day, provsOf, armyStr, power, vpOf, totalVP, garrison, airSup, dst, log, rnd };
 })();
 if (typeof module !== 'undefined') module.exports = ENG;
@@ -4116,8 +4166,8 @@ const CLIP = (() => {
 
 </script>
 <script>
-const GAME_VER = {"v": "1.65", "date": "2026/12/31", "notes": ["拿掉舊的遊戲名稱：網頁標題、畫面上方的名稱都改成「臺灣內戰」"]};
-const GAME_LOG = [{"v": "1.65", "date": "2026/12/31", "notes": ["拿掉舊的遊戲名稱：網頁標題、畫面上方的名稱都改成「臺灣內戰」"]}, {"v": "1.64", "date": "2026/12/31", "notes": ["大批敵軍逼近時會警告你：紅色提示寫出是誰、約幾個單位、要打哪裡、你那裡有多少守軍，點一下就跳到那個地方；有音效時會響鼓聲，手機會震動", "還沒宣戰、也沒簽互不侵犯的國家在你邊界大量集結時，也會提醒你小心突襲", "同一處的威脅不會一直洗版：兩天內只提醒一次，除非敵軍變多一半或已經攻進來"]}, {"v": "1.63", "date": "2026/12/31", "notes": ["新增「快速建造」（國家分頁）：選一種兵或「自動配兵」、選數量，再選錢要全花還是保留 100／300 金，會自動分到各地排隊，靠前線的先排", "領土分成互不相連的幾塊時，每塊可以各設一個出兵點，各地造好的陸軍會去自己那一塊的出兵點", "對方提議和談、互不侵犯或邀請結盟時，會顯示對方的軍力（跟你比）、人口、同盟、正在跟誰打、戰爭支持度和穩定、跟你是不是鄰國與戰分", "新增「更新說明」：開始畫面和國家分頁都能看歷次版本的更新內容"]}, {"v": "1.62", "date": "2026/12/31", "notes": ["修正出兵點會自己消失：以前前線一往前推，出兵點不在邊界上就被取消；現在只要還是我方的地方就會保留", "出兵點被敵人攻下時，會自動改到最近的我方街區（或最近的我方領土），並通知你，不會直接不見", "道路重建前的舊存檔讀進來時，出兵點會重新對應到原本那個里的街區"]}, {"v": "1.61", "date": "2026/12/31", "notes": ["電腦變聰明（所有模式、所有難度）：兵力不夠時會集合幾支部隊從不同方向一起進攻；攻要塞時砲兵留在旁邊支援；明顯打不贏的進攻會撤退保住部隊；首都被敵軍逼近時調兵回防", "電腦會依威脅程度在前線蓋要塞、敵軍集結時封路；快破產時裁掉最不划算的部隊；被打時加快生產，並針對敵人配兵（防空、砲兵）", "電腦外交：一次只打一場仗，兩面作戰時先跟打得最差的那邊議和；開戰前先跟其他強鄰簽互不侵犯；找有共同敵人的國家結盟，也會邀請你結盟", "誰太強（包括你）其他國家就會聯手圍攻：彼此議和、拒絕跟領先者簽約、一起對它宣戰", "電腦對你一視同仁：拿掉簡單、普通難度「開局前幾十天不打你」等照顧；難度仍保留你的攻擊加成和開局資源", "新增「分散駐守」：選一支部隊，可選全部／前線／後方、每地最少幾個，其餘依首都、人口、前線、建築多寡分配，防禦力強的兵先派到最重要的地方", "修正電腦結盟時偶爾會讓遊戲卡住的錯誤"]}, {"v": "1.60", "date": "2026/12/31", "notes": ["同盟分頁新增「所有同盟」：列出每個同盟的成員和人口占比，以及哪些國家沒有同盟，按「全部列出」就跳到外交分頁", "外交國家列表新增「無同盟」篩選和「依同盟」排序（同一個同盟的國家排在一起）", "臺北市里內戰等國家很多的模式：沒有同盟的國家攻擊力、防守力各 +15%（砲擊也算）", "國家分頁、同盟分頁新增「攻防加成一覽」：列出所有讓攻擊、防守變強或變弱的條件"]}, {"v": "1.59", "date": "2026/12/31", "notes": ["每局時間上限從 750 天延長為 2250 天（15 年），所有模式都一樣；1× 約 15 小時、4× 約 3 小時 45 分", "進行中的存檔也直接延長，還沒到 2250 天就繼續打", "長局的回顧動畫照樣能看：時間越長，記錄的間隔會自動拉開，存檔不會變太大"]}, {"v": "1.58", "date": "2026/12/31", "notes": ["停戰談判等待期從 5 天縮短為 3 天：開戰滿 3 天就能提議停戰（直接停戰、附條件談判、一鍵向交戰國求和都一樣）"]}, {"v": "1.57", "date": "2026/12/30", "notes": ["臺北市里內戰、區內戰：會繞出臺北市界再繞回來的路補上了，例如國道3號沿著博嘉里、深坑交界的那一段，部隊現在可以一路走到木柵", "市界外的路段算在最近的里，誰占那個里就能用那段路", "舊存檔讀進來時，部隊會放回原本所在里的路上，行軍命令要重新下"]}, {"v": "1.56", "date": "2026/12/30", "notes": ["外交分頁新增「快速外交」：一鍵向所有國家提議互不侵犯、共同抵抗、開放通行，一鍵向所有交戰國求和，一鍵請全部盟友派兵或參戰；送出前會先確認，送出後列出誰同意、誰拒絕", "國家列表可以篩選鄰國、威脅（比你強又沒簽約的鄰國）、交戰中、盟友、有條約、未簽約，也能打字搜尋國名；臺北市里內戰還能打區名，例如「松山」", "國家列表可依勝利點數、軍力、鄰國優先、名稱排序；國家很多時先列 40 國，按「顯示更多」再往下看"]}, {"v": "1.55", "date": "2026/12/30", "notes": ["臺北市里內戰、區內戰的道路重做：照真實街道的走向畫，路變直，雙向分開的大馬路合成一條，不再歪扭交錯", "道路再加多（約 3 萬 2 千段，比上一版多一半），巷弄放大後更清楚", "全市道路接成一張網，不會有走不到的孤立路段"]}, {"v": "1.54", "date": "2026/12/30", "notes": ["國家很多的模式（政黨內戰、臺北市里內戰）每個地方的生產佇列從 3 項增加到 5 項", "生產佇列標題會顯示目前幾項／最多幾項"]}, {"v": "1.53", "date": "2026/12/30", "notes": ["臺北市里內戰、區內戰：地圖變細（每格約 40 公尺）、巷子多一倍；放大時街道、捷運站名都清楚不模糊，大馬路名稱更早出現；拿掉地圖上行政區和新北市的淡色大字", "臺北市區內戰：開局兵力加倍（分在邊界的里），開局金錢、鋼鐵、人力也加倍", "新增遷都：在自己的核心領土按「遷都到這裡」，5 天後完成、可以取消，期間舊首都防禦降到 80%；電腦國家的首都被逼到前線時也會遷都", "生活圈對戰取消同盟，每個生活圈各自作戰；其他模式點別國就能直接「提議結盟」", "街道地圖的出兵點改成以街區設定；部隊被別人的道路擋住時，會借道中立街道繞過去，不再卡住"]}, {"v": "1.52", "date": "2026/12/30", "notes": ["新增「臺北市里內戰」：臺北市 456 個里各自成國，依人口割據，部隊沿著真實街道行軍、攻下里辦公處所在的街區就拿下那個里", "新增「臺北市區內戰」：12 個行政區各自成國，區公所所在的里是首都", "兩個新模式都不用密碼，在開始畫面的模式列直接選；地圖由臺北市開放資料自動產生", "國家很多時的運算加速"]}, {"v": "1.51", "date": "2026/12/24", "notes": ["新增出兵點：點一塊在我方邊界上的地，按「設這裡為出兵點」，之後各地造好的陸軍會直接出現在那裡的邊界（艦隊和飛機照舊）", "出兵點失守或不再是邊界時會自動取消，新兵改回在生產的地方出現"]}, {"v": "1.50", "date": "2026/12/21", "notes": ["回顧裡的大會戰和大戰都有編號：第一次大會戰、第二次大戰⋯⋯", "大會戰、大戰進行期間，左上角持續顯示進行天數和目前最大受益者，地圖上用虛線畫出開打前的疆界方便比較；結束時公布最大受益者", "結算頁新增大戰清單，大會戰和大戰都寫出最大受益者和損失最大的一方"]}, {"v": "1.49", "date": "2026/12/20", "notes": ["談條件新增借兵：盟友之間可以借兵或把兵借出去，借來的部隊歸你指揮，期滿歸還（30～120 天），戰死不用賠", "土地可以選割讓或租借（期滿歸還），也能拿土地換借兵", "不是盟友也能談條件：割地、租地換物資，或附帶互不侵犯條款"]}, {"v": "1.48", "date": "2026/12/20", "notes": ["每場戰役都有名字：某某會戰、血戰、圍城戰、保衛戰、攻略戰、事變、大捷", "回顧會找出大會戰（同時開打的多場大戰）並放慢鏡頭逐一巡視，也會寫出邊境對峙、宣戰潮和強國之間的宣戰", "結算頁新增大會戰、邊境對峙與相持、宣戰潮；我方的戰爭改用戰爭名稱"]}, {"v": "1.47", "date": "2026/12/19", "notes": ["戰局回顧裡，我方的國家全程用金色框框圈起來，並標上「我方」"]}, {"v": "1.46", "date": "2026/12/19", "notes": ["戰局回顧不再為了片段停住：地圖一路播下去，畫面右下角輪流播電影感片段、新聞畫面、實況主直播、戰地攝影，偶爾才是報紙", "回顧影片拉長、收錄更多戰役，也加入首都失守和和談的新聞"]}, {"v": "1.45", "date": "2026/12/19", "notes": ["畫面上方顯示勝利倒數（還剩幾天、第幾天獲勝）和交戰國的戰力，點一下就打開外交分頁", "外交分頁最上面列出勝利天數，以及每個交戰國的戰力、部隊數和盟友戰力"]}, {"v": "1.44", "date": "2026/12/19", "notes": ["擁有航空母艦時，港口也能生產和停放飛機（每艘航母最多 5 隊）", "介面與平衡小修正"]}, {"v": "1.43", "date": "2026/12/19", "notes": ["戰局回顧的每場大戰輪流用實況攝影和報紙頭條（例如「某某與某某交戰」）呈現，快速版也有", "介面與平衡小修正"]}, {"v": "1.42", "date": "2026/12/19", "notes": ["戰局回顧變成新聞轉播：實況組攝影機畫面、空拍鏡頭、底部新聞跑馬燈", "宣戰與投降改以報紙頭條呈現，結局會印出號外，結算頁可以分享頭版"]}, {"v": "1.41", "date": "2026/12/18", "notes": ["戰局回顧加入「宣戰」片段：我方向誰宣戰、誰向我方宣戰", "回顧會找出本局的轉捩點，並在結算頁標出我方的每一場戰爭與結果"]}, {"v": "1.40", "date": "2026/12/18", "notes": ["勝負更有臨場感：砲擊與爆炸特效、四種口吻輪流解說、模擬情境特寫、音效（右側「音效」可關）", "戰局回顧可選快速版或完整版"]}, {"v": "1.39", "date": "2026/12/18", "notes": ["將領與首領改用一般的臺灣人名（舊存檔載入時也會自動改名）"]}, {"v": "1.38", "date": "2026/12/18", "notes": ["修正砲兵的幾個問題：行軍中開砲、戰鬥結束還在砲擊、艦隊在交戰中仍砲擊岸上", "砲兵大師的加成也用在遠程砲擊"]}, {"v": "1.37", "date": "2026/12/18", "notes": ["戰局回顧動畫改版：開場標題、勢力名稱、領土漸變、勢力消長圖", "修正沒在打仗的砲兵也會砲擊的問題"]}, {"v": "1.36", "date": "2026/12/18", "notes": ["介面與平衡小修正"]}, {"v": "1.35", "date": "2026/12/17", "notes": ["新增間諜：打探情報、破壞、竊取、煽動與策反", "可以加強反間，電腦也會派間諜"]}, {"v": "1.34", "date": "2026/12/17", "notes": ["新增同盟談條件（物資換地、物資互換）", "新增共同抵抗條約、開放通行條約", "介面與平衡小修正"]}, {"v": "1.33", "date": "2026/12/16", "notes": ["介面與平衡小修正"]}, {"v": "1.32", "date": "2026/12/16", "notes": ["介面與平衡小修正"]}, {"v": "1.31", "date": "2026/12/16", "notes": ["介面與平衡小修正"]}, {"v": "1.30", "date": "2026/12/16", "notes": ["介面與平衡小修正"]}, {"v": "1.29", "date": "2026/12/16", "notes": ["介面與平衡小修正"]}, {"v": "1.28", "date": "2026/12/15", "notes": ["將領兵變：每局最多 2 次、每次最多 5 支部隊與 3 個省份，超過立即平定", "地方抗爭減少 97%，自救會同時最多 4 個", "點別國省份可直接宣戰、看兵力估算；交戰國紅框標示"]}, {"v": "1.27", "date": "2026/12/15", "notes": ["無黨籍新勝利條件：控制 35% 並維持 30 天", "兩大黨平衡調整", "縣市對戰、生活圈對戰"]}, {"v": "1.26", "date": "2026/12/15", "notes": ["新模式：縣市對戰、生活圈對戰", "砲兵與炮艦遠程砲擊、飛機飛行動畫、可炸橋炸港", "取消石油、佔領駐軍 3 天即順從、基隆河與河港"]}, {"v": "1.25", "date": "2026/12/15", "notes": ["結束回顧改成電影風格：暗色地形、勢力光暈、鏡頭推進大戰", "平叛變容易", "修正長局可能卡死"]}, {"v": "1.24", "date": "2026/12/15", "notes": ["平叛變容易：收復叛軍土地直接變回核心領土", "修正長局可能卡死的問題", "三個存檔欄位"]}, {"v": "1.23", "date": "2026/12/14", "notes": ["最多 3 個存檔，開新局前會先問要開新存檔還是覆蓋", "平原守軍優勢降低", "陸軍可從任何自己的海岸下海"]}, {"v": "1.22", "date": "2026/12/14", "notes": ["平原守軍優勢降低", "陸軍可從任何自己的海岸下海（較慢）", "戰局回顧動畫"]}, {"v": "1.21", "date": "2026/12/14", "notes": ["遊戲結束後播放戰局回顧動畫", "一局延長為 750 天（約 5 小時）", "新增教學關"]}, {"v": "1.20", "date": "2026/12/13", "notes": ["一局延長為 750 天（約 5 小時）", "一黨獨大時其他黨會聯手對抗", "新增教學關"]}, {"v": "1.19", "date": "2026/12/13", "notes": ["修正無法宣戰的問題", "新增教學關（開始畫面）", "互不侵犯條約"]}, {"v": "1.18", "date": "2026/12/13", "notes": ["加入版本標誌", "App 有新版時會提示更新", "互不侵犯條約"]}];
+const GAME_VER = {"v": "1.66", "date": "2026/12/31", "notes": ["新增「快速集結」：點一個我方的地方按「集結到這裡」，或先「加入集結點」選好幾處再「開始集結」；每支部隊會去離它最近的集結點，到了自動合併成一支", "集結可以限定多遠以內（24／48／72 小時）和兵種；沒在打仗的部隊才會被叫，守著崗位的守軍不動", "留守：首都、前線、有指派守軍的地方各至少留 1 個；也可以改成每個有兵的地方都留 1 個"]};
+const GAME_LOG = [{"v": "1.66", "date": "2026/12/31", "notes": ["新增「快速集結」：點一個我方的地方按「集結到這裡」，或先「加入集結點」選好幾處再「開始集結」；每支部隊會去離它最近的集結點，到了自動合併成一支", "集結可以限定多遠以內（24／48／72 小時）和兵種；沒在打仗的部隊才會被叫，守著崗位的守軍不動", "留守：首都、前線、有指派守軍的地方各至少留 1 個；也可以改成每個有兵的地方都留 1 個"]}, {"v": "1.65", "date": "2026/12/31", "notes": ["拿掉舊的遊戲名稱：網頁標題、畫面上方的名稱都改成「臺灣內戰」"]}, {"v": "1.64", "date": "2026/12/31", "notes": ["大批敵軍逼近時會警告你：紅色提示寫出是誰、約幾個單位、要打哪裡、你那裡有多少守軍，點一下就跳到那個地方；有音效時會響鼓聲，手機會震動", "還沒宣戰、也沒簽互不侵犯的國家在你邊界大量集結時，也會提醒你小心突襲", "同一處的威脅不會一直洗版：兩天內只提醒一次，除非敵軍變多一半或已經攻進來"]}, {"v": "1.63", "date": "2026/12/31", "notes": ["新增「快速建造」（國家分頁）：選一種兵或「自動配兵」、選數量，再選錢要全花還是保留 100／300 金，會自動分到各地排隊，靠前線的先排", "領土分成互不相連的幾塊時，每塊可以各設一個出兵點，各地造好的陸軍會去自己那一塊的出兵點", "對方提議和談、互不侵犯或邀請結盟時，會顯示對方的軍力（跟你比）、人口、同盟、正在跟誰打、戰爭支持度和穩定、跟你是不是鄰國與戰分", "新增「更新說明」：開始畫面和國家分頁都能看歷次版本的更新內容"]}, {"v": "1.62", "date": "2026/12/31", "notes": ["修正出兵點會自己消失：以前前線一往前推，出兵點不在邊界上就被取消；現在只要還是我方的地方就會保留", "出兵點被敵人攻下時，會自動改到最近的我方街區（或最近的我方領土），並通知你，不會直接不見", "道路重建前的舊存檔讀進來時，出兵點會重新對應到原本那個里的街區"]}, {"v": "1.61", "date": "2026/12/31", "notes": ["電腦變聰明（所有模式、所有難度）：兵力不夠時會集合幾支部隊從不同方向一起進攻；攻要塞時砲兵留在旁邊支援；明顯打不贏的進攻會撤退保住部隊；首都被敵軍逼近時調兵回防", "電腦會依威脅程度在前線蓋要塞、敵軍集結時封路；快破產時裁掉最不划算的部隊；被打時加快生產，並針對敵人配兵（防空、砲兵）", "電腦外交：一次只打一場仗，兩面作戰時先跟打得最差的那邊議和；開戰前先跟其他強鄰簽互不侵犯；找有共同敵人的國家結盟，也會邀請你結盟", "誰太強（包括你）其他國家就會聯手圍攻：彼此議和、拒絕跟領先者簽約、一起對它宣戰", "電腦對你一視同仁：拿掉簡單、普通難度「開局前幾十天不打你」等照顧；難度仍保留你的攻擊加成和開局資源", "新增「分散駐守」：選一支部隊，可選全部／前線／後方、每地最少幾個，其餘依首都、人口、前線、建築多寡分配，防禦力強的兵先派到最重要的地方", "修正電腦結盟時偶爾會讓遊戲卡住的錯誤"]}, {"v": "1.60", "date": "2026/12/31", "notes": ["同盟分頁新增「所有同盟」：列出每個同盟的成員和人口占比，以及哪些國家沒有同盟，按「全部列出」就跳到外交分頁", "外交國家列表新增「無同盟」篩選和「依同盟」排序（同一個同盟的國家排在一起）", "臺北市里內戰等國家很多的模式：沒有同盟的國家攻擊力、防守力各 +15%（砲擊也算）", "國家分頁、同盟分頁新增「攻防加成一覽」：列出所有讓攻擊、防守變強或變弱的條件"]}, {"v": "1.59", "date": "2026/12/31", "notes": ["每局時間上限從 750 天延長為 2250 天（15 年），所有模式都一樣；1× 約 15 小時、4× 約 3 小時 45 分", "進行中的存檔也直接延長，還沒到 2250 天就繼續打", "長局的回顧動畫照樣能看：時間越長，記錄的間隔會自動拉開，存檔不會變太大"]}, {"v": "1.58", "date": "2026/12/31", "notes": ["停戰談判等待期從 5 天縮短為 3 天：開戰滿 3 天就能提議停戰（直接停戰、附條件談判、一鍵向交戰國求和都一樣）"]}, {"v": "1.57", "date": "2026/12/30", "notes": ["臺北市里內戰、區內戰：會繞出臺北市界再繞回來的路補上了，例如國道3號沿著博嘉里、深坑交界的那一段，部隊現在可以一路走到木柵", "市界外的路段算在最近的里，誰占那個里就能用那段路", "舊存檔讀進來時，部隊會放回原本所在里的路上，行軍命令要重新下"]}, {"v": "1.56", "date": "2026/12/30", "notes": ["外交分頁新增「快速外交」：一鍵向所有國家提議互不侵犯、共同抵抗、開放通行，一鍵向所有交戰國求和，一鍵請全部盟友派兵或參戰；送出前會先確認，送出後列出誰同意、誰拒絕", "國家列表可以篩選鄰國、威脅（比你強又沒簽約的鄰國）、交戰中、盟友、有條約、未簽約，也能打字搜尋國名；臺北市里內戰還能打區名，例如「松山」", "國家列表可依勝利點數、軍力、鄰國優先、名稱排序；國家很多時先列 40 國，按「顯示更多」再往下看"]}, {"v": "1.55", "date": "2026/12/30", "notes": ["臺北市里內戰、區內戰的道路重做：照真實街道的走向畫，路變直，雙向分開的大馬路合成一條，不再歪扭交錯", "道路再加多（約 3 萬 2 千段，比上一版多一半），巷弄放大後更清楚", "全市道路接成一張網，不會有走不到的孤立路段"]}, {"v": "1.54", "date": "2026/12/30", "notes": ["國家很多的模式（政黨內戰、臺北市里內戰）每個地方的生產佇列從 3 項增加到 5 項", "生產佇列標題會顯示目前幾項／最多幾項"]}, {"v": "1.53", "date": "2026/12/30", "notes": ["臺北市里內戰、區內戰：地圖變細（每格約 40 公尺）、巷子多一倍；放大時街道、捷運站名都清楚不模糊，大馬路名稱更早出現；拿掉地圖上行政區和新北市的淡色大字", "臺北市區內戰：開局兵力加倍（分在邊界的里），開局金錢、鋼鐵、人力也加倍", "新增遷都：在自己的核心領土按「遷都到這裡」，5 天後完成、可以取消，期間舊首都防禦降到 80%；電腦國家的首都被逼到前線時也會遷都", "生活圈對戰取消同盟，每個生活圈各自作戰；其他模式點別國就能直接「提議結盟」", "街道地圖的出兵點改成以街區設定；部隊被別人的道路擋住時，會借道中立街道繞過去，不再卡住"]}, {"v": "1.52", "date": "2026/12/30", "notes": ["新增「臺北市里內戰」：臺北市 456 個里各自成國，依人口割據，部隊沿著真實街道行軍、攻下里辦公處所在的街區就拿下那個里", "新增「臺北市區內戰」：12 個行政區各自成國，區公所所在的里是首都", "兩個新模式都不用密碼，在開始畫面的模式列直接選；地圖由臺北市開放資料自動產生", "國家很多時的運算加速"]}, {"v": "1.51", "date": "2026/12/24", "notes": ["新增出兵點：點一塊在我方邊界上的地，按「設這裡為出兵點」，之後各地造好的陸軍會直接出現在那裡的邊界（艦隊和飛機照舊）", "出兵點失守或不再是邊界時會自動取消，新兵改回在生產的地方出現"]}, {"v": "1.50", "date": "2026/12/21", "notes": ["回顧裡的大會戰和大戰都有編號：第一次大會戰、第二次大戰⋯⋯", "大會戰、大戰進行期間，左上角持續顯示進行天數和目前最大受益者，地圖上用虛線畫出開打前的疆界方便比較；結束時公布最大受益者", "結算頁新增大戰清單，大會戰和大戰都寫出最大受益者和損失最大的一方"]}, {"v": "1.49", "date": "2026/12/20", "notes": ["談條件新增借兵：盟友之間可以借兵或把兵借出去，借來的部隊歸你指揮，期滿歸還（30～120 天），戰死不用賠", "土地可以選割讓或租借（期滿歸還），也能拿土地換借兵", "不是盟友也能談條件：割地、租地換物資，或附帶互不侵犯條款"]}, {"v": "1.48", "date": "2026/12/20", "notes": ["每場戰役都有名字：某某會戰、血戰、圍城戰、保衛戰、攻略戰、事變、大捷", "回顧會找出大會戰（同時開打的多場大戰）並放慢鏡頭逐一巡視，也會寫出邊境對峙、宣戰潮和強國之間的宣戰", "結算頁新增大會戰、邊境對峙與相持、宣戰潮；我方的戰爭改用戰爭名稱"]}, {"v": "1.47", "date": "2026/12/19", "notes": ["戰局回顧裡，我方的國家全程用金色框框圈起來，並標上「我方」"]}, {"v": "1.46", "date": "2026/12/19", "notes": ["戰局回顧不再為了片段停住：地圖一路播下去，畫面右下角輪流播電影感片段、新聞畫面、實況主直播、戰地攝影，偶爾才是報紙", "回顧影片拉長、收錄更多戰役，也加入首都失守和和談的新聞"]}, {"v": "1.45", "date": "2026/12/19", "notes": ["畫面上方顯示勝利倒數（還剩幾天、第幾天獲勝）和交戰國的戰力，點一下就打開外交分頁", "外交分頁最上面列出勝利天數，以及每個交戰國的戰力、部隊數和盟友戰力"]}, {"v": "1.44", "date": "2026/12/19", "notes": ["擁有航空母艦時，港口也能生產和停放飛機（每艘航母最多 5 隊）", "介面與平衡小修正"]}, {"v": "1.43", "date": "2026/12/19", "notes": ["戰局回顧的每場大戰輪流用實況攝影和報紙頭條（例如「某某與某某交戰」）呈現，快速版也有", "介面與平衡小修正"]}, {"v": "1.42", "date": "2026/12/19", "notes": ["戰局回顧變成新聞轉播：實況組攝影機畫面、空拍鏡頭、底部新聞跑馬燈", "宣戰與投降改以報紙頭條呈現，結局會印出號外，結算頁可以分享頭版"]}, {"v": "1.41", "date": "2026/12/18", "notes": ["戰局回顧加入「宣戰」片段：我方向誰宣戰、誰向我方宣戰", "回顧會找出本局的轉捩點，並在結算頁標出我方的每一場戰爭與結果"]}, {"v": "1.40", "date": "2026/12/18", "notes": ["勝負更有臨場感：砲擊與爆炸特效、四種口吻輪流解說、模擬情境特寫、音效（右側「音效」可關）", "戰局回顧可選快速版或完整版"]}, {"v": "1.39", "date": "2026/12/18", "notes": ["將領與首領改用一般的臺灣人名（舊存檔載入時也會自動改名）"]}, {"v": "1.38", "date": "2026/12/18", "notes": ["修正砲兵的幾個問題：行軍中開砲、戰鬥結束還在砲擊、艦隊在交戰中仍砲擊岸上", "砲兵大師的加成也用在遠程砲擊"]}, {"v": "1.37", "date": "2026/12/18", "notes": ["戰局回顧動畫改版：開場標題、勢力名稱、領土漸變、勢力消長圖", "修正沒在打仗的砲兵也會砲擊的問題"]}, {"v": "1.36", "date": "2026/12/18", "notes": ["介面與平衡小修正"]}, {"v": "1.35", "date": "2026/12/17", "notes": ["新增間諜：打探情報、破壞、竊取、煽動與策反", "可以加強反間，電腦也會派間諜"]}, {"v": "1.34", "date": "2026/12/17", "notes": ["新增同盟談條件（物資換地、物資互換）", "新增共同抵抗條約、開放通行條約", "介面與平衡小修正"]}, {"v": "1.33", "date": "2026/12/16", "notes": ["介面與平衡小修正"]}, {"v": "1.32", "date": "2026/12/16", "notes": ["介面與平衡小修正"]}, {"v": "1.31", "date": "2026/12/16", "notes": ["介面與平衡小修正"]}, {"v": "1.30", "date": "2026/12/16", "notes": ["介面與平衡小修正"]}, {"v": "1.29", "date": "2026/12/16", "notes": ["介面與平衡小修正"]}, {"v": "1.28", "date": "2026/12/15", "notes": ["將領兵變：每局最多 2 次、每次最多 5 支部隊與 3 個省份，超過立即平定", "地方抗爭減少 97%，自救會同時最多 4 個", "點別國省份可直接宣戰、看兵力估算；交戰國紅框標示"]}, {"v": "1.27", "date": "2026/12/15", "notes": ["無黨籍新勝利條件：控制 35% 並維持 30 天", "兩大黨平衡調整", "縣市對戰、生活圈對戰"]}, {"v": "1.26", "date": "2026/12/15", "notes": ["新模式：縣市對戰、生活圈對戰", "砲兵與炮艦遠程砲擊、飛機飛行動畫、可炸橋炸港", "取消石油、佔領駐軍 3 天即順從、基隆河與河港"]}, {"v": "1.25", "date": "2026/12/15", "notes": ["結束回顧改成電影風格：暗色地形、勢力光暈、鏡頭推進大戰", "平叛變容易", "修正長局可能卡死"]}, {"v": "1.24", "date": "2026/12/15", "notes": ["平叛變容易：收復叛軍土地直接變回核心領土", "修正長局可能卡死的問題", "三個存檔欄位"]}, {"v": "1.23", "date": "2026/12/14", "notes": ["最多 3 個存檔，開新局前會先問要開新存檔還是覆蓋", "平原守軍優勢降低", "陸軍可從任何自己的海岸下海"]}, {"v": "1.22", "date": "2026/12/14", "notes": ["平原守軍優勢降低", "陸軍可從任何自己的海岸下海（較慢）", "戰局回顧動畫"]}, {"v": "1.21", "date": "2026/12/14", "notes": ["遊戲結束後播放戰局回顧動畫", "一局延長為 750 天（約 5 小時）", "新增教學關"]}, {"v": "1.20", "date": "2026/12/13", "notes": ["一局延長為 750 天（約 5 小時）", "一黨獨大時其他黨會聯手對抗", "新增教學關"]}, {"v": "1.19", "date": "2026/12/13", "notes": ["修正無法宣戰的問題", "新增教學關（開始畫面）", "互不侵犯條約"]}, {"v": "1.18", "date": "2026/12/13", "notes": ["加入版本標誌", "App 有新版時會提示更新", "互不侵犯條約"]}];
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2'; let K = 9; // canvas pixels per map cell (the 臺北市 map uses fewer)
@@ -4654,6 +4704,7 @@ function draw(now) {
     ctx.font = '700 14px "Noto Sans TC",sans-serif'; const lb = n.name, tw = ctx.measureText(lb).width + 16, ly = y - r0 - 16;
     rr(ctx, x - tw / 2, ly - 12, tw, 24, 12); ctx.fillStyle = '#ff9a2e'; ctx.fill(); ctx.fillStyle = '#1a1206'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lb, x, ly + 0.5);
   }
+  for (const gp of gatherPts) { const nd = S.map.nodes[gp]; if (!nd) continue; const x = sx(nd.lx), y = sy(nd.ly) - 30; ctx.save(); ctx.font = '800 11px "Noto Sans TC",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(15,14,12,.9)'; ctx.strokeText('◆ 集結點', x, y); ctx.fillStyle = '#9fd8ff'; ctx.fillText('◆ 集結點', x, y); ctx.restore(); }
   if (S.nations[S.player]) for (const re of E.rallyList(S, S.player)) { const rp = re.p; if (rp >= 0 && S.map.nodes[rp] && S.prov[rp] && S.prov[rp].o === S.player) { const R = S.map.rs, nd = S.map.nodes[rp], rj = R ? E.rallySeg(S, S.player, re.q) : -1, [fx, fy] = R ? segMid(rj >= 0 ? rj : E.borderSeg(S, S.player, rp)) : [nd.lx, nd.ly], x = sx(fx), y = sy(fy) - 26;
     ctx.save(); ctx.strokeStyle = '#1a1206'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 7, y + 14); ctx.lineTo(x - 7, y - 10); ctx.stroke(); ctx.fillStyle = '#ff9a2e'; ctx.beginPath(); ctx.moveTo(x - 6, y - 10); ctx.lineTo(x + 10, y - 5); ctx.lineTo(x - 6, y); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.font = '800 10px "Noto Sans TC",sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(15,14,12,.85)'; ctx.strokeText('出兵點', x + 2, y + 9); ctx.fillStyle = '#ffd28a'; ctx.fillText('出兵點', x + 2, y + 9); ctx.restore(); } }
@@ -5025,6 +5076,7 @@ function paneSel() {
   if (S.map.roads) h += cityInfo(p, own);
   const here = S.armies.filter(a => a.node === p && vis[p]);
   if (here.length) h += `<div class="sec">駐紮部隊</div>` + here.map(a => `<div class="row"><span class="dot" style="background:${S.nations[a.o].color}"></span><div class="gr">${esc(S.nations[a.o].name)} ${a.navy ? '艦隊' : '第 ' + a.id + ' 軍'} · ${a.u.length} 單位<small>${armyStatus(a)}</small></div><button class="btn" data-act="pick" data-id="${a.id}">選取</button></div>`).join('');
+  if (own || ally) h += gatherBox(p);
   if (own) {
     if (P.q.length) h += `<div class="sec">生產佇列（${P.q.length}／${E.qMax(S)}）</div>` + P.q.map((q, i) => { const name = q.k === 'u' ? E.UT[q.t].name : E.BLD[q.t].name; const done = 1 - q.l / Math.max(q.l, q.L); return `<div class="q"><span>${name}</span><div class="bar"><i style="width:${i === 0 ? Math.round(done * 100) : 0}%;background:#68b36f"></i></div><span class="num">${q.l} 天</span><button data-act="qx" data-i="${i}" aria-label="取消">×</button></div>`; }).join('');
     { const N0 = me(), mv = N0.mv; // 遷都
@@ -5462,6 +5514,11 @@ $('pane').onclick = e => {
   else if (act === 'vs') { uiVs = id; }
   else if (act === 'bdip') { dipBatch(b.dataset.k); return; }
   else if (act === 'cbhelp') { combatHelp(); return; }
+  else if (act === 'gahere') { gatherAsk([id]); return; }
+  else if (act === 'gago') { gatherAsk(gatherPts.slice()); return; }
+  else if (act === 'gaadd') { if (!gatherPts.includes(id)) gatherPts.push(id); toast(`已加入集結點（共 ${gatherPts.length} 個）：可以再點別的地方加入，然後按「開始集結」`); }
+  else if (act === 'gadel') { gatherPts = gatherPts.filter(q => q !== id); }
+  else if (act === 'gaclr') { gatherPts = []; }
   else if (act === 'chlog') { showChangelog(null); return; }
   else if (act === 'qbt') { qbT = b.dataset.k; }
   else if (act === 'qbn') { const k = b.dataset.k; qbN = k[0] === '=' ? +k.slice(1) : Math.max(1, Math.min(99, qbN + +k)); }
@@ -5579,6 +5636,33 @@ function negModal(id) {
 function justifiedTxt(id) { return (E.hasNap(S, S.player, id) ? `<b class="badc">你們簽有互不侵犯條約（到第 ${E.napUntil(S, S.player, id)} 天），宣戰會撕毀條約：穩定度再 −10、戰爭支持 −5。</b><br>` : '') + (E.betrays(S, S.player, id) ? `<b class="badc">你退出${E.PARTIES[me().exParty].name}後攻擊原本同黨的國家，算無正當理由宣戰，穩定度 −8。</b>` : '穩定度 −2。'); }
 
 /* ---------- modals ---------- */
+let gatherPts = [], gaH = 0, gaTypes = [], gaKeep = 'core';
+function gatherBox(p) { // 快速集結: here, or several places at once
+  if (S.tut) return ''; const on = gatherPts.includes(p), n = gatherPts.length;
+  return `<div class="sec">快速集結</div><p class="sub">${n ? `已選 ${n} 個集結點：${gatherPts.map(q => esc(nodeName(q))).join('、')}。每支部隊會去離它最近的集結點，到了自動合併成一支。` : '把各地沒在打仗的部隊叫到這裡，到了自動合併成一支；要分幾個地方集結，就先「加入集結點」再一起開始。'}</p>
+  <div class="btns">${n ? `<button class="btn pri" data-act="gago">開始集結（${n} 處）</button>${on ? `<button class="btn" data-act="gadel" data-id="${p}">移除這個集結點</button>` : `<button class="btn" data-act="gaadd" data-id="${p}">加入集結點</button>`}<button class="btn" data-act="gaclr">清除集結點</button>` : `<button class="btn pri" data-act="gahere" data-id="${p}">集結到這裡</button><button class="btn" data-act="gaadd" data-id="${p}">加入集結點（多處）</button>`}</div>`;
+}
+function gatherAsk(pts) {
+  const render = () => {
+    const opts = { hours: gaH, types: gaTypes, keep: gaKeep }, P = E.gatherPlan(S, S.player, pts, opts);
+    const have = new Set(); for (const a of S.armies) if (a.o === S.player && !a.navy) a.u.forEach(u => have.add(u.t));
+    const rows = P.by.map(b => `<div class="row"><div class="gr"><b>${esc(nodeName(b.p))}</b><small>${b.armies ? `${b.armies} 支部隊、${b.units} 個單位過來，最慢約 ${b.h} 小時到` : '沒有部隊過來'}${b.here ? `；原本就有 ${b.here} 個單位` : ''}</small></div><span class="num">${b.units + b.here} 個</span></div>`).join('');
+    showModal(`<div class="mbox"><h2>快速集結</h2><p class="sub">叫各地沒在打仗的部隊過來（守著崗位的守軍不動），到了自動合併成一支。</p>
+      <div class="sec">多遠以內</div><div class="chips">${[[0, '不限'], [24, '24 小時內'], [48, '48 小時內'], [72, '72 小時內']].map(([k, t]) => `<button class="chip tog ${gaH === k ? 'on' : ''}" data-m="h:${k}">${t}</button>`).join('')}</div>
+      <div class="sec">兵種（不選就是全部）</div><div class="chips">${Object.keys(E.UT).filter(t => have.has(t)).map(t => `<button class="chip tog ${gaTypes.includes(t) ? 'on' : ''}" data-m="t:${t}">${E.UT[t].name}</button>`).join('')}</div>
+      <div class="sec">留守</div><div class="chips"><button class="chip tog ${gaKeep === 'core' ? 'on' : ''}" data-m="k:core">首都、前線、有守軍的地方各留 1 個</button><button class="chip tog ${gaKeep === 'each' ? 'on' : ''}" data-m="k:each">每個有兵的地方都留 1 個</button></div>
+      <div class="sec">集結結果</div>${rows}${P.skipped ? `<p class="hint">另有 ${P.skipped} 支部隊太遠或走不到，不會叫。</p>` : ''}
+      <div class="btns"><button class="btn pri" data-m="go" ${P.moves.length ? '' : 'disabled'}>集結</button><button class="btn" data-m="no">取消</button></div></div>`, k => {
+      if (k.startsWith('h:')) { gaH = +k.slice(2); render(); return; }
+      if (k.startsWith('t:')) { const t = k.slice(2); gaTypes = gaTypes.includes(t) ? gaTypes.filter(x => x !== t) : [...gaTypes, t]; render(); return; }
+      if (k.startsWith('k:')) { gaKeep = k.slice(2); render(); return; }
+      closeModal(); if (k !== 'go') return;
+      const r = E.gatherGo(S, S.player, pts, { hours: gaH, types: gaTypes, keep: gaKeep }); gatherPts = [];
+      toast(r.sent ? `已叫 ${r.sent} 支部隊（${r.units} 個單位）去集結${r.fail ? `，${r.fail} 支走不到` : ''}` : '沒有部隊可以叫'); renderPane(true); renderHud();
+    });
+  };
+  render();
+}
 let qbT = 'auto', qbN = 10, qbKeep = 0;
 function quickBuildBox() { // pick a unit (or let the game mix them), how many and how much money to keep: spread over our provinces, front line first
   if (S.tut) return ''; const P = S.player, mine = E.provsOf(S, P);
@@ -5712,7 +5796,7 @@ function hookSecret() { // the blank box at the bottom of the start screen: the 
   const check = () => { if (el.value.trim().toLowerCase() !== SECRET) return; store.set(SECRET_KEY, '1'); el.value = ''; el.blur(); pickMode = 'songshan'; pickN = 0; pickP = 0; startScreen(); toast('解鎖隱藏模式：松山區里內戰'); };
   el.addEventListener('input', check); el.addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
 }
-function begin(s2, quiet) {
+function begin(s2, quiet) { gatherPts = [];
   S = s2; sel = null; mode = null; setMode(null); speed = 0; ovl = null; ovlSig = ''; segC = null; segSig = ''; roadLbl = null; K = S.map.K || 9;
   const mk = (S.mapId || 'tieji') + ':' + S.seed; pImg.clear();
   if (!base || base.__key !== mk) { buildBase(); base.__key = mk; }
