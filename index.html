@@ -21,6 +21,17 @@ html,body{margin:0;height:100%;overflow:hidden;background:#164268;color:var(--in
 button{font:inherit;color:inherit;cursor:pointer}
 .num{font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.netc{margin-left:6px;border:1px solid var(--line);background:var(--hud2);color:var(--ink);border-radius:999px;padding:1px 9px;font-size:12px;line-height:20px;flex:none}
+.netc.bad{border-color:#c0392b;color:#c0392b}
+#mpBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--hudH,92px) + 6px);z-index:40;background:rgba(30,26,20,.88);color:#fff;font-size:13px;padding:5px 12px;border-radius:999px;max-width:92vw;text-align:center;pointer-events:none}
+.mpbox{border:1px solid var(--line);background:var(--hud2);border-radius:12px;padding:10px 12px;margin:6px 0 4px}
+.mpbox>div:first-child b{display:block;font-size:15px}.mpbox small{color:var(--mute);font-size:12.5px}
+.mpbox p{margin:4px 0 8px;line-height:1.55}.mpbox .btns{margin:8px 0 0;flex-wrap:wrap}
+.mpcode{font-size:20px;letter-spacing:3px;color:var(--ink);font-family:ui-monospace,Menlo,monospace}
+.mprow{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:14px}.mprow b{flex:none}.mprow span:not(.dot){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mprow small{flex:none}
+.mpin{width:100%;font-size:26px;letter-spacing:6px;text-align:center;text-transform:uppercase;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--hud2);color:var(--ink);font-family:ui-monospace,Menlo,monospace;margin:4px 0}
+.seg.lock button{opacity:.55}
+.ncard.taken{opacity:.5}.ncard.taken::after{content:attr(data-tk);position:absolute;right:6px;top:6px;font-size:11px;background:var(--ink);color:var(--hud);border-radius:6px;padding:1px 5px}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#16201b">
@@ -71,8 +82,9 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
 #hud .r2>*,#hud .r3>*{flex:none}#hud .r3 span{color:var(--mute)}#hud .r3 b{color:var(--ink)}
 </style>
 <canvas id="map" aria-label="地圖"></canvas>
+<div id="mpBar" hidden></div>
 <header id="hud">
-  <div class="r1"><span class="flag" id="hFlag"></span><span class="nm" id="hName">臺灣內戰</span>
+  <div class="r1"><span class="flag" id="hFlag"></span><span class="nm" id="hName">臺灣內戰</span><button class="netc" id="hNet" hidden>線上</button>
     <div class="speed" id="speed"><button data-sp="0">暫停</button><button data-sp="1">1×</button><button data-sp="2">2×</button><button data-sp="4">4×</button></div></div>
   <div class="r2 num" id="hRes"></div>
   <div class="r3 num" id="hStat"></div>
@@ -443,6 +455,7 @@ function bfs(src) {
   return d;
 }
 
+const hyp = (x, y) => Math.sqrt(x * x + y * y); // the same on every browser (Math.hypot is not), so linked games stay in step
 function genMap(seed, id) { return id === 'songshan' ? genSongshan(seed) : id === 'taipei' ? genTaipei(seed) : genTaiwan(seed); }
 const TW_SC = 1.6, MAP_VER = 3;
 const PEACE_WAIT = 3; // days after a war starts before the other side will talk peace
@@ -574,7 +587,7 @@ const PARTIES = [
   { k: 'N', name: '時代力量', camp: 'green', color: '#d9a514' }];
 const CAMPS = { blue: '泛藍', green: '泛綠', white: '白營' };
 function pinPoly(poly, x, y) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1]; if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) c = !c; } return c; }
-function segD(px, py, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy; let t = L ? ((px - ax) * dx + (py - ay) * dy) / L : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; return Math.hypot(px - ax - t * dx, py - ay - t * dy); }
+function segD(px, py, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy; let t = L ? ((px - ax) * dx + (py - ay) * dy) / L : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; return hyp(px - ax - t * dx, py - ay - t * dy); }
 function lineD(px, py, pts) { let m = 1e9; for (let i = 0; i < pts.length - 1; i++) m = Math.min(m, segD(px, py, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1])); return m; }
 function assignCells(cellNode, inRegion, seeds, base, cost) {
   const dist = new Float64Array(N).fill(1e9), h = new Heap();
@@ -596,17 +609,17 @@ function genTaiwan(seed) {
     const [bx, by] = b.lon !== undefined ? pj(b.lon, b.lat) : [b.x * TW_SC, b.y * TW_SC], rx = (b.rx || b.r) * TW_SC, ry = (b.ry || b.r) * TW_SC;
     for (let y = Math.floor(by - ry - 2); y <= by + ry + 2; y++) for (let x = Math.floor(bx - rx - 2); x <= bx + rx + 2; x++) {
       if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue;
-      if (Math.hypot((x + 0.5 - bx) / rx, (y + 0.5 - by) / ry) + (fbm(n2, x / 2, y / 2, 1) - 0.5) * 0.35 < 1) land[y * W + x] = 1;
+      if (hyp((x + 0.5 - bx) / rx, (y + 0.5 - by) / ry) + (fbm(n2, x / 2, y / 2, 1) - 0.5) * 0.35 < 1) land[y * W + x] = 1;
     }
   }
   const wall = new Uint8Array(N);
-  for (const ln of TW_BOUND) { const pts = ln.map(([a, b]) => pj(a, b)); for (let j = 0; j < pts.length - 1; j++) { const [ax, ay] = pts[j], [bx, by] = pts[j + 1], n = Math.ceil(Math.hypot(bx - ax, by - ay) * 5); for (let t = 0; t <= n; t++) { const x = Math.floor(ax + (bx - ax) * t / n), y = Math.floor(ay + (by - ay) * t / n); if (x >= 0 && y >= 0 && x < W && y < H) wall[y * W + x] = 1; } } }
+  for (const ln of TW_BOUND) { const pts = ln.map(([a, b]) => pj(a, b)); for (let j = 0; j < pts.length - 1; j++) { const [ax, ay] = pts[j], [bx, by] = pts[j + 1], n = Math.ceil(hyp(bx - ax, by - ay) * 5); for (let t = 0; t <= n; t++) { const x = Math.floor(ax + (bx - ax) * t / n), y = Math.floor(ay + (by - ay) * t / n); if (x >= 0 && y >= 0 && x < W && y < H) wall[y * W + x] = 1; } } }
   const natIdx = {}; TW_NAT.forEach((r, i) => { natIdx[r[0]] = i; });
   const spec = TW_PROV.map(r => { const [px, py] = pt(r[1], r[2]); return { name: r[0], terr: r[3], o: natIdx[r[4]], fl: r[5].split(' ').filter(Boolean), px, py }; });
   const taken = new Set();
   for (const sp of spec) {
     let x = Math.floor(sp.px), y = Math.floor(sp.py), best = -1, bd = 1e9;
-    for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const i = yy * W + xx; if (!land[i] || wall[i] || taken.has(i)) continue; const d = Math.hypot(dx, dy); if (d < bd) { bd = d; best = i; } }
+    for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const i = yy * W + xx; if (!land[i] || wall[i] || taken.has(i)) continue; const d = hyp(dx, dy); if (d < bd) { bd = d; best = i; } }
     if (best >= 0) { x = best % W; y = (best / W) | 0; }
     sp.x = x; sp.y = y; taken.add(y * W + x);
   }
@@ -623,7 +636,7 @@ function genTaiwan(seed) {
   while (hp.a.length) { const [d, i] = hp.pop(); if (d > dist0[i]) continue; const kk = cellNode[i]; for (const dd of NB4) { if (!nbOk(i, dd)) continue; const k = i + dd; if (!land[k] || wall[k] || lab[k] !== lab[i]) continue; const nd = d + (1 + 0.5 * fbm(n3, (k % W) / 5, ((k / W) | 0) / 5, 2)) * wt[kk]; if (nd < dist0[k]) { dist0[k] = nd; cellNode[k] = kk; hp.push(nd, k); } } }
   // sea zones
   const seaCells = []; for (let i = 0; i < N; i++) if (!land[i]) seaCells.push(i);
-  const seaSeeds = []; for (let t = 0; t < 40000 && seaSeeds.length < 30; t++) { const i = seaCells[Math.floor(rng() * seaCells.length)], x = i % W, y = (i / W) | 0; if (seaSeeds.every(sd => Math.hypot(sd.x - x, sd.y - y) >= 18 * TW_SC)) seaSeeds.push({ x, y }); }
+  const seaSeeds = []; for (let t = 0; t < 40000 && seaSeeds.length < 30; t++) { const i = seaCells[Math.floor(rng() * seaCells.length)], x = i % W, y = (i / W) | 0; if (seaSeeds.every(sd => hyp(sd.x - x, sd.y - y) >= 18 * TW_SC)) seaSeeds.push({ x, y }); }
   assignCells(cellNode, i => !land[i], seaSeeds, P, () => 1);
   const S = seaSeeds.length;
   for (let pass = 0; pass < 120; pass++) { let left = 0; for (let i = 0; i < N; i++) if (cellNode[i] < 0) { left++; for (const d of NB4) { if (!nbOk(i, d)) continue; const k = i + d; if (cellNode[k] >= 0 && !!land[k] === !!land[i]) { cellNode[i] = cellNode[k]; break; } } } if (!left) break; }
@@ -633,7 +646,7 @@ function genTaiwan(seed) {
   for (let i = 0; i < N; i++) { const k = cellNode[i]; if (k < 0) continue; const nd = nodes[k]; nd.n++; nd.cx += i % W; nd.cy += (i / W) | 0; if (!nd.sea) nd.isl = landId[i]; }
   nodes.forEach(nd => { if (nd.n) { nd.cx /= nd.n; nd.cy /= nd.n; } });
   const bestL = nodes.map(() => 1e9);
-  for (let i = 0; i < N; i++) { const k = cellNode[i]; if (k < 0) continue; const x = i % W, y = (i / W) | 0, nd = nodes[k]; let d = Math.hypot(x - nd.cx, y - nd.cy), edge = 0; for (const dd of NB4) if (!nbOk(i, dd) || cellNode[i + dd] !== k) edge = 1; d += edge * 3; if (d < bestL[k]) { bestL[k] = d; nd.lx = x + 0.5; nd.ly = y + 0.5; } }
+  for (let i = 0; i < N; i++) { const k = cellNode[i]; if (k < 0) continue; const x = i % W, y = (i / W) | 0, nd = nodes[k]; let d = hyp(x - nd.cx, y - nd.cy), edge = 0; for (const dd of NB4) if (!nbOk(i, dd) || cellNode[i + dd] !== k) edge = 1; d += edge * 3; if (d < bestL[k]) { bestL[k] = d; nd.lx = x + 0.5; nd.ly = y + 0.5; } }
   spec.forEach((sp, k) => { nodes[k].lx = sp.x + 0.5; nodes[k].ly = sp.y + 0.5; });
   const adjSet = nodes.map(() => new Set());
   for (let i = 0; i < N; i++) { const a = cellNode[i]; if (a < 0) continue; for (const d of [1, W]) { if (!nbOk(i, d)) continue; const b = cellNode[i + d]; if (b >= 0 && b !== a) { adjSet[a].add(b); adjSet[b].add(a); } } }
@@ -646,10 +659,10 @@ function genTaiwan(seed) {
   const rivers = [], riverCell = new Uint8Array(N);
   for (const r of TW_RIVERS) {
     const pts = r.map(([a, b]) => pj(a, b)); const L = pts[pts.length - 1], Pv = pts[pts.length - 2];
-    const dx = L[0] - Pv[0], dy = L[1] - Pv[1], dl = Math.hypot(dx, dy) || 1;
+    const dx = L[0] - Pv[0], dy = L[1] - Pv[1], dl = hyp(dx, dy) || 1;
     for (let s2 = 1; s2 <= 10; s2++) { const x = L[0] + dx / dl * s2, y = L[1] + dy / dl * s2, i = Math.floor(y) * W + Math.floor(x); if (i >= 0 && i < N && !land[i]) { pts.push([x, y]); break; } }
     rivers.push(pts);
-    for (let j = 0; j < pts.length - 1; j++) { const [ax, ay] = pts[j], [bx, by] = pts[j + 1], n = Math.ceil(Math.hypot(bx - ax, by - ay) * 4); for (let t = 0; t <= n; t++) { const x = ax + (bx - ax) * t / n, y = ay + (by - ay) * t / n, i = Math.floor(y) * W + Math.floor(x); if (i >= 0 && i < N && land[i]) riverCell[i] = 1; } }
+    for (let j = 0; j < pts.length - 1; j++) { const [ax, ay] = pts[j], [bx, by] = pts[j + 1], n = Math.ceil(hyp(bx - ax, by - ay) * 4); for (let t = 0; t <= n; t++) { const x = ax + (bx - ax) * t / n, y = ay + (by - ay) * t / n, i = Math.floor(y) * W + Math.floor(x); if (i >= 0 && i < N && land[i]) riverCell[i] = 1; } }
   }
   const rcount = {};
   for (let i = 0; i < N; i++) { if (!riverCell[i]) continue; const a = cellNode[i]; for (const d of NB4) { if (!nbOk(i, d)) continue; const b = cellNode[i + d]; if (b < 0 || b >= P || b === a) continue; const key = a < b ? a * 1000 + b : b * 1000 + a; rcount[key] = (rcount[key] || 0) + 1; } }
@@ -660,7 +673,7 @@ function genTaiwan(seed) {
     const r = r0 * TW_SC, [cx2, cy2] = pj(lon, lat), ci = Math.floor(cy2) * W + Math.floor(cx2), k0 = cellNode[ci]; if (k0 < 0 || k0 >= P) continue; let cnt = 0;
     for (let y = Math.floor(cy2 - r - 1); y <= cy2 + r + 1; y++) for (let x = Math.floor(cx2 - r - 1); x <= cx2 + r + 1; x++) {
       const i = y * W + x; if (i < 0 || i >= N || cellNode[i] !== k0 || distCoast[i] < 2) continue;
-      if (Math.hypot(x + 0.5 - cx2, y + 0.5 - cy2) > r) continue;
+      if (hyp(x + 0.5 - cx2, y + 0.5 - cy2) > r) continue;
       let edge = false; for (const d of NB4) if (!nbOk(i, d) || cellNode[i + d] !== k0) edge = true;
       if (edge || (Math.floor(nodes[k0].lx) === x && Math.floor(nodes[k0].ly) === y)) continue; lakeCell[i] = 1; cnt++;
     }
@@ -680,12 +693,12 @@ function genTaiwan(seed) {
   const seaD = bfs(i => !!land[i]); const usedNames = {};
   for (let k = P; k < P + S; k++) {
     const nd = nodes[k]; let best = '', bd = 1e9;
-    for (const [nm2, lon, lat] of TW_SEAS) { const [x, y] = pj(lon, lat); const d = Math.hypot(x - nd.cx, y - nd.cy); if (d < bd) { bd = d; best = nm2; } }
+    for (const [nm2, lon, lat] of TW_SEAS) { const [x, y] = pj(lon, lat); const d = hyp(x - nd.cx, y - nd.cy); if (d < bd) { bd = d; best = nm2; } }
     const c = usedNames[best] = (usedNames[best] || 0) + 1; nd.name = c === 1 ? best : best + ['', '', '（二）', '（三）', '（四）', '（五）'][Math.min(5, c)];
     const ci = Math.round(nd.cy) * W + Math.round(nd.cx);
     nd.terr = !nd.adj.some(j => j < P) || seaD[ci] > 14 * TW_SC ? 'deep' : nd.adj.some(j => j < P && ['馬公', '白沙', '望安', '綠島', '蘭嶼'].includes(nodes[j].name)) ? 'reef' : 'shelf';
   }
-  let ds = 0, dn = 0; for (let k = 0; k < P; k++) for (const j of nodes[k].adj) if (j < P && nodes[j].isl === nodes[k].isl) { ds += Math.hypot(nodes[k].cx - nodes[j].cx, nodes[k].cy - nodes[j].cy); dn++; }
+  let ds = 0, dn = 0; for (let k = 0; k < P; k++) for (const j of nodes[k].adj) if (j < P && nodes[j].isl === nodes[k].isl) { ds += hyp(nodes[k].cx - nodes[j].cx, nodes[k].cy - nodes[j].cy); dn++; }
   const caps = TW_NAT.map((_, o) => spec.findIndex(sp => sp.o === o && sp.fl.includes('★')));
   const pIdx = { K: 0, D: 1, T: 2, N: 3, I: -1 }, inParty = {}, indHue = [285, 28, 330, 262, 8, 55];
   const colors = TW_NAT.map((r, i) => { const pc = r[0][0], j = inParty[pc] = (inParty[pc] || 0) + 1; if (pc === 'I') return hsl2hex(indHue[(j - 1) % indHue.length], 34, 50);
@@ -696,7 +709,7 @@ function genTaiwan(seed) {
   const riverNav = new Set(), riverNode = new Set();
   for (const pts of rivers) {
     let prev = -1;
-    for (let j = 0; j < pts.length - 1; j++) { const [ax, ay] = pts[j], [bx, by] = pts[j + 1], n = Math.ceil(Math.hypot(bx - ax, by - ay) * 4); for (let t = 0; t <= n; t++) { const x = Math.floor(ax + (bx - ax) * t / n), y = Math.floor(ay + (by - ay) * t / n), i = y * W + x; if (i < 0 || i >= N) continue; const k = cellNode[i]; if (k < 0 || k === prev) continue; const hi = x => !nodes[x].sea && (nodes[x].terr === 'mount' || nodes[x].terr === 'alpine'); if (prev >= 0 && nodes[prev].adj.includes(k) && !(nodes[prev].sea && nodes[k].sea) && !hi(prev) && !hi(k)) { riverNav.add(prev < k ? prev * 1000 + k : k * 1000 + prev); if (!nodes[k].sea) riverNode.add(k); if (!nodes[prev].sea) riverNode.add(prev); } prev = k; if (nodes[k].sea) break; } if (prev >= 0 && nodes[prev].sea) break; }
+    for (let j = 0; j < pts.length - 1; j++) { const [ax, ay] = pts[j], [bx, by] = pts[j + 1], n = Math.ceil(hyp(bx - ax, by - ay) * 4); for (let t = 0; t <= n; t++) { const x = Math.floor(ax + (bx - ax) * t / n), y = Math.floor(ay + (by - ay) * t / n), i = y * W + x; if (i < 0 || i >= N) continue; const k = cellNode[i]; if (k < 0 || k === prev) continue; const hi = x => !nodes[x].sea && (nodes[x].terr === 'mount' || nodes[x].terr === 'alpine'); if (prev >= 0 && nodes[prev].adj.includes(k) && !(nodes[prev].sea && nodes[k].sea) && !hi(prev) && !hi(k)) { riverNav.add(prev < k ? prev * 1000 + k : k * 1000 + prev); if (!nodes[k].sea) riverNode.add(k); if (!nodes[prev].sea) riverNode.add(prev); } prev = k; if (nodes[k].sea) break; } if (prev >= 0 && nodes[prev].sea) break; }
   }
   return { id: 'taiwan', name: '臺灣內戰', W, H, wall, cellNode, landId, elev, distCoast, rivers, riverEdge, riverNav, riverNode, lakeCell, nodes, P, S, ds: 10.5 / (ds / dn),
     insets: [{ x: 39.5 * TW_SC, y: 1.5 * TW_SC, w: 13 * TW_SC, h: 10.5 * TW_SC, label: '馬祖（位置示意）' }],
@@ -812,7 +825,7 @@ function buildRS(o) {
     const vseg = vx.map(() => []); segs.forEach((sg, i) => { if (sg.k < 0) return; vseg[sg.a].push(i); vseg[sg.b].push(i); });
     const nb = segs.map((sg, i) => sg.k < 0 ? [] : [...new Set([...vseg[sg.a], ...vseg[sg.b]])].filter(j => j !== i));
     const byProv = spec.map(() => []); segs.forEach((sg, i) => { if (sg.k >= 0) byProv[sg.k].push(i); });
-    const near = (k, x, y, pref) => { let bd = 1e9, bi = -1; for (const i of byProv[k]) { const sg = segs[i], d = Math.hypot(sg.mx - x, sg.my - y) + (pref ? sg.c * 4 : 0); if (d < bd) { bd = d; bi = i; } } return bi; };
+    const near = (k, x, y, pref) => { let bd = 1e9, bi = -1; for (const i of byProv[k]) { const sg = segs[i], d = hyp(sg.mx - x, sg.my - y) + (pref ? sg.c * 4 : 0); if (d < bd) { bd = d; bi = i; } } return bi; };
     const hub = spec.map((sp, k) => near(k, sp.lx, sp.ly, true)); // the 里's centre: its main street nearest the 里 office
     segs.forEach((sg, i) => { const v = o.ridx(i), M2 = o.nmMax || 2048; sg.nm = v % M2; sg.real = v >= M2; });
     const rnb = {}, stSeg = {};
@@ -828,7 +841,7 @@ function buildRS(o) {
       const S = byProv[k]; if (!S.length) continue; const A = S.filter(i => segs[i].c >= IN), inA = new Set(A); let Lt = 0; for (const i of S) Lt += segs[i].len;
       const K = Math.max(1, Math.min(8, Math.round(Lt / BLK_L))), off = hub[k], base = blocks.length; let seed0 = off;
       if (!A.length) { blocks.push({ k, segs: S.slice(), len: Lt, off: true }); for (const i of S) blk[i] = base; continue; }
-      if (!inA.has(off)) { let bd = 1e9; for (const i of A) { const d = Math.hypot(segs[i].mx - segs[off].mx, segs[i].my - segs[off].my); if (d < bd) { bd = d; seed0 = i; } } }
+      if (!inA.has(off)) { let bd = 1e9; for (const i of A) { const d = hyp(segs[i].mx - segs[off].mx, segs[i].my - segs[off].my); if (d < bd) { bd = d; seed0 = i; } } }
       const run = seeds => { const d = new Map(), own = new Map(), h = new Heap(); seeds.forEach((s0, q) => { d.set(s0, 0); own.set(s0, q); h.push(0, s0); });
         while (h.a.length) { const [dv, i] = h.pop(); if (dv > d.get(i)) continue;
           for (const v of [segs[i].a, segs[i].b]) for (const j of vseg[v]) { if (j === i || !inA.has(j)) continue; const nd = dv + segs[j].len + (majorV[v] ? CROSS : 0); if (nd < (d.has(j) ? d.get(j) : Infinity)) { d.set(j, nd); own.set(j, own.get(i)); h.push(nd, j); } } }
@@ -841,7 +854,7 @@ function buildRS(o) {
       const majors = S.filter(i => segs[i].c < IN);
       for (let pass = 0; pass < 6; pass++) for (const i of majors) { if (blk[i] >= 0) continue; const cand = new Set(); for (const v of [segs[i].a, segs[i].b]) for (const j of vseg[v]) if (j !== i && blk[j] >= base && segs[j].k === k) cand.add(blk[j]);
         if (!cand.size) continue; let best = -1, bl = Infinity; cand.forEach(b => { const l = Lb.get(b) || 0; if (l < bl) { bl = l; best = b; } }); blk[i] = best; Lb.set(best, bl + segs[i].len); }
-      for (const i of majors) if (blk[i] < 0) { let bd = 1e9, bb = base; for (const j of A) { const d = Math.hypot(segs[i].mx - segs[j].mx, segs[i].my - segs[j].my); if (d < bd) { bd = d; bb = blk[j]; } } blk[i] = bb; }
+      for (const i of majors) if (blk[i] < 0) { let bd = 1e9, bb = base; for (const j of A) { const d = hyp(segs[i].mx - segs[j].mx, segs[i].my - segs[j].my); if (d < bd) { bd = d; bb = blk[j]; } } blk[i] = bb; }
       blk[off] = base;
       for (let guard = 0; guard < 60; guard++) { // slivers join a neighbour; no more than 8 blocks
         const len = new Map(), nbb = new Map(); for (const i of S) len.set(blk[i], (len.get(blk[i]) || 0) + segs[i].len);
@@ -849,7 +862,7 @@ function buildRS(o) {
         const ids = [...len.keys()].sort((a, b) => len.get(a) - len.get(b)); const small = ids.find(b => b !== base && ((len.get(b) < BLK_L * 0.3 && (ids.length > 2 || len.get(b) < 6)) || ids.length > 8));
         if (small === undefined) break; let to = -1, tl = Infinity;
         if (nbb.has(small)) nbb.get(small).forEach(b => { if (len.get(b) < tl) { tl = len.get(b); to = b; } });
-        else { const c = b => { let x = 0, y = 0, w = 0; for (const i of S) if (blk[i] === b) { x += segs[i].mx * segs[i].len; y += segs[i].my * segs[i].len; w += segs[i].len; } return [x / w, y / w]; }; const [sx, sy] = c(small); ids.forEach(b => { if (b === small) return; const [bx, by] = c(b), dd = Math.hypot(bx - sx, by - sy); if (dd < tl) { tl = dd; to = b; } }); }
+        else { const c = b => { let x = 0, y = 0, w = 0; for (const i of S) if (blk[i] === b) { x += segs[i].mx * segs[i].len; y += segs[i].my * segs[i].len; w += segs[i].len; } return [x / w, y / w]; }; const [sx, sy] = c(small); ids.forEach(b => { if (b === small) return; const [bx, by] = c(b), dd = hyp(bx - sx, by - sy); if (dd < tl) { tl = dd; to = b; } }); }
         if (to < 0) break; for (const i of S) if (blk[i] === small) blk[i] = to;
       }
       const remap = new Map([[base, base]]); for (const i of S) if (!remap.has(blk[i])) remap.set(blk[i], base + remap.size);
@@ -888,7 +901,7 @@ function genSongshan(seed) {
   for (let pass = 0; pass < 2; pass++) for (let i = 0; i < N; i++) { if (cellNode[i] >= 0) continue; const c = {}; let m = 0, best = -1; for (const d of NB4) { if (!nbOk(i, d)) continue; const k = cellNode[i + d]; if (k >= 0) { c[k] = (c[k] || 0) + 1; if (c[k] > m) { m = c[k]; best = k; } } } if (Object.values(c).reduce((a, v) => a + v, 0) >= 3) cellNode[i] = best; }
   for (let k = 0; k < P; k++) {
     const sp = spec[k], li = Math.floor(sp.ly) * W + Math.floor(sp.lx);
-    if (cellNode[li] !== k) { let bd = 1e9, bi = -1; for (let i = 0; i < N; i++) if (cellNode[i] === k) { const d = Math.hypot(i % W + 0.5 - sp.lx, ((i / W) | 0) + 0.5 - sp.ly); if (d < bd) { bd = d; bi = i; } } if (bi >= 0) { sp.lx = bi % W + 0.5; sp.ly = ((bi / W) | 0) + 0.5; } else cellNode[li] = k; }
+    if (cellNode[li] !== k) { let bd = 1e9, bi = -1; for (let i = 0; i < N; i++) if (cellNode[i] === k) { const d = hyp(i % W + 0.5 - sp.lx, ((i / W) | 0) + 0.5 - sp.ly); if (d < bd) { bd = d; bi = i; } } if (bi >= 0) { sp.lx = bi % W + 0.5; sp.ly = ((bi / W) | 0) + 0.5; } else cellNode[li] = k; }
     const { lab, sizes } = labelComp(Array.from(cellNode, v => v === k ? 1 : 0)); if (sizes.length < 2) continue;
     const keep = lab[Math.floor(sp.ly) * W + Math.floor(sp.lx)];
     for (let i = 0; i < N; i++) if (cellNode[i] === k && lab[i] !== keep) { const c = {}; let m = 0, best = -1; for (const d of NB4) { if (!nbOk(i, d)) continue; const j = cellNode[i + d]; if (j >= 0 && j !== k) { c[j] = (c[j] || 0) + 1; if (c[j] > m) { m = c[j]; best = j; } } } cellNode[i] = best; }
@@ -903,17 +916,17 @@ function genSongshan(seed) {
   }
   for (const ln of [SS_RIVER_W, SS_RIVER_E]) { const pts = ln.map(([a, b]) => pj(a, b)); for (let i = 0; i < N; i++) { if (inD(i)) continue; if (lineD(i % W + 0.5, ((i / W) | 0) + 0.5, pts) < 2.8) water[i] = 1; } }
   for (let pass = 0; pass < 2; pass++) { const add = []; for (let i = 0; i < N; i++) { if (water[i] || inD(i) || dD[i] > 7) continue; let c = 0; for (const d of [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1]) { const k = i + d; if (k >= 0 && k < N && Math.abs((k % W) - (i % W)) <= 1 && water[k]) c++; } if (c >= 3) add.push(i); } add.forEach(i => { water[i] = 1; }); } // close diagonal gaps
-  const wSeeds = SS_WATER.map(([, lon, lat]) => { const [x, y] = pj(lon, lat); let bd = 1e9, bi = 0; for (let i = 0; i < N; i++) if (water[i]) { const d = Math.hypot(i % W - x, ((i / W) | 0) - y); if (d < bd) { bd = d; bi = i; } } return { x: bi % W, y: (bi / W) | 0 }; });
+  const wSeeds = SS_WATER.map(([, lon, lat]) => { const [x, y] = pj(lon, lat); let bd = 1e9, bi = 0; for (let i = 0; i < N; i++) if (water[i]) { const d = hyp(i % W - x, ((i / W) | 0) - y); if (d < bd) { bd = d; bi = i; } } return { x: bi % W, y: (bi / W) | 0 }; });
   assignCells(cellNode, i => !!water[i], wSeeds, P, () => 1);
   const S0 = SS_WATER.length;
-  for (let i = 0; i < N; i++) if (cellNode[i] < 0) { const x = i % W + 0.5, y = ((i / W) | 0) + 0.5; let bd = 1e9, bk = 0; SS_OUT.forEach(([, lon, lat], k) => { const [ox, oy] = pj(lon, lat), d = Math.hypot(x - ox, y - oy); if (d < bd) { bd = d; bk = k; } }); cellNode[i] = P + S0 + bk; }
+  for (let i = 0; i < N; i++) if (cellNode[i] < 0) { const x = i % W + 0.5, y = ((i / W) | 0) + 0.5; let bd = 1e9, bk = 0; SS_OUT.forEach(([, lon, lat], k) => { const [ox, oy] = pj(lon, lat), d = hyp(x - ox, y - oy); if (d < bd) { bd = d; bk = k; } }); cellNode[i] = P + S0 + bk; }
   const S = S0 + SS_OUT.length, nodes = [];
   for (let k = 0; k < P + S; k++) nodes.push({ id: k, sea: k >= P, void: k >= P + S0, mrt: [], n: 0, cx: 0, cy: 0, lx: 0, ly: 0, adj: [], coastal: false, isl: k < P ? 1 : 0, feat: [] });
   for (let i = 0; i < N; i++) { const nd = nodes[cellNode[i]]; nd.n++; nd.cx += i % W; nd.cy += (i / W) | 0; }
   nodes.forEach(nd => { if (nd.n) { nd.cx /= nd.n; nd.cy /= nd.n; } nd.lx = nd.cx + 0.5; nd.ly = nd.cy + 0.5; });
   spec.forEach((sp, k) => { nodes[k].lx = sp.lx; nodes[k].ly = sp.ly; });
   { const isW = i => cellNode[i] >= P && cellNode[i] < P + S0, dL = bfs(i => !isW(i)), best = new Array(S0).fill(null); // each reach's ships sit mid-stream, near the reach's middle
-    for (let i = 0; i < N; i++) { if (!isW(i)) continue; const k = cellNode[i] - P, nd = nodes[cellNode[i]], x = i % W, y = (i / W) | 0, v = dL[i] - 0.18 * Math.hypot(x - nd.cx, y - nd.cy); if (!best[k] || v > best[k].v) best[k] = { v, x, y }; }
+    for (let i = 0; i < N; i++) { if (!isW(i)) continue; const k = cellNode[i] - P, nd = nodes[cellNode[i]], x = i % W, y = (i / W) | 0, v = dL[i] - 0.18 * hyp(x - nd.cx, y - nd.cy); if (!best[k] || v > best[k].v) best[k] = { v, x, y }; }
     best.forEach((b, k) => { if (b) { nodes[P + k].lx = b.x + 0.5; nodes[P + k].ly = b.y + 0.5; } }); }
   SS_OUT.forEach(([, lon, lat], k) => { const nd = nodes[P + S0 + k], [x, y] = pj(lon, lat); nd.lx = clamp(x, 8, W - 8); nd.ly = clamp(y, 4, H - 4); });
   const adjSet = nodes.map(() => new Set());
@@ -932,15 +945,15 @@ function genSongshan(seed) {
   });
   SS_WATER.forEach(([nm2], k) => { const nd = nodes[P + k]; nd.name = nm2; nd.terr = 'shelf'; });
   SS_OUT.forEach(([nm2], k) => { const nd = nodes[P + S0 + k]; nd.name = nm2; nd.terr = 'void'; });
-  let ds = 0, dn = 0; for (let k = 0; k < P; k++) for (const j of nodes[k].adj) if (j < P) { ds += Math.hypot(nodes[k].cx - nodes[j].cx, nodes[k].cy - nodes[j].cy); dn++; }
+  let ds = 0, dn = 0; for (let k = 0; k < P; k++) for (const j of nodes[k].adj) if (j < P) { ds += hyp(nodes[k].cx - nodes[j].cx, nodes[k].cy - nodes[j].cy); dn++; }
   // roads: which neighbouring 里 are linked by a main road (fast) or a bus road (quicker)
   const roads = decodeRoads(SS_ROADS), roadLvl = new Map();
   for (const rd of roads) { if (rd.c === 2) continue; const lv = rd.c === 0 ? 2 : 1, p = rd.p; let prev = -1;
-    for (let j = 0; j + 3 < p.length; j += 2) { const ax = p[j], ay = p[j + 1], bx = p[j + 2], by = p[j + 3], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) * 3));
+    for (let j = 0; j + 3 < p.length; j += 2) { const ax = p[j], ay = p[j + 1], bx = p[j + 2], by = p[j + 3], n = Math.max(1, Math.ceil(hyp(bx - ax, by - ay) * 3));
       for (let t = 0; t <= n; t++) { const x = Math.floor(ax + (bx - ax) * t / n), y = Math.floor(ay + (by - ay) * t / n); if (x < 0 || y < 0 || x >= W || y >= H) { prev = -1; continue; }
         const k = cellNode[y * W + x]; if (k >= P) { prev = -1; continue; } if (prev >= 0 && prev !== k && adjSet[prev].has(k)) { const e = ekey(prev, k); roadLvl.set(e, Math.max(roadLvl.get(e) || 0, lv)); } prev = k; } } }
   // 捷運: stations sit in the 里 above them; consecutive stations are linked for fast travel
-  const rail = new Map(), railOnly = new Set(), near = (x, y) => { let k = cellNode[Math.floor(y) * W + Math.floor(x)]; if (k >= 0 && k < P) return k; let bd = 9, bk = -1; for (let dy = -8; dy <= 8; dy++) for (let dx = -8; dx <= 8; dx++) { const xx = Math.floor(x) + dx, yy = Math.floor(y) + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const kk = cellNode[yy * W + xx]; if (kk >= 0 && kk < P && Math.hypot(dx, dy) < bd) { bd = Math.hypot(dx, dy); bk = kk; } } return bk; };
+  const rail = new Map(), railOnly = new Set(), near = (x, y) => { let k = cellNode[Math.floor(y) * W + Math.floor(x)]; if (k >= 0 && k < P) return k; let bd = 9, bk = -1; for (let dy = -8; dy <= 8; dy++) for (let dx = -8; dx <= 8; dx++) { const xx = Math.floor(x) + dx, yy = Math.floor(y) + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const kk = cellNode[yy * W + xx]; if (kk >= 0 && kk < P && hyp(dx, dy) < bd) { bd = hyp(dx, dy); bk = kk; } } return bk; };
   const mrt = SS_MRT.map((L, li) => {
     const st = L.st.map(([nm2, lon, lat]) => { const [x, y] = pj(lon, lat), p = x >= 0 && y >= 0 && x < W && y < H ? near(x, y) : -1; if (p >= 0 && !nodes[p].mrt.some(m => m.n === nm2 && m.line === li)) nodes[p].mrt.push({ n: nm2, line: li }); return { n: nm2, x, y, p }; });
     const inD = st.filter(t => t.p >= 0); for (let j = 0; j + 1 < inD.length; j++) { const a = inD[j].p, b = inD[j + 1].p; if (a === b) continue; rail.set(ekey(a, b), li); if (!nodes[a].adj.includes(b)) { nodes[a].adj.push(b); nodes[b].adj.push(a); railOnly.add(ekey(a, b)); } }
@@ -953,16 +966,16 @@ function genSongshan(seed) {
     for (let i = 0; i < V.length; i += 4) { vx.push((d12(V, i) - 512) / 8); vy.push((d12(V, i + 2) - 512) / 8); }
     const segs = SS_SEGS.s.split('|').map(w => { const c = 'abc'.indexOf(w[0]), a = d12(w, 1), b = d12(w, 3); let x = vx[a] * 8, y = vy[a] * 8; const p = [vx[a], vy[a]]; let i = 5;
       while (i < w.length) { if (w[i] === '!') { x = d12(w, i + 1) - 512; y = d12(w, i + 3) - 512; i += 5; } else { x += ix[w[i]] - 32; y += ix[w[i + 1]] - 32; i += 2; } p.push(x / 8, y / 8); }
-      p.push(vx[b], vy[b]); let len = 0; for (let j = 2; j < p.length; j += 2) len += Math.hypot(p[j] - p[j - 2], p[j + 1] - p[j - 1]);
-      let h = len / 2, mx = p[0], my = p[1]; for (let j = 2; j < p.length; j += 2) { const l = Math.hypot(p[j] - p[j - 2], p[j + 1] - p[j - 1]); if (h <= l) { mx = p[j - 2] + (p[j] - p[j - 2]) * h / (l || 1); my = p[j - 1] + (p[j + 1] - p[j - 1]) * h / (l || 1); break; } h -= l; }
+      p.push(vx[b], vy[b]); let len = 0; for (let j = 2; j < p.length; j += 2) len += hyp(p[j] - p[j - 2], p[j + 1] - p[j - 1]);
+      let h = len / 2, mx = p[0], my = p[1]; for (let j = 2; j < p.length; j += 2) { const l = hyp(p[j] - p[j - 2], p[j + 1] - p[j - 1]); if (h <= l) { mx = p[j - 2] + (p[j] - p[j - 2]) * h / (l || 1); my = p[j - 1] + (p[j + 1] - p[j - 1]) * h / (l || 1); break; } h -= l; }
       return { a, b, c, p, len: Math.max(0.3, len), mx, my, k: -1 }; });
     const provAt = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y); let k = xi >= 0 && yi >= 0 && xi < W && yi < H ? cellNode[yi * W + xi] : -1; if (k >= 0 && k < P) return k; let bd = 9, bk = -1;
-      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const xx = xi + dx, yy = yi + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const kk = cellNode[yy * W + xx]; if (kk >= 0 && kk < P && Math.hypot(dx, dy) < bd) { bd = Math.hypot(dx, dy); bk = kk; } } return bk; };
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const xx = xi + dx, yy = yi + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const kk = cellNode[yy * W + xx]; if (kk >= 0 && kk < P && hyp(dx, dy) < bd) { bd = hyp(dx, dy); bk = kk; } } return bk; };
     segs.forEach(sg => { sg.k = provAt(sg.mx, sg.my); });
     return buildRS({ vx, vy, segs, spec, nodes, mrt, P, names: SS_RNAMES, ridx: i => d12(SS_RIDX, i * 2), facXY: f => { const xy = SS_FACXY[f.n]; return xy ? pj(xy[0], xy[1]) : null; },
     office: (sp, k, { near, byProv, segs, hub }) => { const O = SS_OFFICE[sp.name]; if (!O || !byProv[k].length) return null; let best = -1;
       if (O[3] !== null) { const [x, y] = pj(O[3], O[4]); best = near(k, x, y, false); }
-      if (best < 0) { const keys = [O[2], O[2].replace(/\d+弄$/, ''), O[2].replace(/\d+巷.*$/, '')]; for (const key of keys) { let bd = 1e9; for (const i of byProv[k]) { if (!SS_RNAMES[segs[i].nm].startsWith(key)) continue; const d = Math.hypot(segs[i].mx - sp.lx, segs[i].my - sp.ly); if (d < bd) { bd = d; best = i; } } if (best >= 0) break; } }
+      if (best < 0) { const keys = [O[2], O[2].replace(/\d+弄$/, ''), O[2].replace(/\d+巷.*$/, '')]; for (const key of keys) { let bd = 1e9; for (const i of byProv[k]) { if (!SS_RNAMES[segs[i].nm].startsWith(key)) continue; const d = hyp(segs[i].mx - sp.lx, segs[i].my - sp.ly); if (d < bd) { bd = d; best = i; } } if (best >= 0) break; } }
       if (best >= 0) hub[k] = best; return { n: O[0], addr: O[1] }; }
     });
   })();
@@ -987,7 +1000,7 @@ function genTaipei(seed) {
   nodes.forEach(nd => { if (nd.n) { nd.cx /= nd.n; nd.cy /= nd.n; } nd.lx = nd.cx + 0.5; nd.ly = nd.cy + 0.5; });
   for (let k = 0; k < P; k++) { nodes[k].lx = D.cen[k][0]; nodes[k].ly = D.cen[k][1]; }
   { const isW = i => cellNode[i] >= P && cellNode[i] < P + S0, dL = bfs(i => !isW(i)), best = new Array(S0).fill(null); // ships sit mid-stream, near the reach's middle
-    for (let i = 0; i < N; i++) { if (!isW(i)) continue; const k = cellNode[i] - P, nd = nodes[cellNode[i]], x = i % W, y = (i / W) | 0, v = dL[i] - 0.18 * Math.hypot(x - nd.cx, y - nd.cy); if (!best[k] || v > best[k].v) best[k] = { v, x, y }; }
+    for (let i = 0; i < N; i++) { if (!isW(i)) continue; const k = cellNode[i] - P, nd = nodes[cellNode[i]], x = i % W, y = (i / W) | 0, v = dL[i] - 0.18 * hyp(x - nd.cx, y - nd.cy); if (!best[k] || v > best[k].v) best[k] = { v, x, y }; }
     best.forEach((b, k) => { if (b) { nodes[P + k].lx = b.x + 0.5; nodes[P + k].ly = b.y + 0.5; } }); }
   D.out.forEach(([, lon, lat], k) => { const nd = nodes[P + S0 + k], [x, y] = pj(lon, lat); nd.lx = clamp(x, 8, W - 8); nd.ly = clamp(y, 4, H - 4); });
   const adjSet = nodes.map(() => new Set());
@@ -1006,13 +1019,13 @@ function genTaipei(seed) {
   }
   D.water.forEach((nm2, k) => { const nd = nodes[P + k]; nd.name = nm2; nd.terr = 'shelf'; });
   D.out.forEach(([nm2], k) => { const nd = nodes[P + S0 + k]; nd.name = '新北市' + nm2; nd.terr = 'void'; });
-  let ds = 0, dn = 0; for (let k = 0; k < P; k++) for (const j of nodes[k].adj) if (j < P) { ds += Math.hypot(nodes[k].cx - nodes[j].cx, nodes[k].cy - nodes[j].cy); dn++; }
+  let ds = 0, dn = 0; for (let k = 0; k < P; k++) for (const j of nodes[k].adj) if (j < P) { ds += hyp(nodes[k].cx - nodes[j].cx, nodes[k].cy - nodes[j].cy); dn++; }
   // the streets: vertices, then segments (class, two vertices, the bends between), each tagged with its 里
   const vx = [], vy = []; for (let i = 0; i < D.v.length; i += 6) { vx.push(d3(D.v, i) / 16); vy.push(d3(D.v, i + 3) / 16); }
   const segs = D.s.split('|').map((w, si) => { const c = 'abc'.indexOf(w[0]), a = d3(w, 1), b = d3(w, 4), p = [vx[a], vy[a]]; let x = Math.round(vx[a] * 8), y = Math.round(vy[a] * 8), i = 7;
     while (i < w.length) { if (w[i] === '!') { x = d3(w, i + 1); y = d3(w, i + 4); i += 7; } else { x += ix[w[i]] - 32; y += ix[w[i + 1]] - 32; i += 2; } p.push(x / 8, y / 8); }
-    p.push(vx[b], vy[b]); let len = 0; for (let j = 2; j < p.length; j += 2) len += Math.hypot(p[j] - p[j - 2], p[j + 1] - p[j - 1]);
-    let h = len / 2, mx = p[0], my = p[1]; for (let j = 2; j < p.length; j += 2) { const l = Math.hypot(p[j] - p[j - 2], p[j + 1] - p[j - 1]); if (h <= l) { mx = p[j - 2] + (p[j] - p[j - 2]) * h / (l || 1); my = p[j - 1] + (p[j + 1] - p[j - 1]) * h / (l || 1); break; } h -= l; }
+    p.push(vx[b], vy[b]); let len = 0; for (let j = 2; j < p.length; j += 2) len += hyp(p[j] - p[j - 2], p[j + 1] - p[j - 1]);
+    let h = len / 2, mx = p[0], my = p[1]; for (let j = 2; j < p.length; j += 2) { const l = hyp(p[j] - p[j - 2], p[j + 1] - p[j - 1]); if (h <= l) { mx = p[j - 2] + (p[j] - p[j - 2]) * h / (l || 1); my = p[j - 1] + (p[j + 1] - p[j - 1]) * h / (l || 1); break; } h -= l; }
     return { a, b, c, p, len: Math.max(0.3, len), mx, my, k: d2(D.sk, si * 2) }; });
   const roads = segs.map(sg => ({ c: sg.c, p: sg.p }));
   // main roads (fast) and bus roads (quicker) that run from one 里 into the next
@@ -1021,7 +1034,7 @@ function genTaipei(seed) {
     const lv = Math.min(A2.c === 0 ? 2 : A2.c === 1 ? 1 : 0, B2.c === 0 ? 2 : B2.c === 1 ? 1 : 0); if (lv > 0) { const e = ekey(ka, kb); roadLvl.set(e, Math.max(roadLvl.get(e) || 0, lv)); } } });
   // 捷運: stations sit in the 里 above them; consecutive stations are linked for fast travel
   const rail = new Map(), railOnly = new Set(), near = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y); let k = xi >= 0 && yi >= 0 && xi < W && yi < H ? cellNode[yi * W + xi] : -1; if (k >= 0 && k < P) return k; let bd = 9, bk = -1;
-    for (let dy = -8; dy <= 8; dy++) for (let dx = -8; dx <= 8; dx++) { const xx = xi + dx, yy = yi + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const kk = cellNode[yy * W + xx]; if (kk >= 0 && kk < P && Math.hypot(dx, dy) < bd) { bd = Math.hypot(dx, dy); bk = kk; } } return bk; };
+    for (let dy = -8; dy <= 8; dy++) for (let dx = -8; dx <= 8; dx++) { const xx = xi + dx, yy = yi + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const kk = cellNode[yy * W + xx]; if (kk >= 0 && kk < P && hyp(dx, dy) < bd) { bd = hyp(dx, dy); bk = kk; } } return bk; };
   const mrt = D.mrt.map((L, li) => {
     const st = L.st.map(([nm2, lon, lat]) => { const [x, y] = pj(lon, lat), p = x >= 0 && y >= 0 && x < W && y < H ? near(x, y) : -1; if (p >= 0 && !nodes[p].mrt.some(m => m.n === nm2 && m.line === li)) nodes[p].mrt.push({ n: nm2, line: li }); return { n: nm2, x, y, p }; });
     const inD2 = st.filter(t => t.p >= 0); for (let j = 0; j + 1 < inD2.length; j++) { const a = inD2[j].p, b = inD2[j + 1].p; if (a === b) continue; rail.set(ekey(a, b), li); if (!nodes[a].adj.includes(b)) { nodes[a].adj.push(b); nodes[b].adj.push(a); railOnly.add(ekey(a, b)); } }
@@ -1197,6 +1210,13 @@ function vpOf(s, n) { if (s.pv) { let v = 0; for (let p = 0; p < s.prov.length; 
 function totalVP(s) { return s.pv ? s.pv.reduce((a, v) => a + v, 0) : s.map.nodes.slice(0, s.map.P).reduce((a, nd) => a + nd.vp, 0); }
 function log(s, text, important) { if (s._quiet) return; s.log.unshift({ d: day(s), h: s.t % DAY, x: text }); if (s.log.length > 160) s.log.length = 160; if (important) s.toasts.push(text); }
 function involves(s, ...ids) { return ids.includes(s.player); }
+function isH(s, n) { const H = s.humans; return H ? H.includes(n) : n === s.player; } // played by a person (an online game has several; s.player is the one on this screen)
+function pend(s, e) { e.id = s.pid = (s.pid || 0) + 1; s.pending.push(e); return e; } // an offer waiting for a person's answer
+function humanOut(s, n, why) { // online: a player who lost watches the rest; the computer takes over what is left of the country
+  if (!s.mp || !isH(s, n)) return; s.humans = s.humans.filter(h => h !== n); (s.outs || (s.outs = {}))[n] = why;
+  s.pending = s.pending.filter(e => e.to !== n && !(e.type === 'ask' && e.from === n));
+  log(s, n === s.player ? `你出局了：${why}` : `玩家 ${nm(s, n)} 出局：${why}`, true);
+  if (!s.humans.length && !s.over) s.over = { win: false, reason: '所有玩家都出局了' }; }
 function nm(s, n) { return s.nations[n] ? s.nations[n].name : '?'; }
 function genColor(s) {
   const used = s.nations.filter(n => n.alive).map(n => n.hue);
@@ -1256,7 +1276,7 @@ function rallyFix(s, n, e) { // keep it while it is ours; if it fell, move it to
   if (np >= 0) { tell(`出兵點${M.nodes[e.p].name}失守，改到最近的${M.nodes[np].name}`); e.p = np; return e; }
   tell(`出兵點${M.nodes[e.p].name}已經失守，那一處的新兵改回在生產的地方出現`); return null;
 }
-function rallyAll(s, n) { const N = s.nations[n], L = rallyList(s, n); N.ralls = L.map(e => rallyFix(s, n, e)).filter(Boolean); syncRally(N); return N.ralls; }
+function rallyAll(s, n, look) { const N = s.nations[n], L = rallyList(s, n); if (look) { const q = s._quiet; s._quiet = 1; try { return L.map(e => rallyFix(s, n, { ...e })).filter(Boolean); } finally { s._quiet = q; } } N.ralls = L.map(e => rallyFix(s, n, e)).filter(Boolean); syncRally(N); return N.ralls; }
 function rallyFor(s, n, from) { // the 出兵點 on the same piece of land as province `from` (the nearest one if pieces have joined)
   const L = rallyAll(s, n); if (!L.length) return null; const lp = landParts(s, n), c = from >= 0 && from < s.map.P ? lp[from] : -1;
   let best = null, bd = 1e18; for (const e of L) { if (c < 0 || lp[e.p] !== c) continue; const d = dst(s.map, from, e.p); if (d < bd) { bd = d; best = e; } }
@@ -1288,7 +1308,7 @@ function newGame(opt) {
     nations: [], prov: [], armies: [], wings: [], gens: [], rel: {}, wars: {}, log: [], toasts: [], pending: [], nextId: 1, over: null,
     stats: { rebellions: 0, independence: 0, civil: 0, capit: 0 } };
   const mode = MODES[opt.mode] || HIDDEN_MODES[opt.mode] ? opt.mode : 'party', st = mode === 'party' ? map.start : modeStart(map, mode);
-  s.mode = mode;
+  s.mode = mode; s.humans = (opt.humans || [s.player]).slice(); if (opt.mp) s.mp = 1;
   st.names.forEach((name, k) => { const pr = PRESET[name] || {}; mkNation(s, { name, color: st.colors ? st.colors[k] : pr.color, pers: st.pers ? st.pers[k] : pr.pers, desc: st.desc ? st.desc[k] : pr.desc, cap: st.caps[k], island: st.island ? st.island[k] : k >= 5, party: st.party ? st.party[k] : -1 }); });
   if (st.party) { s.pm = 1; s.leagues = []; s.apps = []; s.aidReq = []; s.cong = 0; }
   if (mode !== 'party') modeRes(s, st);
@@ -1330,9 +1350,9 @@ function newGame(opt) {
     const nG = ss ? 1 : s.pm ? (mine.length >= 4 ? 3 : mine.length >= 2 ? 2 : 1) : n.island ? 2 : 3, land = s.armies.filter(a => a.o === n.id && !a.navy);
     for (let i = 0; i < nG; i++) { const g = mkGeneral(s, n.id, { lvl: i === 0 ? 2 : 1, trait: pickTrait(s, n.id, null) }); if (land[i]) assignGeneral(s, g.id, land[i].id); }
   });
-  const PL = s.nations[s.player];
-  if (PL) { PL.money += [200, 100, 0][s.diff]; PL.steel += [60, 30, 0][s.diff]; PL.stab += [10, 5, 0][s.diff];
-    const ca = s.armies.find(a => a.o === s.player && a.node === PL.cap && !a.navy); if (ca) ca.u.push(...mkUnits('inf', [2, 1, 0][s.diff])); }
+  for (const h of s.humans) { const PL = s.nations[h]; // the difficulty head start, for every person playing
+    if (PL) { PL.money += [200, 100, 0][s.diff]; PL.steel += [60, 30, 0][s.diff]; PL.stab += [10, 5, 0][s.diff];
+      const ca = s.armies.find(a => a.o === h && a.node === PL.cap && !a.navy); if (ca) ca.u.push(...mkUnits('inf', [2, 1, 0][s.diff])); } }
   if (map.rs) { s.sego = map.rs.segs.map(sg => sg.k >= 0 ? s.prov[sg.k].o : -1); s.sblk = {}; s.bars = []; s.segv = 0; s.rsig = map.rs.segs.length * 8 + map.rs.vx.length; for (const a of s.armies) if (!a.navy) a.seg = map.rs.hub[a.node]; }
   supply(s);
   log(s, map.intro || '戰爭的陰影籠罩鐵脊島。各國暫時維持和平。', false);
@@ -1342,7 +1362,7 @@ function newGame(opt) {
 }
 
 /* ---------------- movement & pathfinding ---------------- */
-function dst(M, a, b) { const x = M.nodes[a], y = M.nodes[b]; return Math.hypot(x.cx - y.cx, x.cy - y.cy) * (M.ds || 1); }
+function dst(M, a, b) { const x = M.nodes[a], y = M.nodes[b]; return hyp(x.cx - y.cx, x.cy - y.cy) * (M.ds || 1); }
 function canStep(s, a, from, to) {
   const M = s.map, nf = M.nodes[from], nt = M.nodes[to];
   if (a.navy) {
@@ -1515,7 +1535,7 @@ function roadOrderTo(s, a, to) {
   const R = s.map.rs; placeOnRoad(s, a); a.rsc = 1;
   if (to === a.seg) { a.rp = null; a.path = []; a.rh = 0; a.rH = 0; return { ok: true, hours: 0 }; }
   let r = roadRoute(s, a, a.seg, to), tr = 0;
-  if (!r && canStand(s, a, to) && (a.o === s.player || a.o === s.watch || s.prov[R.segs[a.seg].k].o !== a.o)) { r = roadRoute(s, a, a.seg, to, true); tr = 1; } // no way round: cross neutral streets to get there (only passing through); computer armies only do this when they are out of their own land
+  if (!r && canStand(s, a, to) && (isH(s, a.o) || a.o === s.watch || s.prov[R.segs[a.seg].k].o !== a.o)) { r = roadRoute(s, a, a.seg, to, true); tr = 1; } // no way round: cross neutral streets to get there (only passing through); computer armies only do this when they are out of their own land
   if (!r) return null; a.tr = tr;
   let hours = r.d; if (hours > MAX_ORDER_H) { a.rsc = MAX_ORDER_H / hours; hours = MAX_ORDER_H; }
   a.rp = r.p; a.path = [R.segs[to].k]; a.st = 0; a.sd = 0; a.sc = 1; a.gar = -1; a.rh = 0;
@@ -1814,7 +1834,7 @@ function capitalLost(s, old, by) {
   const mine = provsOf(s, old);
   if (!mine.length) { eliminate(s, old, by); return; }
   const vp = vpOf(s, old);
-  const isP = old === s.player; if (O.master < 0 && (O.ws < (isP ? P_CAPWS[s.diff] : 45) || vp < O.startVP * (isP ? P_CAPVP[s.diff] : 0.35))) { capitulate(s, old, by); return; }
+  const isP = isH(s, old); if (O.master < 0 && (O.ws < (isP ? P_CAPWS[s.diff] : 45) || vp < O.startVP * (isP ? P_CAPVP[s.diff] : 0.35))) { capitulate(s, old, by); return; }
   let best = mine[0], bv = -1; mine.forEach(p => { const v = s.map.nodes[p].vp * 2 + (s.prov[p].c === old ? 3 : 0) + s.prov[p].m / 50; if (v > bv) { bv = v; best = p; } });
   if (O.mv && s.prov[O.mv.to] && s.prov[O.mv.to].o === old) best = O.mv.to; O.mv = null; // the government was already on its way there
   O.cap = best; O.stab -= 15; O.ws -= 10; O.capLost = 20;
@@ -1824,8 +1844,8 @@ function capitulate(s, loser, winner) {
   const L = s.nations[loser], Wn = s.nations[winner]; s.stats.capit++;
   recEvent(s, { k: 'sur', n: L.cap, a: winner, b: loser, an: Wn.name, bn: L.name });
   log(s, `${L.name} 向 ${Wn.name} 投降！`, true);
-  if (loser === s.player) { s.over = { win: false, reason: `${L.name} 已向 ${Wn.name} 投降` }; return; }
-  if (winner === s.player) { s.pending.push({ type: 'capit', loser, winner }); L.capitPending = 1; return; }
+  if (loser === s.player && !s.mp) { s.over = { win: false, reason: `${L.name} 已向 ${Wn.name} 投降` }; return; }
+  if (isH(s, winner)) { pend(s, { type: 'capit', loser, winner, to: winner, t: s.t }); L.capitPending = 1; return; }
   if (globalThis.__OLDCAP) { resolveCapit(s, loser, winner, Wn.pers === 'aggressive' || rnd(s) < 0.5); return; }
   // between computer nations: a cession peace (the winner keeps what it occupies), only small remnants are swallowed whole
   if (provsOf(s, loser).length <= 2) { resolveCapit(s, loser, winner, true); return; }
@@ -1850,6 +1870,7 @@ function resolveCapit(s, loser, winner, annex) {
     L.master = winner; setRel(s, loser, winner, 'ally'); L.stab = 50; L.ws = 50;
     for (const e of warsOf(s, winner)) setRel(s, loser, e, 'war');
     log(s, `${L.name} 成為 ${s.nations[winner].name} 的傀儡國`, involves(s, winner));
+    humanOut(s, loser, `成為 ${s.nations[winner].name} 的傀儡國`);
   }
 }
 function eliminate(s, n, by, quiet) {
@@ -1863,7 +1884,8 @@ function eliminate(s, n, by, quiet) {
   Object.keys(s.rel).forEach(k => { const [a, b] = k.split('|').map(Number); if (a === n || b === n) delete s.rel[k]; }); s.relv = (s.relv || 0) + 1;
   s.nations.forEach(o => { if (o.master === n) o.master = -1; });
   if (!quiet) log(s, `${Nn.name} 滅亡了`, true);
-  if (n === s.player && !s.over) s.over = { win: false, reason: `${Nn.name} 已經滅亡` };
+  if (n === s.player && !s.over && !s.mp) s.over = { win: false, reason: `${Nn.name} 已經滅亡` };
+  humanOut(s, n, `${Nn.name} 已經滅亡`);
 }
 
 /* ---------------- diplomacy ---------------- */
@@ -1887,23 +1909,23 @@ function aiWantsAid(s, c, b, a) {
 function requestAid(s, b, a) { // b was attacked by a: b's party / league / allies may come to help
   for (const c of alive(s)) {
     if (c.id === a || c.id === b || !friendly(s, c.id, b) || atWar(s, c.id, a) || friendly(s, c.id, a) || c.master >= 0 || hasNap(s, c.id, a)) continue;
-    if (c.id === s.player) { if (!s.aidReq.some(r => r.from === b && r.vs === a)) { s.aidReq.push({ from: b, vs: a, d: day(s) }); log(s, `${nm(s, b)} 遭到 ${nm(s, a)} 攻擊，向你求援（到「黨務」分頁回應）`, true); } continue; }
+    if (isH(s, c.id)) { if (!s.aidReq.some(r => r.from === b && r.vs === a && (r.to ?? s.player) === c.id)) { s.aidReq.push({ from: b, vs: a, d: day(s), to: c.id }); if (c.id === s.player) log(s, `${nm(s, b)} 遭到 ${nm(s, a)} 攻擊，向你求援（到「黨務」分頁回應）`, true); } continue; }
     if (aiWantsAid(s, c, b, a)) declareWar(s, c.id, a, b);
   }
 }
-function answerAid(s, i, yes) {
-  const r = s.aidReq[i]; if (!r) return; s.aidReq.splice(i, 1);
-  if (!yes) { log(s, `你婉拒了 ${nm(s, r.from)} 的求援`, false); return; }
-  if (!s.nations[r.from].alive || !s.nations[r.vs].alive) return;
-  declareWar(s, s.player, r.vs, r.from);
+function answerAid(s, n, from, vs, yes) { // n answers the call for help from `from` against `vs`
+  const i = s.aidReq.findIndex(r => r.from === from && r.vs === vs && (r.to ?? s.player) === n); const r = s.aidReq[i]; if (!r) return '這個求援已經失效'; s.aidReq.splice(i, 1);
+  if (!yes) { log(s, `${nm(s, n)} 婉拒了 ${nm(s, r.from)} 的求援`, n === s.player || r.from === s.player); return null; }
+  if (!s.nations[r.from].alive || !s.nations[r.vs].alive) return null;
+  declareWar(s, n, r.vs, r.from); return null;
 }
 function declareWar(s, a, b, aidOf) {
   const A = s.nations[a], B = s.nations[b];
   if (!A.alive || !B.alive || a === b || atWar(s, a, b) || friendly(s, a, b) || A.master >= 0) return false;
   if (s.tut && a !== s.player) return false;
-  if (a !== s.player && treatyUntil(s, 'def', a, b)) return false; // the computer keeps its mutual-defence treaties
-  if (hasNap(s, a, b)) { // only the player can tear up a pact, and it costs
-    if (a !== s.player) return false;
+  if (!isH(s, a) && treatyUntil(s, 'def', a, b)) return false; // the computer keeps its mutual-defence treaties
+  if (hasNap(s, a, b)) { // only a person can tear up a pact, and it costs
+    if (!isH(s, a)) return false;
     delete s.nap[rkey(a, b)]; A.stab -= 10; A.ws -= 5; log(s, `${A.name} 撕毀與 ${B.name} 的互不侵犯條約（穩定度 −10）`, true);
   }
   if (s.tr) for (const k of ['def', 'pass']) if (treatyUntil(s, k, a, b)) { delete s.tr[k][rkey(a, b)]; if (k === 'def') { A.stab -= 6; log(s, `${A.name} 撕毀與 ${B.name} 的${TREATY.def}（穩定度 −6）`, involves(s, a, b)); } }
@@ -1961,7 +1983,8 @@ function aiAcceptPeace(s, ai, other) {
 function proposePeace(s, a, b) {
   if (!atWar(s, a, b)) return { ok: false, msg: '目前沒有交戰' };
   const w = s.wars[rkey(a, b)]; if (w && !s.tut && (s.t - w.start) / DAY < PEACE_WAIT) return { ok: false, msg: `${nm(s, b)}：戰爭才剛開始，不談` };
-  if (aiAcceptPeace(s, b, a)) { makePeace(s, a, b); return { ok: true, msg: `${nm(s, b)} 接受了和談` }; }
+  const g = hGate(s, a, b, 'proposePeace', [a, b], '和談'); if (g) return g;
+  if (s._acc || aiAcceptPeace(s, b, a)) { makePeace(s, a, b); return { ok: true, msg: `${nm(s, b)} 接受了和談` }; }
   return { ok: false, msg: `${nm(s, b)} 拒絕和談，他們認為自己還能贏` };
 }
 /* ---------------- negotiated peace with terms ----------------
@@ -2014,8 +2037,9 @@ function negotiatePeace(s, a, b, t) {
   if (!atWar(s, a, b)) return { ok: false, msg: '目前沒有交戰' };
   const w = s.wars[rkey(a, b)]; if (w && !s.tut && (s.t - w.start) / DAY < PEACE_WAIT) return { ok: false, msg: `${nm(s, b)}：戰爭才剛開始，不談` };
   const err = termsCheck(s, a, b, t); if (err) return { ok: false, msg: err };
+  const g = hGate(s, a, b, 'negotiatePeace', [a, b, t], '和談條件'); if (g) return g;
   const o = peaceOdds(s, a, b, t);
-  if (s.tut || o.margin >= -Math.abs(o.budget) * 0.1 * (rnd(s) * 2 - 1)) { applyTerms(s, a, b, t); return { ok: true, msg: `${nm(s, b)} 接受了你的條件，雙方停戰` }; }
+  if (s.tut || s._acc || o.margin >= -Math.abs(o.budget) * 0.1 * (rnd(s) * 2 - 1)) { applyTerms(s, a, b, t); return { ok: true, msg: `${nm(s, b)} 接受了你的條件，雙方停戰` }; }
   return { ok: false, msg: `${nm(s, b)} 拒絕：${o.cost > 0 && o.budget < 0 ? '他們認為自己正佔上風' : '條件太苛刻'}` };
 }
 
@@ -2024,8 +2048,10 @@ function askHelp(s, a, c, kind, vs) {
   const A = s.nations[a], C = s.nations[c];
   if (!C || !C.alive || c === a || !friendly(s, a, c)) return { ok: false, msg: noParty(s) ? '只能向同盟求援' : '只能向同黨、同互助會或盟友求援' };
   if (C.master >= 0 && C.master !== a) return { ok: false, msg: `${C.name} 是別國的傀儡，無法自主決定` };
+  if (kind === 'join' && (vs === undefined || !atWar(s, a, vs))) return { ok: false, msg: '先選一個正在和你交戰的對象' };
+  const g = hGate(s, a, c, 'askHelp', [a, c, kind, vs], kind === 'join' ? `一起對 ${nm(s, vs)} 開戰` : '派兵支援'); if (g) return g;
   C.helpAsk = C.helpAsk || {}; const key = kind + ':' + a, last = C.helpAsk[key];
-  if (last !== undefined && day(s) - last < 10) return { ok: false, msg: `${C.name} 第 ${last} 天才回應過你，${10 - (day(s) - last)} 天後再問` };
+  if (!s._acc && last !== undefined && day(s) - last < 10) return { ok: false, msg: `${C.name} 第 ${last} 天才回應過你，${10 - (day(s) - last)} 天後再問` };
   const wc = warsOf(s, c).length, M = s.map;
   const adjTo = e => { for (let p = 0; p < M.P; p++) if (s.prov[p].o === c && M.nodes[p].adj.some(j => j < M.P && s.prov[j].o === e)) return true; return false; };
   const base = (sameBloc(s, a, c) ? 0.15 : 0) + ({ aggressive: 0.12, defensive: -0.08, opportunist: -0.04 }[C.pers] || 0) + (C.stab < 30 ? -0.3 : 0) + (C.party >= 0 ? (C.trust - 60) * 0.004 : 0);
@@ -2037,7 +2063,7 @@ function askHelp(s, a, c, kind, vs) {
     C.helpAsk[key] = day(s);
     if (sameCamp(s, c, vs)) { log(s, `${C.name} 拒絕參戰：${nm(s, vs)} 是同派政黨，參戰違反黨規`, a === s.player); return { ok: false, msg: `${C.name} 拒絕：${nm(s, vs)} 是同派政黨，參戰違反黨規` }; }
     let pr = 0.3 + base + (adjTo(vs) ? 0.2 : -0.12) - wc * 0.15 + (power(s, c, false) < power(s, vs, false) * 0.3 ? -0.2 : 0);
-    if (rnd(s) < pr) { declareWar(s, c, vs, a); return { ok: true, msg: `${C.name} 答應參戰，對 ${nm(s, vs)} 宣戰` }; }
+    if (s._acc || rnd(s) < pr) { declareWar(s, c, vs, a); return { ok: true, msg: `${C.name} 答應參戰，對 ${nm(s, vs)} 宣戰` }; }
     const why = wc >= 2 ? '自己的戰事吃緊' : !adjTo(vs) ? '距離太遠，鞭長莫及' : '目前不想開戰';
     log(s, `${C.name} 婉拒參戰（${why}）`, false); return { ok: false, msg: `${C.name} 婉拒參戰（${why}）` };
   }
@@ -2047,7 +2073,7 @@ function askHelp(s, a, c, kind, vs) {
   C.helpAsk[key] = day(s);
   if (total < 4 || !pool.length) { const why = total < 4 ? '兵力不足' : '部隊都在前線或行軍中，抽不出兵'; log(s, `${C.name} 婉拒派兵（${why}）`, false); return { ok: false, msg: `${C.name} 婉拒派兵（${why}）` }; }
   let pr = 0.45 + base - wc * 0.18 + (vs !== undefined && atWar(s, c, vs) ? 0.15 : 0);
-  if (!(rnd(s) < pr)) { const why = wc ? '自己也在打仗，抽不出兵' : '想保留兵力'; log(s, `${C.name} 婉拒派兵（${why}）`, false); return { ok: false, msg: `${C.name} 婉拒派兵（${why}）` }; }
+  if (!(s._acc || rnd(s) < pr)) { const why = wc ? '自己也在打仗，抽不出兵' : '想保留兵力'; log(s, `${C.name} 婉拒派兵（${why}）`, false); return { ok: false, msg: `${C.name} 婉拒派兵（${why}）` }; }
   const k = Math.max(1, Math.min(5, Math.round(total * 0.3))), units = [];
   pool.sort((x, y) => y.u.length - x.u.length);
   for (const x of pool) {
@@ -2107,9 +2133,10 @@ function proposeNap(s, a, b) {
   if (hasNap(s, a, b)) return { ok: false, msg: `條約有效到第 ${napUntil(s, a, b)} 天` };
   if (B.master >= 0) return { ok: false, msg: `${B.name} 是傀儡國，無法自主簽約` };
   B.askNap = B.askNap || {}; const last = B.askNap[a];
-  if (last !== undefined && day(s) - last < 10) return { ok: false, msg: `${B.name} 第 ${last} 天才拒絕過，${10 - (day(s) - last)} 天後再問` };
+  if (!isH(s, b) && last !== undefined && day(s) - last < 10) return { ok: false, msg: `${B.name} 第 ${last} 天才拒絕過，${10 - (day(s) - last)} 天後再問` };
+  const g = hGate(s, a, b, 'proposeNap', [a, b], '互不侵犯條約'); if (g) return g;
   B.askNap[a] = day(s);
-  if (s.tut || aiAcceptNap(s, b, a)) { signNap(s, a, b); return { ok: true, msg: `${B.name} 同意簽訂互不侵犯條約（${NAP_DAYS} 天）` }; }
+  if (s.tut || s._acc || aiAcceptNap(s, b, a)) { signNap(s, a, b); return { ok: true, msg: `${B.name} 同意簽訂互不侵犯條約（${NAP_DAYS} 天）` }; }
   return { ok: false, msg: `${B.name} 婉拒了互不侵犯條約` };
 }
 /* ---------------- 同盟談條件: alliance members trade goods, money and land ---------------- */
@@ -2169,7 +2196,8 @@ function moveLand(s, it, from, to) { const M = s.map, R = M.rs;
 function proposeTrade(s, a, b, t) {
   const err = tradeCheck(s, a, b, t); if (err) return { ok: false, msg: err };
   const A = s.nations[a], B = s.nations[b];
-  if (b !== s.player) { const od = tradeOdds(s, a, b, t); if (od.margin < 0) return { ok: false, msg: od.risk || `${B.name} 覺得不划算，拒絕了` }; }
+  const g = hGate(s, a, b, 'proposeTrade', [a, b, t], t.nap ? '條約' : '交易'); if (g) return g;
+  if (!isH(s, b)) { const od = tradeOdds(s, a, b, t); if (od.margin < 0) return { ok: false, msg: od.risk || `${B.name} 覺得不划算，拒絕了` }; }
   const mv = (F, T, r) => { F.money -= r.m || 0; T.money += r.m || 0; F.steel -= r.s || 0; T.steel += r.s || 0; F.oil -= r.o || 0; T.oil += r.o || 0; F.mp -= r.p || 0; T.mp += r.p || 0; };
   const until = day(s) + (t.days || 60), ga = (t.ga || []).map(id => s.armies.find(x => x.id === id)).filter(Boolean), ta = (t.ta || []).map(id => s.armies.find(x => x.id === id)).filter(Boolean);
   const desc = (r, l, arm) => [r.m ? `金 ${r.m}` : '', r.s ? `鋼 ${r.s}` : '', r.o ? `油 ${r.o}` : '', r.p ? `人力 ${r.p}` : '', ...l.map(it => (t.lease ? '租借' : '') + landName(s, it)), ...arm.map(x => `借兵 ${x.u.length} 個單位`)].filter(Boolean).join('、') || '—';
@@ -2234,7 +2262,7 @@ function spyCaught(s, op) { // the agent is caught: the target knows who sent th
   log(s, `${T.name} 抓到 ${O.name} 派來${K.name}的間諜`, involves(s, op.o, op.t)); T.spiedOn = day(s);
   if (friendly(s, op.o, op.t)) { O.stab -= 3; if (s.pm && !noParty(s)) trustAdd(s, op.o, -6, op.o === s.player ? '對同黨派間諜被抓' : ''); return; }
   O.stab -= 1; T.ws += 3;
-  if (op.t !== s.player && !atWar(s, op.t, op.o) && !hasNap(s, op.t, op.o) && T.master < 0 && rnd(s) < ({ aggressive: 0.35, opportunist: 0.2, balanced: 0.12, defensive: 0.05 }[T.pers] || 0.1) && power(s, op.t, true) > power(s, op.o, true) * 0.7) declareWar(s, op.t, op.o); }
+  if (!isH(s, op.t) && !atWar(s, op.t, op.o) && !hasNap(s, op.t, op.o) && T.master < 0 && rnd(s) < ({ aggressive: 0.35, opportunist: 0.2, balanced: 0.12, defensive: 0.05 }[T.pers] || 0.1) && power(s, op.t, true) > power(s, op.o, true) * 0.7) declareWar(s, op.t, op.o); }
 function spyDaily(s) {
   for (const N of s.nations) if (N.alive && N.ci) { N.money -= CI_UPK * N.ci; if (N.money < 0) { N.ci--; if (N.id === s.player) log(s, '錢不夠，反間單位縮編了一級', true); } }
   if (!s.spies || !s.spies.length) return;
@@ -2282,9 +2310,10 @@ function proposeTreaty(s, a, b, k) {
   if (treatyUntil(s, k, a, b)) return { ok: false, msg: `${TREATY[k]}有效到第 ${treatyUntil(s, k, a, b)} 天` };
   if (B.master >= 0) return { ok: false, msg: `${B.name} 是傀儡國，無法自主簽約` };
   B.askTr = B.askTr || {}; const key = k + a, last = B.askTr[key];
-  if (b !== s.player && last !== undefined && day(s) - last < 10) return { ok: false, msg: `${B.name} 第 ${last} 天才拒絕過，${10 - (day(s) - last)} 天後再問` };
+  if (!isH(s, b) && last !== undefined && day(s) - last < 10) return { ok: false, msg: `${B.name} 第 ${last} 天才拒絕過，${10 - (day(s) - last)} 天後再問` };
+  const g = hGate(s, a, b, 'proposeTreaty', [a, b, k], TREATY[k]); if (g) return g;
   B.askTr[key] = day(s);
-  if (b !== s.player && !aiAcceptTreaty(s, b, a, k)) return { ok: false, msg: `${B.name} 婉拒了${TREATY[k]}` };
+  if (!isH(s, b) && !aiAcceptTreaty(s, b, a, k)) return { ok: false, msg: `${B.name} 婉拒了${TREATY[k]}` };
   s.tr = s.tr || {}; s.tr[k] = s.tr[k] || {}; s.tr[k][rkey(a, b)] = day(s) + TREATY_DAYS;
   log(s, `${nm(s, a)} 與 ${nm(s, b)} 簽訂${TREATY[k]}，有效到第 ${day(s) + TREATY_DAYS} 天`, involves(s, a, b)); return { ok: true, msg: `${B.name} 同意簽訂${TREATY[k]}（${TREATY_DAYS} 天）` }; }
 function cancelTreaty(s, a, b, k) { if (!treatyUntil(s, k, a, b)) return '沒有這個條約'; delete s.tr[k][rkey(a, b)]; log(s, `${nm(s, a)} 終止了與 ${nm(s, b)} 的${TREATY[k]}`, involves(s, a, b)); return null; }
@@ -2341,10 +2370,11 @@ function proposeAlly(s, a, b) {
   const hostile = warsOf(s, a).some(e => friendly(s, b, e));
   if (hostile) return { ok: false, msg: `${B.name} 不會跟盟友的敵人結盟` };
   const now = day(s); B.askAlly = B.askAlly || {}; if (B.askAlly[a] && now - B.askAlly[a] < 10) return { ok: false, msg: `${B.name} 最近才拒絕過，過幾天再問` };
-  B.askAlly[a] = now;
   if (s.pm && sameBloc(s, a, b)) return { ok: false, msg: '同黨或同互助會本來就是同盟' };
+  const g = hGate(s, a, b, 'proposeAlly', [a, b], '結盟'); if (g) return g;
+  B.askAlly[a] = now;
   const opp = opposed(s, a, b);
-  const ok = opp ? (B.pers === 'opportunist' && rnd(s) < 0.12) : (common || (power(s, a, false) > power(s, b, false) * 0.8 && rnd(s) < 0.45 && B.pers !== 'aggressive'));
+  const ok = s._acc ? true : opp ? (B.pers === 'opportunist' && rnd(s) < 0.12) : (common || (power(s, a, false) > power(s, b, false) * 0.8 && rnd(s) < 0.45 && B.pers !== 'aggressive'));
   if (ok) { setRel(s, a, b, 'ally'); log(s, `${nm(s, a)} 與 ${B.name} 結為同盟`, true); if (opp) { trustAdd(s, a, -25, '和對立陣營結盟，違反黨規'); trustAdd(s, b, -25, '和對立陣營結盟，違反黨規'); } return { ok: true, msg: `${B.name} 同意結盟` }; }
   return { ok: false, msg: `${B.name} 婉拒了結盟` };
 }
@@ -2415,9 +2445,10 @@ function proposeAlliance(s, a, b, ai, force) {
   const members = new Set([a, b]); if (into >= 0) alive(s).forEach(o => { if (o.league === into) members.add(o.id); });
   const share = [...members].reduce((t, m) => t + vpOf(s, m), 0) / totalVP(s);
   if (share > COAL) return { ok: false, msg: `${B.name} 擔心同盟人口超過${s.map.whole || '全臺'}一半，會引來各國圍攻（合計 ${Math.round(share * 100)}%）` };
+  const g = !force && hGate(s, a, b, 'proposeAlliance', [a, b], '結盟'); if (g) return g;
   B.askAlly[a] = now;
   const common = warsOf(s, a).some(e => atWar(s, b, e)), weak = power(s, b, false) < power(s, a, false) * 0.9;
-  const ok = force || common || (rnd(s) < (weak ? 0.55 : 0.35) && B.pers !== 'aggressive') || (B.pers === 'aggressive' && rnd(s) < 0.15);
+  const ok = force || s._acc || common || (rnd(s) < (weak ? 0.55 : 0.35) && B.pers !== 'aggressive') || (B.pers === 'aggressive' && rnd(s) < 0.15);
   if (!ok) return { ok: false, msg: `${B.name} 婉拒了結盟` };
   if (into < 0) { const e1 = createLeague(s, a); if (e1) return { ok: false, msg: e1 }; const e2 = joinLeague(s, b, A.league); if (e2) return { ok: false, msg: e2 }; }
   else { const e = joinLeague(s, joiner, into); if (e) return { ok: false, msg: e }; } // joining can still fail (a member is at war with a friend of the joiner)
@@ -2448,14 +2479,14 @@ function leaveLeague(s, n, quiet) {
 function grantOf(t) { return [Math.round(34 + 1.4 * t), Math.round(8 + 0.35 * t), 0, Math.round(8 + 0.2 * t)]; }
 function aiAlliances(s) { // computer nations look for partners: someone fighting the same enemy, or worried about the same big neighbour
   for (const N of alive(s)) {
-    if (N.id === s.player || N.master >= 0 || rnd(s) > 0.06 || (N.league >= 0 && leagueSize(s, N.league) >= LEAGUE_MAX)) continue;
+    if (isH(s, N.id) || N.master >= 0 || rnd(s) > 0.06 || (N.league >= 0 && leagueSize(s, N.league) >= LEAGUE_MAX)) continue;
     const M = s.map, nb = new Set(), foes = warsOf(s, N.id); for (const p of provsOf(s, N.id)) for (const j of M.nodes[p].adj) if (j < M.P) nb.add(s.prov[j].o);
     const big = [...nb].filter(o => o >= 0 && o !== N.id && !friendly(s, N.id, o) && power(s, o, true) > power(s, N.id, true) * 1.3);
     const cands = [...nb].filter(o => o >= 0 && o !== N.id && s.nations[o].alive && !atWar(s, N.id, o) && !(N.league >= 0 && s.nations[o].league >= 0) && !inLead(s, o) && s.nations[o].master < 0);
     if (!cands.length) continue;
     const sc = new Map(cands.map(o => [o, (foes.some(e => atWar(s, o, e)) ? 3 : 0) + (big.some(b => b !== o && neighborsOf(s, o).has(b)) ? 1.5 : 0) + rnd(s) * 2]));
     const o = cands.reduce((b, x) => sc.get(x) > sc.get(b) ? x : b, cands[0]);
-    if (o === s.player) { const d = day(s); if (d >= 15 && !(N.askPl > d - 25) && !s.pending.some(x => x.type === 'ally')) { N.askPl = d; s.pending.push({ type: 'ally', from: N.id }); log(s, `${N.name} 邀請你結盟`, true); } }
+    if (isH(s, o)) { const d = day(s); if (d >= 15 && !(N.askPl > d - 25) && !s.pending.some(x => x.type === 'ally' && x.to === o)) { N.askPl = d; pend(s, { type: 'ally', from: N.id, to: o, t: s.t }); if (o === s.player) log(s, `${N.name} 邀請你結盟`, true); } }
     else proposeAlliance(s, N.id, o, true);
   }
 }
@@ -2472,7 +2503,7 @@ function congress(s) {
   }
   const apps = s.apps; s.apps = []; for (const ap of apps) reviewApp(s, ap);
   for (const N of alive(s)) {
-    if (N.id === s.player || N.master >= 0) continue;
+    if (isH(s, N.id) || N.master >= 0) continue;
     if (N.party >= 0) { if (N.trust < 30 && N.pers === 'opportunist' && rnd(s) < 0.3) leaveParty(s, N.id, false); continue; }
     if (noParty(s)) continue;
     if (rnd(s) < 0.15) {
@@ -2656,7 +2687,7 @@ function combat(s) {
       if (!isSea && airSup(s, node, o)) A *= 1.2;
       if (road || isSea || s.prov[node].c !== o) A *= strain(o);
       if (M.rs && nearConv(s, node, '軍械庫', o)) A *= 1.1;
-      if (o === s.player) A *= P_ATK[s.diff]; else if (s.diff === 2) A *= 1.05;
+      if (isH(s, o)) A *= P_ATK[s.diff]; else if (s.diff === 2) A *= 1.05;
       if (A <= 0) continue;
       fought = true;
       const per = A * K_DMG / enem.length, oDD = isSea && list.some(b => b.o === o && b.navy && b.u.some(u => u.t === 'dd'));
@@ -2870,7 +2901,7 @@ function provinceDaily(s) {
     const wc = warsOf(s, n).length; t -= Math.min(20, wc * 5);
     t += (avgNb[p] - 55) * 0.25;
     if (P.b.prop) t += 12; if (M.rs && hasConv(s, p, '民防指揮所')) t += 10;
-    if (n === s.player) t += P_MOR[s.diff];
+    if (isH(s, n)) t += P_MOR[s.diff];
     if (M.nodes[p].feat.includes('lake')) t += 4;
     if (s.armies.some(a => a.node === p && a.o === n && !a.navy && atNode(a))) t += GARRISON_MOR;
     if (s.armies.some(a => a.node === p && a.o === n && hasTr(genOf(s, a), 'inspire'))) t += 5;
@@ -2904,7 +2935,7 @@ function provinceDaily(s) {
     const ok2 = Math.min(1, ovk[n] || 0); // an overextended dominant party keeps a weaker grip on what it took
     // unrest is now rare (−97%) and each place gets a long quiet spell afterwards; only an overextended dominant side keeps the old risk on land it took
     const unrestK = ok2 > 0 && P.c !== n ? 0.03 + 0.97 * Math.min(1, ok2) : 0.03;
-    if (threat > 0 && p !== Nn.cap && !(P.rebT > day(s)) && rnd(s) < threat * 0.07 * unrestK * (1 - supp * (1 - 0.6 * ok2)) * (1 + 1.5 * ok2) * (n === s.player ? P_REB[s.diff] : 1) * (s.pm ? 0.5 : 1) * (s.map.rs ? 0.4 : 1)) rebellion(s, p, threat, ok2 > 0 && P.c !== n); // 松山: neighbourhoods rarely rise up
+    if (threat > 0 && p !== Nn.cap && !(P.rebT > day(s)) && rnd(s) < threat * 0.07 * unrestK * (1 - supp * (1 - 0.6 * ok2)) * (1 + 1.5 * ok2) * (isH(s, n) ? P_REB[s.diff] : 1) * (s.pm ? 0.5 : 1) * (s.map.rs ? 0.4 : 1)) rebellion(s, p, threat, ok2 > 0 && P.c !== n); // 松山: neighbourhoods rarely rise up
   }
 }
 function economy(s) {
@@ -2917,7 +2948,7 @@ function economy(s) {
     if (P.c !== P.o) m *= (0.25 + 0.75 * P.cp / 100) * POL[n.policy].prod;
     if (P.bomb > 0) m *= 0.5; if (P.sab || (P.sabU || 0) > day(s)) m = 0;
     if (M.nodes[p].terr === 'farm' && season(s) === 2) m *= 1.3;
-    if (P.o !== s.player) m *= AI_INC[s.diff];
+    if (!isH(s, P.o)) m *= AI_INC[s.diff];
     const I = inc[P.o]; I[0] += r[0] * m; I[1] += r[1] * m; I[2] += r[2] * m; I[3] += r[3] * m * (0.6 + n.ws / 125);
     if (M.rs) (M.nodes[p].poi || []).forEach((f, i) => { if (!f.r) return; const fo = facOwner(s, p, i); if (fo === P.o || !s.nations[fo] || !s.nations[fo].alive) return; for (let x = 0; x < 4; x++) { I[x] -= f.r[x] * m; inc[fo][x] += f.r[x] * m; } }); // a facility in a block someone else holds pays them
     gross[P.o] += r[0] * m;
@@ -3042,14 +3073,14 @@ function nationDaily(s) {
     const wc = warsOf(s, n.id).length;
     const avgM = mine.reduce((v, p) => v + s.prov[p].m, 0) / mine.length;
     let t = 55 + (wc ? 0 : 10) - 6 * Math.min(3, wc) + (avgM - 50) * 0.4 - (n.capLost > 0 ? 15 : 0) - (n.broke ? 15 : 0) + Math.min(10, n.rc * 1.5) + (n.pers === 'aggressive' && wc ? 5 : 0);
-    if (n.id !== s.player) t += AI_STAB[s.diff];
+    if (!isH(s, n.id)) t += AI_STAB[s.diff];
     n.stab = clamp(n.stab + clamp(t - n.stab, -1.5, 1), 0, 100);
     const defensive = warsOf(s, n.id).some(e => { const w = s.wars[rkey(n.id, e)]; return w && w.att !== n.id; });
     const w = 50 + (defensive ? 15 : 0) + (wc ? 5 : 0) + clamp(n.rc * 3 - n.rl * 1.2, -25, 20) + (n.pers === 'aggressive' ? 10 : 0);
     n.ws = clamp(n.ws + clamp(w - n.ws, -1.5, 1.5), 0, 100);
     n.rc *= 0.9; n.rl *= 0.9; if (n.capLost > 0) n.capLost--;
     if (s.pm && n.party >= 0) n.trust += (60 - n.trust) * 0.01;
-    if (n.stab < 15 && day(s) - n.cw > 60 && mine.length >= 4 && (s.stats.civil || 0) < CIVIL_MAX && rnd(s) < (15 - n.stab) / 15 * 0.015 * (n.id === s.player ? P_REB[s.diff] : 1)) civilWar(s, n.id);
+    if (n.stab < 15 && day(s) - n.cw > 60 && mine.length >= 4 && (s.stats.civil || 0) < CIVIL_MAX && rnd(s) < (15 - n.stab) / 15 * 0.015 * (isH(s, n.id) ? P_REB[s.diff] : 1)) civilWar(s, n.id);
   }
 }
 const COAL = +(globalThis.__COAL || 0.5); // when one party holds more than this share, the others start ganging up on it
@@ -3066,7 +3097,7 @@ const isIndGroup = (s, g) => !noParty(s) && (g[0] === 'l' || (g[0] === 'n' && s.
 function grandCoalition(s, g) {
   const M = s.map, inG = n => groupOf(s, n) === g;
   for (const N of alive(s)) {
-    if (N.id === s.player || inG(N.id) || N.master >= 0 || N.ws < 25) continue;
+    if (isH(s, N.id) || inG(N.id) || N.master >= 0 || N.ws < 25) continue;
     const foes = new Set(); for (const p of provsOf(s, N.id)) for (const j of M.nodes[p].adj) if (j < M.P && inG(s.prov[j].o)) foes.add(s.prov[j].o);
     for (const f of foes) if (!atWar(s, N.id, f) && !friendly(s, N.id, f) && !hasNap(s, N.id, f)) { N.lastDecl = -99; declareWar(s, N.id, f); }
   }
@@ -3095,7 +3126,8 @@ function victory(s) {
     return;
   }
   const rank = () => alive(s).map(n => ({ id: n.id, name: n.name, vp: vpOf(s, n.id) })).sort((a, b) => b.vp - a.vp);
-  if (pv / tv >= 0.5) { s.over = { win: true, reason: `你控制了鐵脊島一半以上的勝利點數`, ranking: rank() }; return; }
+  const wH = (s.humans || [s.player]).find(h => s.nations[h] && vpOf(s, h) / tv >= 0.5);
+  if (wH !== undefined) { s.over = { win: wH === s.player, winner: wH, reason: wH === s.player ? `你控制了鐵脊島一半以上的勝利點數` : `玩家 ${nm(s, wH)} 控制了鐵脊島一半以上的勝利點數`, ranking: rank() }; return; }
   if ((!s.noEnd && day(s) > END_DAY) || s.endNow) {
     const r = rank(); const pos = r.findIndex(x => x.id === s.player) + 1;
     s.over = { win: pos === 1, reason: pos === 1 ? `${s.endNow ? '結束！' : '時間到！'}你的勝利點數排名第一` : `${s.endNow ? '結束' : '時間到'}，你的勝利點數排名第 ${pos}`, ranking: r };
@@ -3116,7 +3148,7 @@ function aiMoveCap(s, n) { // a capital with enemy troops at the gate moves back
 function aiDaily(s) {
   const d = day(s);
   for (const n of s.nations) {
-    if (!n.alive || n.id === s.player || n.capitPending) continue;
+    if (!n.alive || isH(s, n.id) || n.capitPending) continue;
     aiProduce(s, n); aiGenerals(s, n.id); aiBlock(s, n); aiConvert(s, n); aiSpy(s, n); aiMoveCap(s, n);
     if ((d + n.id) % 2 === 0) aiDiplo(s, n);
   }
@@ -3196,7 +3228,7 @@ function aiProduce(s, n) {
   }
 }
 function aiNapWith(s, id, o) { // ask o for a non-aggression pact (the player gets a prompt)
-  if (o === s.player) { if (day(s) >= 15 && !s.pending.some(x => x.type === 'nap' && x.from === id)) { s.pending.push({ type: 'nap', from: id }); log(s, `${s.nations[id].name} 提議與你簽訂互不侵犯條約`, true); } return; }
+  if (isH(s, o)) { if (day(s) >= 15 && !s.pending.some(x => x.type === 'nap' && x.from === id && x.to === o)) { pend(s, { type: 'nap', from: id, to: o, t: s.t }); if (o === s.player) log(s, `${s.nations[id].name} 提議與你簽訂互不侵犯條約`, true); } return; }
   const O = s.nations[o]; O.askNap = O.askNap || {}; const l = O.askNap[id]; if (l !== undefined && day(s) - l < 10) return;
   if (aiAcceptNap(s, o, id)) signNap(s, id, o, true); else O.askNap[id] = day(s);
 }
@@ -3211,9 +3243,9 @@ function aiDiplo(s, n) {
     const two = e === drop && age >= PEACE_WAIT && rnd(s) < 0.5;
     if (age < 8 && !two) continue;
     if (two || n.ws < 35 || my < power(s, e, true) * 0.6 || (age > PACE.seek && rnd(s) < 0.1)) {
-      if (e === s.player) { if (!s.tut && !s.pending.some(x => x.type === 'peace' && x.from === id)) {
+      if (isH(s, e)) { if (!s.tut && !s.pending.some(x => x.type === 'peace' && x.from === id && x.to === e)) {
         const sc = (w && w.sc[id] || 0) - (w && w.sc[e] || 0), money = sc < 0 ? Math.max(0, Math.round(Math.min(n.money * 0.4, 30 + 30 * -sc) / 10) * 10) : 0;
-        s.pending.push({ type: 'peace', from: id, terms: money ? { get: { m: money } } : null }); log(s, `${n.name} 提議和談${money ? `，願意賠款 ${money} 金錢` : ''}`, true); } }
+        pend(s, { type: 'peace', from: id, to: e, t: s.t, terms: money ? { get: { m: money } } : null }); log(s, `${n.name} 提議和談${money ? `，願意賠款 ${money} 金錢` : ''}`, e === s.player); } }
       else if (aiAcceptPeace(s, e, id)) makePeace(s, id, e, !involves(s, id, e));
     }
   }
@@ -3250,13 +3282,13 @@ function aiDiplo(s, n) {
   return tail_();
   function tail_() {
     if (enemies.length && rnd(s) < 0.15) {
-      for (const o of alive(s)) { if (o.id === id || o.id === s.player || o.master >= 0 || friendly(s, id, o.id) || atWar(s, id, o.id) || opposed(s, id, o.id)) continue; if (enemies.some(e => atWar(s, o.id, e))) { setRel(s, id, o.id, 'ally'); log(s, `${n.name} 與 ${o.name} 結盟`, false); break; } }
+      for (const o of alive(s)) { if (o.id === id || isH(s, o.id) || o.master >= 0 || friendly(s, id, o.id) || atWar(s, id, o.id) || opposed(s, id, o.id)) continue; if (enemies.some(e => atWar(s, o.id, e))) { setRel(s, id, o.id, 'ally'); log(s, `${n.name} 與 ${o.name} 結盟`, false); break; } }
     }
   }
 }
 function aiHourly(s) {
   for (const n of s.nations) {
-    if (!n.alive || n.id === s.player) continue;
+    if (!n.alive || isH(s, n.id)) continue;
     if ((s.t / 6 + n.id) % (s.nations.length > 60 ? 4 : 2) !== 0) continue; // with hundreds of states, each plans its moves once a day
     if (s.tut && atWar(s, n.id, s.player)) continue;
     aiArmies(s, n.id); aiNavy(s, n.id); aiAir(s, n.id);
@@ -3543,6 +3575,7 @@ function threatWatch(s) { // tell the player about big enemy moves: an enemy mar
 }
 function step(s) {
   if (s.over || s.pending.some(p => p.type === 'capit')) return;
+  if (s.mp) mpFresh(s);
   s.t++;
   move(s); autoEvade(s); airPhase(s); combat(s); reinforce(s);
   if (s.t % 6 === 0) aiHourly(s);
@@ -3555,10 +3588,61 @@ function step(s) {
     if (s.pm) { const L = leadInfo(s), on = L.sh > COAL; if (on !== !!s.coal) { s.coal = on ? L.g : 0; log(s, on ? `${groupName(s, L.g)}控制了${s.map.whole || '全臺'} ${Math.round(L.sh * 100)}% 的${noParty(s) ? '人口' : '勝利點數'}，其他黨派開始聯手對抗` : `各黨勢力重新拉近，反${groupName(s, L.g)}聯盟解散`, true); } }
     civilGuard(s);
     if (noParty(s) && !noLeague(s)) aiAlliances(s);
-    if (s.pm) { const ci = congressIdx(day(s)); if (ci >= 0 && (s.cong || 0) <= ci) congress(s); s.aidReq = s.aidReq.filter(r => day(s) - r.d <= 6 && s.nations[r.from].alive && s.nations[r.vs].alive && !atWar(s, s.player, r.vs)); s.passed = {}; }
+    if (s.pm) { const ci = congressIdx(day(s)); if (ci >= 0 && (s.cong || 0) <= ci) congress(s); s.aidReq = s.aidReq.filter(r => day(s) - r.d <= 6 && s.nations[r.from].alive && s.nations[r.vs].alive && !atWar(s, r.to ?? s.player, r.vs)); s.passed = {}; }
     for (const n of s.nations) if (n.alive && !provsOf(s, n.id).length) eliminate(s, n.id, -1);
+    if (s.mp) s.pending = s.pending.filter(e => e.type === 'capit' || !(s.t - (e.t ?? s.t) > 7 * DAY)); // online: an offer nobody answered for a week lapses
     victory(s);
   }
+}
+
+/* ---------------- online: offers between people, and their answers ---------------- */
+function hGate(s, a, b, fn, args, label) { // one person asking another: it waits for their answer instead of the computer deciding
+  if (s._acc || a === b || !isH(s, a) || !isH(s, b)) return null;
+  if (s.pending.some(x => x.type === 'ask' && x.from === a && x.to === b && x.fn === fn)) return { ok: false, msg: `已經向 ${nm(s, b)} 提過了，等對方回覆` };
+  pend(s, { type: 'ask', from: a, to: b, fn, args: JSON.parse(JSON.stringify(args)), label, t: s.t });
+  if (b === s.player) log(s, `玩家 ${nm(s, a)} 向你提出${label}`, true);
+  return { ok: true, wait: 1, msg: `已向玩家 ${nm(s, b)} 提出${label}，等對方回覆` };
+}
+const ASKF = { proposePeace: (s, ...a) => proposePeace(s, ...a), negotiatePeace: (s, ...a) => negotiatePeace(s, ...a), proposeNap: (s, ...a) => proposeNap(s, ...a), proposeTreaty: (s, ...a) => proposeTreaty(s, ...a),
+  proposeTrade: (s, ...a) => proposeTrade(s, ...a), askHelp: (s, ...a) => askHelp(s, ...a), proposeAlly: (s, ...a) => proposeAlly(s, ...a), proposeAlliance: (s, ...a) => proposeAlliance(s, ...a) };
+function answer(s, n, id, k) { // n answers the offer `id` waiting for them: 'y' yes, 'n' no; a surrender: 'annex' or 'puppet'
+  const i = s.pending.findIndex(e => e.id === id && (e.to ?? s.player) === n); if (i < 0) return { ok: false, msg: '這個提議已經失效' };
+  const ev = s.pending[i]; s.pending.splice(i, 1); const yes = k === 'y';
+  if (ev.type === 'capit') { resolveCapit(s, ev.loser, ev.winner, k === 'annex'); return { ok: true, msg: '' }; }
+  if (ev.type === 'peace') { if (!yes || !atWar(s, n, ev.from)) return { ok: true, msg: '' }; const F = s.nations[ev.from], gm = ev.terms && ev.terms.get ? Math.min(ev.terms.get.m || 0, Math.max(0, Math.floor(F.money))) : 0; applyTerms(s, n, ev.from, gm ? { get: { m: gm } } : {}); return { ok: true, msg: `已和 ${F.name} 停戰` }; }
+  if (ev.type === 'nap') { if (yes && !atWar(s, n, ev.from) && !hasNap(s, n, ev.from) && !friendly(s, n, ev.from)) signNap(s, n, ev.from); return { ok: true, msg: '' }; }
+  if (ev.type === 'ally') { if (!yes) return { ok: true, msg: '' }; const r = proposeAlliance(s, ev.from, n, true, true); return { ok: r.ok, msg: r.ok ? `已和 ${nm(s, ev.from)} 結盟` : r.msg || '沒辦法結盟' }; }
+  if (ev.type === 'ask') {
+    if (!yes) { log(s, `${nm(s, n)} 拒絕了${ev.label}`, ev.from === s.player || n === s.player); return { ok: true, msg: '' }; }
+    const f = ASKF[ev.fn]; if (!f) return { ok: false, msg: '這個提議已經失效' };
+    s._acc = 1; let r; try { r = f(s, ...ev.args.map(v => v === null ? undefined : v)); } finally { s._acc = 0; }
+    const ok = r && r.ok !== false; log(s, ok ? `${nm(s, n)} 同意了 ${nm(s, ev.from)} 的${ev.label}` : `${nm(s, ev.from)} 的${ev.label}沒有成立：${(r && r.msg) || '條件已經不符'}`, ev.from === s.player || n === s.player);
+    return { ok, msg: ok ? '' : (r && r.msg) || '' };
+  }
+  return { ok: true, msg: '' };
+}
+function wingStop(s, n, id) { const w = s.wings.find(x => x.id === id && x.o === n); if (!w) return '找不到這個中隊'; w.m = null; return null; }
+function setPolicy(s, n, t) { const N = s.nations[n]; if (!N) return '找不到國家'; N.policy = t; return null; }
+function endNow(s) { if (!s.noEnd || s.over) return '這局不能手動結束'; s.endNow = true; victory(s); return null; }
+const MP_CACHES = ['_lone', '_pow', '_nb', '_lead', '_lead2', '_nc', '_lp'];
+function mpFresh(s) { for (const k of MP_CACHES) s[k] = null; } // online: forget what the screen may have cached, so every copy of the game decides from the same numbers
+function cksum(s) { // a fingerprint of the game, to check that every copy is still the same game
+  let h = 2166136261 >>> 0; const add = v => { const t = typeof v === 'number' ? (Number.isInteger(v) ? String(v) : v.toPrecision(15)) : String(v); for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619) >>> 0; h = Math.imul(h ^ 44, 16777619) >>> 0; };
+  add(s.t); add(s.rs); add(s.nextId); add(s.pid || 0); add(s.pending.length); add(s.armies.length);
+  for (const N of s.nations) { add(N.alive ? 1 : 0); add(N.money); add(N.steel); add(N.mp); add(N.stab); add(N.cap); add(N.league); add(N.master); }
+  for (const P of s.prov) { add(P.o); add(P.m); }
+  for (const a of s.armies) { add(a.id); add(a.o); add(a.node); add(a.u.length); let hp = 0; for (const u of a.u) hp += u.hp; add(hp); add(a.path.length); add(a.seg ?? -1); }
+  for (const k in s.rel) { add(k); add(s.rel[k]); }
+  return h;
+}
+function mpSave(s) { // the whole game for a player who joins or fell out of step (with what a plain save rebuilds later)
+  const st = save(s), sup = (s.sup || []).map(u => { if (!u) return null; const o = []; for (let i = 0; i < u.length; i++) if (u[i]) o.push(i); return o; });
+  return JSON.stringify({ st, sup, battle: s.battle || {}, cover: s.cover || {}, oos: s.armies.map(a => a.oos ? 1 : 0) });
+}
+function mpLoad(str, me) {
+  const o = JSON.parse(str), s = load(o.st), L = s.map.nodes.length;
+  s.sup = o.sup.map(v => { if (!v) return null; const u = new Uint8Array(L); for (const i of v) u[i] = 1; return u; });
+  s.battle = o.battle; s.cover = o.cover; s.armies.forEach((a, i) => { a.oos = !!o.oos[i]; }); s.player = me; return s;
 }
 
 /* ---------------- player commands ---------------- */
@@ -3765,6 +3849,7 @@ function load(str) {
   for (const n of s.nations) { if (n.party === undefined) { n.party = -1; n.league = -1; n.trust = 0; n.left = {}; } }
   if (noLeague(s)) for (const n of s.nations) n.league = -1; // 生活圈對戰 dropped alliances: old saves break theirs up
   s.toasts = []; s.battle = {}; s.cover = {}; supply(s);
+  if (!s.humans) s.humans = [s.player]; for (const e of s.pending) { if (!e.id) e.id = s.pid = (s.pid || 0) + 1; if (e.to === undefined) e.to = e.type === 'capit' ? e.winner : s.player; } // older saves: offers get a number and an addressee
   if (!s.nameV) { let h = (s.seed ^ 0x5bd1e995) >>> 0; const r = () => ((h = (Math.imul(h, 1664525) + 1013904223) >>> 0) / 4294967296); // rename the old-style names (deterministically, without touching the game's dice)
     const usedG = new Set(); for (const g of s.gens) { const pn = personName(usedG, r); g.name = pn.name; g.sx = pn.f ? 'f' : 'm'; usedG.add(pn.name); }
     const usedL = new Set(); for (const n of s.nations) if (n.leader) { n.leader = personName(usedL, r).name; usedL.add(n.leader); } s.nameV = 2; }
@@ -3777,7 +3862,7 @@ return { W, H, DAY, YEAR, year, END_DAY, nextCongress, victory, ekey, qMax, move
   declareWar, makePeace, proposePeace, proposeAlly, resolveCapit, queueBuild, cancelBuild, buildCheck,
   cmdSplit, cmdMerge, cmdWing, cmdRebase, cmdEvade, save, load,
   demolish, SPY, SPY_MAX, INTEL_DAYS, CI_COST, CI_UPK, ciLevel, hasIntel, intelUntil, spyOps, spyOdds, spyCheck, sendSpy, buyCI, dropCI, tradeLand, landName, landValue, tradeCheck, tradeOdds, LEND_DAYS, lendArmies, armyVal, lendVal, leaseOf, proposeTrade, proposeAlliance, garrisonAll, gatherPlan, gatherGo, quickBuild, mixFor, rallyList, rallyAll, rallyFor, landParts, garrisonPlan, garrisonSpread, PEACE_WAIT, LONE_BONUS, loneMode, isLone, DEF_BASE, PLAIN_DEF_BASE, DEF_CAP, P_ATK, batchDip, neighborsOf, TREATY, TREATY_DAYS, treatyUntil, hasPass, proposeTreaty, cancelTreaty, blkOwner, blkOwners, blkOf, facOwner, hostileNear, takeBlock, officeCheck, officeTake, onOwnRoad, BLK_TAKE_H, OFF_TAKE_H, convHas, bridgesOf, bridgeOut, BLOWN_DAYS, BLOWN_H, PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, winShare, holdDays, IND_SHARE, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
-  personName, isBorder, isBorderBlk, setRally, rallyOf, rallySeg, borderSeg, carriers, portWings, airAt, CV_WINGS, rel, atWar, friendly, warsOf, alive, day, provsOf, armyStr, power, vpOf, totalVP, garrison, airSup, dst, log, rnd };
+  personName, isBorder, isBorderBlk, isH, answer, hGate, wingStop, setPolicy, endNow, cksum, mpSave, mpLoad, mpFresh, setRally, rallyOf, rallySeg, borderSeg, carriers, portWings, airAt, CV_WINGS, rel, atWar, friendly, warsOf, alive, day, provsOf, armyStr, power, vpOf, totalVP, garrison, airSup, dst, log, rnd };
 })();
 if (typeof module !== 'undefined') module.exports = ENG;
 
@@ -4227,10 +4312,10 @@ const CLIP = (() => {
 
 </script>
 <script>
-const GAME_VER = {"v": "1.72", "date": "2026/12/31", "notes": ["搭捷運的部隊上車後會一路坐到底：經過敵方或被封的車站也不會停，只有遇到敵軍部隊才停下來打", "在車站打完仗（敵軍被打光或退走）後，會自動繼續原本的捷運行程；中途你下了新命令就照新命令走"]};
-const GAME_LOG = [{"v": "1.72", "date": "2026/12/31", "notes": ["搭捷運的部隊上車後會一路坐到底：經過敵方或被封的車站也不會停，只有遇到敵軍部隊才停下來打", "在車站打完仗（敵軍被打光或退走）後，會自動繼續原本的捷運行程；中途你下了新命令就照新命令走"]}, {"v": "1.71", "date": "2026/12/31", "notes": ["敵軍大舉進軍會提醒：交戰中的國家派出約 10 個單位以上的大軍朝你開來（占他全軍四成以上、約你全軍四成以上，或比當地守軍強一倍）時，會寫出是誰、多少兵、開往哪裡；首都被盯上時兵少一點也會提醒", "好幾國同時進軍時合成一則，一天最多一則（首都第一次被盯上會馬上提醒）；同一國 5 天內不重複，除非兵力多了一半、轉打首都或已經攻進來", "沒簽約的國家把大軍調到你邊界時也會提醒；原本就停在那裡不動的不算"]}, {"v": "1.70", "date": "2026/12/31", "notes": ["臺北市里內戰、區內戰的河道切得更細：從 19 段變成 45 段，每段約 1 公里，河上的分段線也畫得更清楚", "舊存檔裡在河上的船，讀檔時會回到自己港口旁邊的河段", "分散駐守可以改用「全國所有沒事的部隊」，國家分頁也新增「全國駐守」：已經在當地的兵直接留下，其餘由最近的部隊派過去"]}, {"v": "1.69", "date": "2026/12/31", "notes": ["敵軍警告變少了：只有敵軍兵力跟你全軍差不多、而且正在大舉移動（開往你的地方或已經攻進來）才會提醒；停在邊界不動的不算", "沒簽約國家的邊界集結也一樣，要兵力跟你全軍差不多才提醒", "同一處的威脅 5 天內只提醒一次，除非敵軍又多了一半或已經攻進來"]}, {"v": "1.68", "date": "2026/12/31", "notes": ["開新局時可以選「時間上限」：2250 天，或「不限時間」", "不限時間的局不會時間到，要等有人達成勝利條件；政黨模式的黨大會也會一直照季節召開", "不限時間的局可以在國家分頁按「結束這局」，照目前的勝利點數排名結束，再看結果和回顧動畫"]}, {"v": "1.67", "date": "2026/12/31", "notes": ["快速集結更好找：國家分頁新增「點地圖選集結點」，按了之後直接在地圖上點一個或好幾個地方，再按下方的「開始」", "點地方時，「快速集結」移到資料最上面；點部隊時也多了「叫部隊來這裡集結」"]}, {"v": "1.66", "date": "2026/12/31", "notes": ["新增「快速集結」：點一個我方的地方按「集結到這裡」，或先「加入集結點」選好幾處再「開始集結」；每支部隊會去離它最近的集結點，到了自動合併成一支", "集結可以限定多遠以內（24／48／72 小時）和兵種；沒在打仗的部隊才會被叫，守著崗位的守軍不動", "留守：首都、前線、有指派守軍的地方各至少留 1 個；也可以改成每個有兵的地方都留 1 個"]}, {"v": "1.65", "date": "2026/12/31", "notes": ["拿掉舊的遊戲名稱：網頁標題、畫面上方的名稱都改成「臺灣內戰」"]}, {"v": "1.64", "date": "2026/12/31", "notes": ["大批敵軍逼近時會警告你：紅色提示寫出是誰、約幾個單位、要打哪裡、你那裡有多少守軍，點一下就跳到那個地方；有音效時會響鼓聲，手機會震動", "還沒宣戰、也沒簽互不侵犯的國家在你邊界大量集結時，也會提醒你小心突襲", "同一處的威脅不會一直洗版：兩天內只提醒一次，除非敵軍變多一半或已經攻進來"]}, {"v": "1.63", "date": "2026/12/31", "notes": ["新增「快速建造」（國家分頁）：選一種兵或「自動配兵」、選數量，再選錢要全花還是保留 100／300 金，會自動分到各地排隊，靠前線的先排", "領土分成互不相連的幾塊時，每塊可以各設一個出兵點，各地造好的陸軍會去自己那一塊的出兵點", "對方提議和談、互不侵犯或邀請結盟時，會顯示對方的軍力（跟你比）、人口、同盟、正在跟誰打、戰爭支持度和穩定、跟你是不是鄰國與戰分", "新增「更新說明」：開始畫面和國家分頁都能看歷次版本的更新內容"]}, {"v": "1.62", "date": "2026/12/31", "notes": ["修正出兵點會自己消失：以前前線一往前推，出兵點不在邊界上就被取消；現在只要還是我方的地方就會保留", "出兵點被敵人攻下時，會自動改到最近的我方街區（或最近的我方領土），並通知你，不會直接不見", "道路重建前的舊存檔讀進來時，出兵點會重新對應到原本那個里的街區"]}, {"v": "1.61", "date": "2026/12/31", "notes": ["電腦變聰明（所有模式、所有難度）：兵力不夠時會集合幾支部隊從不同方向一起進攻；攻要塞時砲兵留在旁邊支援；明顯打不贏的進攻會撤退保住部隊；首都被敵軍逼近時調兵回防", "電腦會依威脅程度在前線蓋要塞、敵軍集結時封路；快破產時裁掉最不划算的部隊；被打時加快生產，並針對敵人配兵（防空、砲兵）", "電腦外交：一次只打一場仗，兩面作戰時先跟打得最差的那邊議和；開戰前先跟其他強鄰簽互不侵犯；找有共同敵人的國家結盟，也會邀請你結盟", "誰太強（包括你）其他國家就會聯手圍攻：彼此議和、拒絕跟領先者簽約、一起對它宣戰", "電腦對你一視同仁：拿掉簡單、普通難度「開局前幾十天不打你」等照顧；難度仍保留你的攻擊加成和開局資源", "新增「分散駐守」：選一支部隊，可選全部／前線／後方、每地最少幾個，其餘依首都、人口、前線、建築多寡分配，防禦力強的兵先派到最重要的地方", "修正電腦結盟時偶爾會讓遊戲卡住的錯誤"]}, {"v": "1.60", "date": "2026/12/31", "notes": ["同盟分頁新增「所有同盟」：列出每個同盟的成員和人口占比，以及哪些國家沒有同盟，按「全部列出」就跳到外交分頁", "外交國家列表新增「無同盟」篩選和「依同盟」排序（同一個同盟的國家排在一起）", "臺北市里內戰等國家很多的模式：沒有同盟的國家攻擊力、防守力各 +15%（砲擊也算）", "國家分頁、同盟分頁新增「攻防加成一覽」：列出所有讓攻擊、防守變強或變弱的條件"]}, {"v": "1.59", "date": "2026/12/31", "notes": ["每局時間上限從 750 天延長為 2250 天（15 年），所有模式都一樣；1× 約 15 小時、4× 約 3 小時 45 分", "進行中的存檔也直接延長，還沒到 2250 天就繼續打", "長局的回顧動畫照樣能看：時間越長，記錄的間隔會自動拉開，存檔不會變太大"]}, {"v": "1.58", "date": "2026/12/31", "notes": ["停戰談判等待期從 5 天縮短為 3 天：開戰滿 3 天就能提議停戰（直接停戰、附條件談判、一鍵向交戰國求和都一樣）"]}, {"v": "1.57", "date": "2026/12/30", "notes": ["臺北市里內戰、區內戰：會繞出臺北市界再繞回來的路補上了，例如國道3號沿著博嘉里、深坑交界的那一段，部隊現在可以一路走到木柵", "市界外的路段算在最近的里，誰占那個里就能用那段路", "舊存檔讀進來時，部隊會放回原本所在里的路上，行軍命令要重新下"]}, {"v": "1.56", "date": "2026/12/30", "notes": ["外交分頁新增「快速外交」：一鍵向所有國家提議互不侵犯、共同抵抗、開放通行，一鍵向所有交戰國求和，一鍵請全部盟友派兵或參戰；送出前會先確認，送出後列出誰同意、誰拒絕", "國家列表可以篩選鄰國、威脅（比你強又沒簽約的鄰國）、交戰中、盟友、有條約、未簽約，也能打字搜尋國名；臺北市里內戰還能打區名，例如「松山」", "國家列表可依勝利點數、軍力、鄰國優先、名稱排序；國家很多時先列 40 國，按「顯示更多」再往下看"]}, {"v": "1.55", "date": "2026/12/30", "notes": ["臺北市里內戰、區內戰的道路重做：照真實街道的走向畫，路變直，雙向分開的大馬路合成一條，不再歪扭交錯", "道路再加多（約 3 萬 2 千段，比上一版多一半），巷弄放大後更清楚", "全市道路接成一張網，不會有走不到的孤立路段"]}, {"v": "1.54", "date": "2026/12/30", "notes": ["國家很多的模式（政黨內戰、臺北市里內戰）每個地方的生產佇列從 3 項增加到 5 項", "生產佇列標題會顯示目前幾項／最多幾項"]}, {"v": "1.53", "date": "2026/12/30", "notes": ["臺北市里內戰、區內戰：地圖變細（每格約 40 公尺）、巷子多一倍；放大時街道、捷運站名都清楚不模糊，大馬路名稱更早出現；拿掉地圖上行政區和新北市的淡色大字", "臺北市區內戰：開局兵力加倍（分在邊界的里），開局金錢、鋼鐵、人力也加倍", "新增遷都：在自己的核心領土按「遷都到這裡」，5 天後完成、可以取消，期間舊首都防禦降到 80%；電腦國家的首都被逼到前線時也會遷都", "生活圈對戰取消同盟，每個生活圈各自作戰；其他模式點別國就能直接「提議結盟」", "街道地圖的出兵點改成以街區設定；部隊被別人的道路擋住時，會借道中立街道繞過去，不再卡住"]}, {"v": "1.52", "date": "2026/12/30", "notes": ["新增「臺北市里內戰」：臺北市 456 個里各自成國，依人口割據，部隊沿著真實街道行軍、攻下里辦公處所在的街區就拿下那個里", "新增「臺北市區內戰」：12 個行政區各自成國，區公所所在的里是首都", "兩個新模式都不用密碼，在開始畫面的模式列直接選；地圖由臺北市開放資料自動產生", "國家很多時的運算加速"]}, {"v": "1.51", "date": "2026/12/24", "notes": ["新增出兵點：點一塊在我方邊界上的地，按「設這裡為出兵點」，之後各地造好的陸軍會直接出現在那裡的邊界（艦隊和飛機照舊）", "出兵點失守或不再是邊界時會自動取消，新兵改回在生產的地方出現"]}, {"v": "1.50", "date": "2026/12/21", "notes": ["回顧裡的大會戰和大戰都有編號：第一次大會戰、第二次大戰⋯⋯", "大會戰、大戰進行期間，左上角持續顯示進行天數和目前最大受益者，地圖上用虛線畫出開打前的疆界方便比較；結束時公布最大受益者", "結算頁新增大戰清單，大會戰和大戰都寫出最大受益者和損失最大的一方"]}, {"v": "1.49", "date": "2026/12/20", "notes": ["談條件新增借兵：盟友之間可以借兵或把兵借出去，借來的部隊歸你指揮，期滿歸還（30～120 天），戰死不用賠", "土地可以選割讓或租借（期滿歸還），也能拿土地換借兵", "不是盟友也能談條件：割地、租地換物資，或附帶互不侵犯條款"]}, {"v": "1.48", "date": "2026/12/20", "notes": ["每場戰役都有名字：某某會戰、血戰、圍城戰、保衛戰、攻略戰、事變、大捷", "回顧會找出大會戰（同時開打的多場大戰）並放慢鏡頭逐一巡視，也會寫出邊境對峙、宣戰潮和強國之間的宣戰", "結算頁新增大會戰、邊境對峙與相持、宣戰潮；我方的戰爭改用戰爭名稱"]}, {"v": "1.47", "date": "2026/12/19", "notes": ["戰局回顧裡，我方的國家全程用金色框框圈起來，並標上「我方」"]}, {"v": "1.46", "date": "2026/12/19", "notes": ["戰局回顧不再為了片段停住：地圖一路播下去，畫面右下角輪流播電影感片段、新聞畫面、實況主直播、戰地攝影，偶爾才是報紙", "回顧影片拉長、收錄更多戰役，也加入首都失守和和談的新聞"]}, {"v": "1.45", "date": "2026/12/19", "notes": ["畫面上方顯示勝利倒數（還剩幾天、第幾天獲勝）和交戰國的戰力，點一下就打開外交分頁", "外交分頁最上面列出勝利天數，以及每個交戰國的戰力、部隊數和盟友戰力"]}, {"v": "1.44", "date": "2026/12/19", "notes": ["擁有航空母艦時，港口也能生產和停放飛機（每艘航母最多 5 隊）", "介面與平衡小修正"]}, {"v": "1.43", "date": "2026/12/19", "notes": ["戰局回顧的每場大戰輪流用實況攝影和報紙頭條（例如「某某與某某交戰」）呈現，快速版也有", "介面與平衡小修正"]}, {"v": "1.42", "date": "2026/12/19", "notes": ["戰局回顧變成新聞轉播：實況組攝影機畫面、空拍鏡頭、底部新聞跑馬燈", "宣戰與投降改以報紙頭條呈現，結局會印出號外，結算頁可以分享頭版"]}, {"v": "1.41", "date": "2026/12/18", "notes": ["戰局回顧加入「宣戰」片段：我方向誰宣戰、誰向我方宣戰", "回顧會找出本局的轉捩點，並在結算頁標出我方的每一場戰爭與結果"]}, {"v": "1.40", "date": "2026/12/18", "notes": ["勝負更有臨場感：砲擊與爆炸特效、四種口吻輪流解說、模擬情境特寫、音效（右側「音效」可關）", "戰局回顧可選快速版或完整版"]}, {"v": "1.39", "date": "2026/12/18", "notes": ["將領與首領改用一般的臺灣人名（舊存檔載入時也會自動改名）"]}, {"v": "1.38", "date": "2026/12/18", "notes": ["修正砲兵的幾個問題：行軍中開砲、戰鬥結束還在砲擊、艦隊在交戰中仍砲擊岸上", "砲兵大師的加成也用在遠程砲擊"]}, {"v": "1.37", "date": "2026/12/18", "notes": ["戰局回顧動畫改版：開場標題、勢力名稱、領土漸變、勢力消長圖", "修正沒在打仗的砲兵也會砲擊的問題"]}, {"v": "1.36", "date": "2026/12/18", "notes": ["介面與平衡小修正"]}, {"v": "1.35", "date": "2026/12/17", "notes": ["新增間諜：打探情報、破壞、竊取、煽動與策反", "可以加強反間，電腦也會派間諜"]}, {"v": "1.34", "date": "2026/12/17", "notes": ["新增同盟談條件（物資換地、物資互換）", "新增共同抵抗條約、開放通行條約", "介面與平衡小修正"]}, {"v": "1.33", "date": "2026/12/16", "notes": ["介面與平衡小修正"]}, {"v": "1.32", "date": "2026/12/16", "notes": ["介面與平衡小修正"]}, {"v": "1.31", "date": "2026/12/16", "notes": ["介面與平衡小修正"]}, {"v": "1.30", "date": "2026/12/16", "notes": ["介面與平衡小修正"]}, {"v": "1.29", "date": "2026/12/16", "notes": ["介面與平衡小修正"]}, {"v": "1.28", "date": "2026/12/15", "notes": ["將領兵變：每局最多 2 次、每次最多 5 支部隊與 3 個省份，超過立即平定", "地方抗爭減少 97%，自救會同時最多 4 個", "點別國省份可直接宣戰、看兵力估算；交戰國紅框標示"]}, {"v": "1.27", "date": "2026/12/15", "notes": ["無黨籍新勝利條件：控制 35% 並維持 30 天", "兩大黨平衡調整", "縣市對戰、生活圈對戰"]}, {"v": "1.26", "date": "2026/12/15", "notes": ["新模式：縣市對戰、生活圈對戰", "砲兵與炮艦遠程砲擊、飛機飛行動畫、可炸橋炸港", "取消石油、佔領駐軍 3 天即順從、基隆河與河港"]}, {"v": "1.25", "date": "2026/12/15", "notes": ["結束回顧改成電影風格：暗色地形、勢力光暈、鏡頭推進大戰", "平叛變容易", "修正長局可能卡死"]}, {"v": "1.24", "date": "2026/12/15", "notes": ["平叛變容易：收復叛軍土地直接變回核心領土", "修正長局可能卡死的問題", "三個存檔欄位"]}, {"v": "1.23", "date": "2026/12/14", "notes": ["最多 3 個存檔，開新局前會先問要開新存檔還是覆蓋", "平原守軍優勢降低", "陸軍可從任何自己的海岸下海"]}, {"v": "1.22", "date": "2026/12/14", "notes": ["平原守軍優勢降低", "陸軍可從任何自己的海岸下海（較慢）", "戰局回顧動畫"]}, {"v": "1.21", "date": "2026/12/14", "notes": ["遊戲結束後播放戰局回顧動畫", "一局延長為 750 天（約 5 小時）", "新增教學關"]}, {"v": "1.20", "date": "2026/12/13", "notes": ["一局延長為 750 天（約 5 小時）", "一黨獨大時其他黨會聯手對抗", "新增教學關"]}, {"v": "1.19", "date": "2026/12/13", "notes": ["修正無法宣戰的問題", "新增教學關（開始畫面）", "互不侵犯條約"]}, {"v": "1.18", "date": "2026/12/13", "notes": ["加入版本標誌", "App 有新版時會提示更新", "互不侵犯條約"]}];
+const GAME_VER = {"v": "1.73", "date": "2026/12/31", "notes": ["新增線上對戰：2～4 人連線一起玩，每人選一個勢力，其餘由電腦扮演，手機和電腦都可以", "開始畫面按「開房間」拿到 5 碼代碼，朋友按「加入房間」輸入代碼；網頁版可以直接傳邀請連結", "玩家之間的和談、互不侵犯、條約、結盟、交易由對方決定；速度鈕會改所有人的速度", "斷線或重新整理後可以回到同一局；房主也能在開始畫面「繼續當房主」"]};
+const GAME_LOG = [{"v": "1.73", "date": "2026/12/31", "notes": ["新增線上對戰：2～4 人連線一起玩，每人選一個勢力，其餘由電腦扮演，手機和電腦都可以", "開始畫面按「開房間」拿到 5 碼代碼，朋友按「加入房間」輸入代碼；網頁版可以直接傳邀請連結", "玩家之間的和談、互不侵犯、條約、結盟、交易由對方決定；速度鈕會改所有人的速度", "斷線或重新整理後可以回到同一局；房主也能在開始畫面「繼續當房主」"]}, {"v": "1.72", "date": "2026/12/31", "notes": ["搭捷運的部隊上車後會一路坐到底：經過敵方或被封的車站也不會停，只有遇到敵軍部隊才停下來打", "在車站打完仗（敵軍被打光或退走）後，會自動繼續原本的捷運行程；中途你下了新命令就照新命令走"]}, {"v": "1.71", "date": "2026/12/31", "notes": ["敵軍大舉進軍會提醒：交戰中的國家派出約 10 個單位以上的大軍朝你開來（占他全軍四成以上、約你全軍四成以上，或比當地守軍強一倍）時，會寫出是誰、多少兵、開往哪裡；首都被盯上時兵少一點也會提醒", "好幾國同時進軍時合成一則，一天最多一則（首都第一次被盯上會馬上提醒）；同一國 5 天內不重複，除非兵力多了一半、轉打首都或已經攻進來", "沒簽約的國家把大軍調到你邊界時也會提醒；原本就停在那裡不動的不算"]}, {"v": "1.70", "date": "2026/12/31", "notes": ["臺北市里內戰、區內戰的河道切得更細：從 19 段變成 45 段，每段約 1 公里，河上的分段線也畫得更清楚", "舊存檔裡在河上的船，讀檔時會回到自己港口旁邊的河段", "分散駐守可以改用「全國所有沒事的部隊」，國家分頁也新增「全國駐守」：已經在當地的兵直接留下，其餘由最近的部隊派過去"]}, {"v": "1.69", "date": "2026/12/31", "notes": ["敵軍警告變少了：只有敵軍兵力跟你全軍差不多、而且正在大舉移動（開往你的地方或已經攻進來）才會提醒；停在邊界不動的不算", "沒簽約國家的邊界集結也一樣，要兵力跟你全軍差不多才提醒", "同一處的威脅 5 天內只提醒一次，除非敵軍又多了一半或已經攻進來"]}, {"v": "1.68", "date": "2026/12/31", "notes": ["開新局時可以選「時間上限」：2250 天，或「不限時間」", "不限時間的局不會時間到，要等有人達成勝利條件；政黨模式的黨大會也會一直照季節召開", "不限時間的局可以在國家分頁按「結束這局」，照目前的勝利點數排名結束，再看結果和回顧動畫"]}, {"v": "1.67", "date": "2026/12/31", "notes": ["快速集結更好找：國家分頁新增「點地圖選集結點」，按了之後直接在地圖上點一個或好幾個地方，再按下方的「開始」", "點地方時，「快速集結」移到資料最上面；點部隊時也多了「叫部隊來這裡集結」"]}, {"v": "1.66", "date": "2026/12/31", "notes": ["新增「快速集結」：點一個我方的地方按「集結到這裡」，或先「加入集結點」選好幾處再「開始集結」；每支部隊會去離它最近的集結點，到了自動合併成一支", "集結可以限定多遠以內（24／48／72 小時）和兵種；沒在打仗的部隊才會被叫，守著崗位的守軍不動", "留守：首都、前線、有指派守軍的地方各至少留 1 個；也可以改成每個有兵的地方都留 1 個"]}, {"v": "1.65", "date": "2026/12/31", "notes": ["拿掉舊的遊戲名稱：網頁標題、畫面上方的名稱都改成「臺灣內戰」"]}, {"v": "1.64", "date": "2026/12/31", "notes": ["大批敵軍逼近時會警告你：紅色提示寫出是誰、約幾個單位、要打哪裡、你那裡有多少守軍，點一下就跳到那個地方；有音效時會響鼓聲，手機會震動", "還沒宣戰、也沒簽互不侵犯的國家在你邊界大量集結時，也會提醒你小心突襲", "同一處的威脅不會一直洗版：兩天內只提醒一次，除非敵軍變多一半或已經攻進來"]}, {"v": "1.63", "date": "2026/12/31", "notes": ["新增「快速建造」（國家分頁）：選一種兵或「自動配兵」、選數量，再選錢要全花還是保留 100／300 金，會自動分到各地排隊，靠前線的先排", "領土分成互不相連的幾塊時，每塊可以各設一個出兵點，各地造好的陸軍會去自己那一塊的出兵點", "對方提議和談、互不侵犯或邀請結盟時，會顯示對方的軍力（跟你比）、人口、同盟、正在跟誰打、戰爭支持度和穩定、跟你是不是鄰國與戰分", "新增「更新說明」：開始畫面和國家分頁都能看歷次版本的更新內容"]}, {"v": "1.62", "date": "2026/12/31", "notes": ["修正出兵點會自己消失：以前前線一往前推，出兵點不在邊界上就被取消；現在只要還是我方的地方就會保留", "出兵點被敵人攻下時，會自動改到最近的我方街區（或最近的我方領土），並通知你，不會直接不見", "道路重建前的舊存檔讀進來時，出兵點會重新對應到原本那個里的街區"]}, {"v": "1.61", "date": "2026/12/31", "notes": ["電腦變聰明（所有模式、所有難度）：兵力不夠時會集合幾支部隊從不同方向一起進攻；攻要塞時砲兵留在旁邊支援；明顯打不贏的進攻會撤退保住部隊；首都被敵軍逼近時調兵回防", "電腦會依威脅程度在前線蓋要塞、敵軍集結時封路；快破產時裁掉最不划算的部隊；被打時加快生產，並針對敵人配兵（防空、砲兵）", "電腦外交：一次只打一場仗，兩面作戰時先跟打得最差的那邊議和；開戰前先跟其他強鄰簽互不侵犯；找有共同敵人的國家結盟，也會邀請你結盟", "誰太強（包括你）其他國家就會聯手圍攻：彼此議和、拒絕跟領先者簽約、一起對它宣戰", "電腦對你一視同仁：拿掉簡單、普通難度「開局前幾十天不打你」等照顧；難度仍保留你的攻擊加成和開局資源", "新增「分散駐守」：選一支部隊，可選全部／前線／後方、每地最少幾個，其餘依首都、人口、前線、建築多寡分配，防禦力強的兵先派到最重要的地方", "修正電腦結盟時偶爾會讓遊戲卡住的錯誤"]}, {"v": "1.60", "date": "2026/12/31", "notes": ["同盟分頁新增「所有同盟」：列出每個同盟的成員和人口占比，以及哪些國家沒有同盟，按「全部列出」就跳到外交分頁", "外交國家列表新增「無同盟」篩選和「依同盟」排序（同一個同盟的國家排在一起）", "臺北市里內戰等國家很多的模式：沒有同盟的國家攻擊力、防守力各 +15%（砲擊也算）", "國家分頁、同盟分頁新增「攻防加成一覽」：列出所有讓攻擊、防守變強或變弱的條件"]}, {"v": "1.59", "date": "2026/12/31", "notes": ["每局時間上限從 750 天延長為 2250 天（15 年），所有模式都一樣；1× 約 15 小時、4× 約 3 小時 45 分", "進行中的存檔也直接延長，還沒到 2250 天就繼續打", "長局的回顧動畫照樣能看：時間越長，記錄的間隔會自動拉開，存檔不會變太大"]}, {"v": "1.58", "date": "2026/12/31", "notes": ["停戰談判等待期從 5 天縮短為 3 天：開戰滿 3 天就能提議停戰（直接停戰、附條件談判、一鍵向交戰國求和都一樣）"]}, {"v": "1.57", "date": "2026/12/30", "notes": ["臺北市里內戰、區內戰：會繞出臺北市界再繞回來的路補上了，例如國道3號沿著博嘉里、深坑交界的那一段，部隊現在可以一路走到木柵", "市界外的路段算在最近的里，誰占那個里就能用那段路", "舊存檔讀進來時，部隊會放回原本所在里的路上，行軍命令要重新下"]}, {"v": "1.56", "date": "2026/12/30", "notes": ["外交分頁新增「快速外交」：一鍵向所有國家提議互不侵犯、共同抵抗、開放通行，一鍵向所有交戰國求和，一鍵請全部盟友派兵或參戰；送出前會先確認，送出後列出誰同意、誰拒絕", "國家列表可以篩選鄰國、威脅（比你強又沒簽約的鄰國）、交戰中、盟友、有條約、未簽約，也能打字搜尋國名；臺北市里內戰還能打區名，例如「松山」", "國家列表可依勝利點數、軍力、鄰國優先、名稱排序；國家很多時先列 40 國，按「顯示更多」再往下看"]}, {"v": "1.55", "date": "2026/12/30", "notes": ["臺北市里內戰、區內戰的道路重做：照真實街道的走向畫，路變直，雙向分開的大馬路合成一條，不再歪扭交錯", "道路再加多（約 3 萬 2 千段，比上一版多一半），巷弄放大後更清楚", "全市道路接成一張網，不會有走不到的孤立路段"]}, {"v": "1.54", "date": "2026/12/30", "notes": ["國家很多的模式（政黨內戰、臺北市里內戰）每個地方的生產佇列從 3 項增加到 5 項", "生產佇列標題會顯示目前幾項／最多幾項"]}, {"v": "1.53", "date": "2026/12/30", "notes": ["臺北市里內戰、區內戰：地圖變細（每格約 40 公尺）、巷子多一倍；放大時街道、捷運站名都清楚不模糊，大馬路名稱更早出現；拿掉地圖上行政區和新北市的淡色大字", "臺北市區內戰：開局兵力加倍（分在邊界的里），開局金錢、鋼鐵、人力也加倍", "新增遷都：在自己的核心領土按「遷都到這裡」，5 天後完成、可以取消，期間舊首都防禦降到 80%；電腦國家的首都被逼到前線時也會遷都", "生活圈對戰取消同盟，每個生活圈各自作戰；其他模式點別國就能直接「提議結盟」", "街道地圖的出兵點改成以街區設定；部隊被別人的道路擋住時，會借道中立街道繞過去，不再卡住"]}, {"v": "1.52", "date": "2026/12/30", "notes": ["新增「臺北市里內戰」：臺北市 456 個里各自成國，依人口割據，部隊沿著真實街道行軍、攻下里辦公處所在的街區就拿下那個里", "新增「臺北市區內戰」：12 個行政區各自成國，區公所所在的里是首都", "兩個新模式都不用密碼，在開始畫面的模式列直接選；地圖由臺北市開放資料自動產生", "國家很多時的運算加速"]}, {"v": "1.51", "date": "2026/12/24", "notes": ["新增出兵點：點一塊在我方邊界上的地，按「設這裡為出兵點」，之後各地造好的陸軍會直接出現在那裡的邊界（艦隊和飛機照舊）", "出兵點失守或不再是邊界時會自動取消，新兵改回在生產的地方出現"]}, {"v": "1.50", "date": "2026/12/21", "notes": ["回顧裡的大會戰和大戰都有編號：第一次大會戰、第二次大戰⋯⋯", "大會戰、大戰進行期間，左上角持續顯示進行天數和目前最大受益者，地圖上用虛線畫出開打前的疆界方便比較；結束時公布最大受益者", "結算頁新增大戰清單，大會戰和大戰都寫出最大受益者和損失最大的一方"]}, {"v": "1.49", "date": "2026/12/20", "notes": ["談條件新增借兵：盟友之間可以借兵或把兵借出去，借來的部隊歸你指揮，期滿歸還（30～120 天），戰死不用賠", "土地可以選割讓或租借（期滿歸還），也能拿土地換借兵", "不是盟友也能談條件：割地、租地換物資，或附帶互不侵犯條款"]}, {"v": "1.48", "date": "2026/12/20", "notes": ["每場戰役都有名字：某某會戰、血戰、圍城戰、保衛戰、攻略戰、事變、大捷", "回顧會找出大會戰（同時開打的多場大戰）並放慢鏡頭逐一巡視，也會寫出邊境對峙、宣戰潮和強國之間的宣戰", "結算頁新增大會戰、邊境對峙與相持、宣戰潮；我方的戰爭改用戰爭名稱"]}, {"v": "1.47", "date": "2026/12/19", "notes": ["戰局回顧裡，我方的國家全程用金色框框圈起來，並標上「我方」"]}, {"v": "1.46", "date": "2026/12/19", "notes": ["戰局回顧不再為了片段停住：地圖一路播下去，畫面右下角輪流播電影感片段、新聞畫面、實況主直播、戰地攝影，偶爾才是報紙", "回顧影片拉長、收錄更多戰役，也加入首都失守和和談的新聞"]}, {"v": "1.45", "date": "2026/12/19", "notes": ["畫面上方顯示勝利倒數（還剩幾天、第幾天獲勝）和交戰國的戰力，點一下就打開外交分頁", "外交分頁最上面列出勝利天數，以及每個交戰國的戰力、部隊數和盟友戰力"]}, {"v": "1.44", "date": "2026/12/19", "notes": ["擁有航空母艦時，港口也能生產和停放飛機（每艘航母最多 5 隊）", "介面與平衡小修正"]}, {"v": "1.43", "date": "2026/12/19", "notes": ["戰局回顧的每場大戰輪流用實況攝影和報紙頭條（例如「某某與某某交戰」）呈現，快速版也有", "介面與平衡小修正"]}, {"v": "1.42", "date": "2026/12/19", "notes": ["戰局回顧變成新聞轉播：實況組攝影機畫面、空拍鏡頭、底部新聞跑馬燈", "宣戰與投降改以報紙頭條呈現，結局會印出號外，結算頁可以分享頭版"]}, {"v": "1.41", "date": "2026/12/18", "notes": ["戰局回顧加入「宣戰」片段：我方向誰宣戰、誰向我方宣戰", "回顧會找出本局的轉捩點，並在結算頁標出我方的每一場戰爭與結果"]}, {"v": "1.40", "date": "2026/12/18", "notes": ["勝負更有臨場感：砲擊與爆炸特效、四種口吻輪流解說、模擬情境特寫、音效（右側「音效」可關）", "戰局回顧可選快速版或完整版"]}, {"v": "1.39", "date": "2026/12/18", "notes": ["將領與首領改用一般的臺灣人名（舊存檔載入時也會自動改名）"]}, {"v": "1.38", "date": "2026/12/18", "notes": ["修正砲兵的幾個問題：行軍中開砲、戰鬥結束還在砲擊、艦隊在交戰中仍砲擊岸上", "砲兵大師的加成也用在遠程砲擊"]}, {"v": "1.37", "date": "2026/12/18", "notes": ["戰局回顧動畫改版：開場標題、勢力名稱、領土漸變、勢力消長圖", "修正沒在打仗的砲兵也會砲擊的問題"]}, {"v": "1.36", "date": "2026/12/18", "notes": ["介面與平衡小修正"]}, {"v": "1.35", "date": "2026/12/17", "notes": ["新增間諜：打探情報、破壞、竊取、煽動與策反", "可以加強反間，電腦也會派間諜"]}, {"v": "1.34", "date": "2026/12/17", "notes": ["新增同盟談條件（物資換地、物資互換）", "新增共同抵抗條約、開放通行條約", "介面與平衡小修正"]}, {"v": "1.33", "date": "2026/12/16", "notes": ["介面與平衡小修正"]}, {"v": "1.32", "date": "2026/12/16", "notes": ["介面與平衡小修正"]}, {"v": "1.31", "date": "2026/12/16", "notes": ["介面與平衡小修正"]}, {"v": "1.30", "date": "2026/12/16", "notes": ["介面與平衡小修正"]}, {"v": "1.29", "date": "2026/12/16", "notes": ["介面與平衡小修正"]}, {"v": "1.28", "date": "2026/12/15", "notes": ["將領兵變：每局最多 2 次、每次最多 5 支部隊與 3 個省份，超過立即平定", "地方抗爭減少 97%，自救會同時最多 4 個", "點別國省份可直接宣戰、看兵力估算；交戰國紅框標示"]}, {"v": "1.27", "date": "2026/12/15", "notes": ["無黨籍新勝利條件：控制 35% 並維持 30 天", "兩大黨平衡調整", "縣市對戰、生活圈對戰"]}, {"v": "1.26", "date": "2026/12/15", "notes": ["新模式：縣市對戰、生活圈對戰", "砲兵與炮艦遠程砲擊、飛機飛行動畫、可炸橋炸港", "取消石油、佔領駐軍 3 天即順從、基隆河與河港"]}, {"v": "1.25", "date": "2026/12/15", "notes": ["結束回顧改成電影風格：暗色地形、勢力光暈、鏡頭推進大戰", "平叛變容易", "修正長局可能卡死"]}, {"v": "1.24", "date": "2026/12/15", "notes": ["平叛變容易：收復叛軍土地直接變回核心領土", "修正長局可能卡死的問題", "三個存檔欄位"]}, {"v": "1.23", "date": "2026/12/14", "notes": ["最多 3 個存檔，開新局前會先問要開新存檔還是覆蓋", "平原守軍優勢降低", "陸軍可從任何自己的海岸下海"]}, {"v": "1.22", "date": "2026/12/14", "notes": ["平原守軍優勢降低", "陸軍可從任何自己的海岸下海（較慢）", "戰局回顧動畫"]}, {"v": "1.21", "date": "2026/12/14", "notes": ["遊戲結束後播放戰局回顧動畫", "一局延長為 750 天（約 5 小時）", "新增教學關"]}, {"v": "1.20", "date": "2026/12/13", "notes": ["一局延長為 750 天（約 5 小時）", "一黨獨大時其他黨會聯手對抗", "新增教學關"]}, {"v": "1.19", "date": "2026/12/13", "notes": ["修正無法宣戰的問題", "新增教學關（開始畫面）", "互不侵犯條約"]}, {"v": "1.18", "date": "2026/12/13", "notes": ["加入版本標誌", "App 有新版時會提示更新", "互不侵犯條約"]}];
 {
-const E = ENG, $ = id => document.getElementById(id);
+const E = mpWrap(ENG), $ = id => document.getElementById(id); // in an online game the calls that change the game go through the host (net.js)
 const SAVE_KEY = 'tieji-save-v2'; let K = 9; // canvas pixels per map cell (the 臺北市 map uses fewer)
 function k9(g, fn) { const KR = K; if (KR === 9) return fn(); g.save(); g.scale(KR / 9, KR / 9); K = 9; try { fn(); } finally { K = KR; g.restore(); } } // vector drawing in the classic 9-px space, so lines and labels keep their look
 const OWN_COL = '#fbf7ea', MOVE_COL = '#6fd6ff', ORDER_COL = '#ff9a2e';
@@ -4257,6 +4342,7 @@ function slotLabel(i, m) { const dt = m.at ? new Date(m.at) : null; return `存�
 function slotSub(m) { const dt = m.at ? new Date(m.at) : null; return m.bad ? '' : `${E.MODES[m.mode || 'party'] || E.HIDDEN_MODES[m.mode] || ''}・第 ${m.yr || 1} 年・第 ${m.day} 天・${['簡單', '普通', '困難'][m.diff] || ''}${dt ? `・${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')} 存` : ''}`; }
 function saveNow() {
   if (!S || S.over || S.tut) return;
+  if (S.mp) { mpSaveHost(); return; } // online: only the host keeps the game, to carry on later
   const ok = store.set(slotKey(curSlot), E.save(S));
   store.set(metaKey(curSlot), JSON.stringify({ name: me().name, day: E.day(S), yr: E.year(S), diff: S.diff, mode: S.mode || 'party', at: Date.now() }));
   if (!ok && performance.now() - saveWarnT > 60000) { saveWarnT = performance.now(); toast('手機的存檔空間不足，這局沒存到。請回開始畫面刪除用不到的存檔。'); }
@@ -4930,7 +5016,7 @@ function nodeAt(x, y) { const M = S.map, cx = Math.floor((x - ox) / z), cy = Mat
 function tap(x, y) {
   if (!S || modalOpen) return;
   const n = nodeAt(x, y);
-  if (mode && mode.type === 'move' && S.map.rs) { const a = S.armies.find(x => x.id === mode.id); if (a && !a.navy) { const j = segAt(x, y); if (j < 0) { toast(`點${S.map.region}裡的一條路`); return; } const from = a.node, r = E.orderSeg(S, a, j); if (!r.ok) { toast(r.err); return; } setMode(null); toast(`${nodeName(S.map.rs.segs[j].k)}的${['大馬路', '公車道', '巷弄'][S.map.rs.segs[j].c]}：預計 ${gameTime(r.hours)}後抵達（現在速度約 ${realTime(r.hours)}）${a.tr ? '；沒有自己的路能到，會借道中立的街道（走得較慢、不會佔領）' : ''}`); openSheet(true); abandonCheck(from); return; } }
+  if (mode && mode.type === 'move' && S.map.rs) { const a = S.armies.find(x => x.id === mode.id); if (a && !a.navy) { const j = segAt(x, y); if (j < 0) { toast(`點${S.map.region}裡的一條路`); return; } const from = a.node, r = E.orderSeg(S, a, j); if (!r.ok) { toast(r.err); return; } setMode(null); if (!r.net) toast(`${nodeName(S.map.rs.segs[j].k)}的${['大馬路', '公車道', '巷弄'][S.map.rs.segs[j].c]}：預計 ${gameTime(r.hours)}後抵達（現在速度約 ${realTime(r.hours)}）${a.tr ? '；沒有自己的路能到，會借道中立的街道（走得較慢、不會佔領）' : ''}`); openSheet(true); abandonCheck(from); return; } }
   if (mode) { if (n >= 0) doMode(n); return; }
   for (let i = tokens.length - 1; i >= 0; i--) { const t = tokens[i]; if (x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h) { if (t.kind === 'army') { const same = tokens.filter(q => q.kind === 'army' && Math.abs(q.x - t.x) < 1 && Math.abs(q.y - t.y) < 1); select({ kind: 'army', id: t.id }); } else select({ kind: 'air', node: t.node }); return; } }
   if (n >= 0 && S.map.nodes[n].void) { toast(`${S.map.nodes[n].name}：${S.map.region || '地圖'}以外，無法進入`); return; }
@@ -4951,7 +5037,7 @@ function doMode(n) {
     const a = S.armies.find(x => x.id === m.id); if (!a) { setMode(null); return; }
     const from = a.node, r = E.order(S, a, n);
     if (!r.ok) { toast(r.err); return; }
-    setMode(null); toast(`${nodeName(n)}：預計 ${gameTime(r.hours)}後抵達（現在速度約 ${realTime(r.hours)}）`); openSheet(true);
+    setMode(null); if (!r.net) toast(`${nodeName(n)}：預計 ${gameTime(r.hours)}後抵達（現在速度約 ${realTime(r.hours)}）`); openSheet(true);
     if (!a.navy) abandonCheck(from);
   } else if (m.type === 'wing') {
     const w = S.wings.find(x => x.id === m.id); if (!w) { setMode(null); return; }
@@ -4971,11 +5057,11 @@ function alertToast(a) { // a red warning that takes you there when tapped
   try { if (SND.on) SND.drum && SND.drum(); if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch (e) {}
   S.log.unshift({ d: E.day(S), h: S.t % E.DAY, x: '⚠ ' + a.x });
 }
-function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; $('toasts').prepend(d); while ($('toasts').children.length > 3) $('toasts').lastChild.remove(); setTimeout(() => d.remove(), 4200); }
+function toast(t) { if (!t) return; const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; $('toasts').prepend(d); while ($('toasts').children.length > 3) $('toasts').lastChild.remove(); setTimeout(() => d.remove(), 4200); }
 
 /* ---------- HUD ---------- */
 function renderHud() {
-  const N = me(); $('hFlag').style.background = N.color; $('hName').textContent = N.name;
+  if (!S || !S.nations[S.player]) return; const N = me(); $('hFlag').style.background = N.color; $('hName').textContent = N.name;
   const d = E.day(S), h = S.t % 24;
   const r = (lab, v, i) => `<span class="res">${lab} <b>${fmt(v)}</b><i class="${i >= 0 ? 'up' : 'dn'}">${i >= 0 ? '+' : ''}${(Math.round(i * 10) / 10)}</i></span>`;
   $('hRes').innerHTML = r('金錢', N.money, N.inc[0]) + r('鋼鐵', N.steel, N.inc[1]) +  r('人力', N.mp, N.inc[3]);
@@ -5012,7 +5098,8 @@ function warStatus() { // 外交 tab: the victory days, and the strength of each
   if (foes.length > 1) { const tot = foes.reduce((v, f) => v + E.power(S, f, false), 0); h += `<p class="sub">所有交戰國合計戰力 ${Math.round(tot)}，約你的 ${(tot / Math.max(1, myP)).toFixed(1)} 倍。</p>`; }
   return h; }
 $('hWar').onclick = () => { tab = 'dip'; openSheet(true); renderPane(true); };
-$('speed').onclick = e => { const b = e.target.closest('button'); if (!b) return; speed = +b.dataset.sp; renderHud(); };
+$('speed').onclick = e => { const b = e.target.closest('button'); if (!b) return; speed = +b.dataset.sp; if (mpGuest()) mpSend({ t: 'spd', k: NET.tok, v: speed }); else if (mpHost()) NET.hbT = 0; renderHud(); };
+$('hNet').onclick = () => mpPanel();
 
 /* ---------- sheet / panes ---------- */
 function openSheet(v) { sheetOpen = v; $('sheet').classList.toggle('closed', !v); $('tog').textContent = v ? '▼' : '▲'; posZoom(); }
@@ -5024,7 +5111,7 @@ function renderPane(force) {
   if (!sheetOpen) return;
   if (tab === 'dip' && document.activeElement && document.activeElement.id === 'dipQ') return;
   const pane = $('pane'), st = pane.scrollTop;
-  pane.innerHTML = tab === 'sel' ? paneSel() : tab === 'nat' ? (h0 => { const i = h0.indexOf('</p>') + 4; return h0.slice(0, i) + quickBuildBox() + (S.tut ? '' : `<div class="sec">快速集結</div><p class="sub">把各地沒在打仗的部隊叫到一處或好幾處，到了自動合併成一支。也可以點地圖上的地方，在「選取」分頁按「集結到這裡」。</p><div class="btns"><button class="btn pri" data-act="gapick">點地圖選集結點</button><button class="btn" data-act="garall">全國駐守</button></div>`) + h0.slice(i); })(paneNat()) + `<div class="btns"><button class="btn" data-act="cbhelp">攻防加成一覽</button><button class="btn" data-act="chlog">更新說明</button>${S.noEnd && !S.over ? '<button class="btn" data-act="endnow">結束這局</button>' : ''}</div>` : tab === 'gen' ? paneGen() : tab === 'dip' ? paneDip() : tab === 'pty' && S.pm ? paneParty() : paneLog();
+  pane.innerHTML = tab === 'sel' ? paneSel() : tab === 'nat' ? (h0 => { const i = h0.indexOf('</p>') + 4; return h0.slice(0, i) + quickBuildBox() + (S.tut ? '' : `<div class="sec">快速集結</div><p class="sub">把各地沒在打仗的部隊叫到一處或好幾處，到了自動合併成一支。也可以點地圖上的地方，在「選取」分頁按「集結到這裡」。</p><div class="btns"><button class="btn pri" data-act="gapick">點地圖選集結點</button><button class="btn" data-act="garall">全國駐守</button></div>`) + h0.slice(i); })(paneNat()) + `<div class="btns"><button class="btn" data-act="cbhelp">攻防加成一覽</button><button class="btn" data-act="chlog">更新說明</button>${S.noEnd && !S.over && !mpGuest() ? '<button class="btn" data-act="endnow">結束這局</button>' : ''}${mpLive() ? '<button class="btn" data-act="mppanel">線上對戰</button>' : ''}</div>` : tab === 'gen' ? paneGen() : tab === 'dip' ? paneDip() : tab === 'pty' && S.pm ? paneParty() : paneLog();
   pane.scrollTop = st;
   if (S.tut) tutLast = 0;
 }
@@ -5173,7 +5260,7 @@ function barPane(a, own) { // 拒馬 controls for an army standing on a street
   return h;
 }
 function rallyNameE(e) { const R = S.map.rs; if (!e) return ''; return R && R.blocks && e.q >= 0 ? `${S.map.nodes[R.blocks[e.q].k].name}的「${R.blocks[e.q].nm}」街區` : S.map.nodes[e.p].name; }
-function rallyHere(p) { const L = E.rallyAll(S, S.player), lp = E.landParts(S, S.player); return p >= 0 && lp[p] >= 0 ? L.find(e => lp[e.p] === lp[p]) || null : null; } // the 出兵點 of the piece of land p is on
+function rallyHere(p) { const L = E.rallyAll(S, S.player, true), lp = E.landParts(S, S.player); return p >= 0 && lp[p] >= 0 ? L.find(e => lp[e.p] === lp[p]) || null : null; } // the 出兵點 of the piece of land p is on
 function landNote() { const lp = E.landParts(S, S.player); let c = 0; for (const v of lp) c = Math.max(c, v + 1); return c > 1 ? `你的領土分成 ${c} 塊互不相連的地方，每塊可以各設一個出兵點（目前設了 ${E.rallyList(S, S.player).length} 個）；各地造好的陸軍會去自己那一塊的出兵點。` : ''; }
 function rallyName() { const N = me(), R = S.map.rs; if ((N.rally ?? -1) < 0) return ''; return R && R.blocks && (N.rallyB ?? -1) >= 0 ? `${S.map.nodes[R.blocks[N.rallyB].k].name}的「${R.blocks[N.rallyB].nm}」街區` : S.map.nodes[N.rally].name; }
 function rallyBlocks(p) { // 出兵點 on a 街區 map: the blocks of this 里 that we hold and that touch someone else's block (one 出兵點 per separate piece of land)
@@ -5366,7 +5453,7 @@ function dipBatch(k) {
   const help = k === 'troops' || k === 'join';
   confirmBox(help ? `向 ${r.n} 個盟友請求${T[0]}？` : `向 ${r.n} 國提議${T[0]}？`,
     T[1] + (r.skip.length ? `<br>另有 ${r.skip.length} 國暫時不能問，會跳過。` : '') + (help || k === 'peace' ? '' : '<br>拒絕的國家 10 天內不能再問。'), '全部送出', () => {
-    const R = E.batchDip(S, P, k, vs), yt = { nap: '同意簽約', peace: '同意停戰', def: '同意簽約', pass: '同意簽約', troops: '答應派兵', join: '答應參戰' }[k];
+    const R = E.batchDip(S, P, k, vs); if (R.net) { toast('已送出，結果會在房主處理後顯示'); renderPane(true); return; } const yt = { nap: '同意簽約', peace: '同意停戰', def: '同意簽約', pass: '同意簽約', troops: '答應派兵', join: '答應參戰' }[k];
     const nl = ids => ids.slice(0, 60).map(i => esc(S.nations[i].name)).join('、') + (ids.length > 60 ? ` 等 ${ids.length} 國` : '');
     showModal(`<div class="mbox"><h2>${T[0]}：結果</h2><p><b class="goodc">${yt} ${R.yes.length} 國</b>${R.yes.length ? `<br><small>${nl(R.yes)}</small>` : ''}</p><p><b class="badc">拒絕 ${R.no.length} 國</b>${R.no.length ? `<br><small>${nl(R.no)}</small>` : ''}</p>${R.skip.length ? `<p class="hint">跳過 ${R.skip.length} 國（${k === 'peace' ? `戰爭開始不到 ${E.PEACE_WAIT} 天` : '10 天內回應過，或是傀儡國'}）</p>` : ''}<div class="btns"><button class="btn pri" data-m="ok">好</button></div></div>`, () => { closeModal(); renderPane(true); renderHud(); });
   });
@@ -5425,7 +5512,7 @@ function paneParty() {
   const N = me(), d = E.day(S), next = E.nextCongress(d), tv = E.totalVP(S);
   const g = {}; for (const n of E.alive(S)) { const k = E.groupOf(S, n.id); g[k] = (g[k] || 0) + E.vpOf(S, n.id); }
   const board = Object.keys(g).sort((a, b) => g[b] - g[a]).slice(0, 6).map(k => { const col = k[0] === 'p' ? E.PARTIES[+k.slice(1)].color : k[0] === 'n' ? S.nations[+k.slice(1)].color : k[0] === 'l' && S.leagues[+k.slice(1)] ? S.nations[S.leagues[+k.slice(1)].f].color : '#7a6f64'; return `<div class="meter"><div class="lb"><span>${esc(E.groupName(S, k))}${k === E.groupOf(S, S.player) ? '（你）' : ''}</span><b class="num">${pct(g[k] / tv * 100)}</b></div><div class="bar"><i style="width:${Math.min(100, g[k] / tv * 100 / E.winShare(S))}%;background:${col}"></i></div></div>`; }).join('');
-  const aid = S.aidReq.map((r, i) => `<div class="row"><div class="gr"><b>${nlink(r.from)}</b> 遭到 <b>${nlink(r.vs)}</b> 攻擊<small>第 ${r.d} 天求援，6 天內有效${E.sameCamp(S, S.player, r.vs) ? ' · 對方是同派政黨，參戰會違反黨規' : ''}</small><div class="btns" style="margin:6px 0 0"><button class="btn red" data-act="aidy" data-i="${i}">參戰</button><button class="btn" data-act="aidn" data-i="${i}">婉拒</button></div></div></div>`).join('');
+  const aid = S.aidReq.filter(r => (r.to ?? S.player) === S.player).map((r, i) => `<div class="row"><div class="gr"><b>${nlink(r.from)}</b> 遭到 <b>${nlink(r.vs)}</b> 攻擊<small>第 ${r.d} 天求援，6 天內有效${E.sameCamp(S, S.player, r.vs) ? ' · 對方是同派政黨，參戰會違反黨規' : ''}</small><div class="btns" style="margin:6px 0 0"><button class="btn red" data-act="aidy" data-f="${r.from}" data-v="${r.vs}">參戰</button><button class="btn" data-act="aidn" data-f="${r.from}" data-v="${r.vs}">婉拒</button></div></div></div>`).join('');
   const mem = (pred) => E.alive(S).filter(pred).sort((a, b) => E.vpOf(S, b.id) - E.vpOf(S, a.id)).map(n => `<div class="row"><span class="dot" style="background:${n.color}"></span><div class="gr">${nlink(n.id)}${n.id === S.player ? '（你）' : ''}<small>${E.noParty(S) ? `人口 ${popTxt(E.vpOf(S, n.id))}` : `勝利點數 ${E.vpOf(S, n.id)}`} · 交戰 ${E.warsOf(S, n.id).length} 國${n.party >= 0 ? ' · 信任 ' + Math.round(n.trust) : ''}</small></div><button class="btn" data-act="gocap" data-id="${n.id}">看首都</button></div>`).join('');
   if (E.noParty(S)) return paneAlliance(N, board, aid, mem);
   let h = `<div class="sec">各陣營勝利點數（政黨 ${Math.round(E.winShare(S) * 100)}%、無黨籍 ${Math.round(E.IND_SHARE * 100)}%，維持 ${E.holdDays(S)} 天即勝利）</div>${board}${S.indDom ? `<p class="note"><b>${esc(E.groupName(S, S.indDom.g))}</b>（無黨籍）已控制 ${Math.round(E.IND_SHARE * 100)}%，第 ${S.indDom.since + E.holdDays(S)} 天仍維持就獲勝；各黨正聯手對付它。</p>` : ''}${S.dom ? `<p class="note"><b>${esc(E.groupName(S, S.dom.g))}</b> 已控制 ${Math.round(E.winShare(S) * 100)}%，第 ${S.dom.since + E.holdDays(S)} 天仍維持就獲勝。</p>` : ''}${S.coal ? `<p class="note">${esc(E.groupName(S, S.coal))}超過 50%：其他黨正聯手對抗它，它的佔領區更容易叛亂。</p>` : ''}`;
@@ -5534,7 +5621,7 @@ $('pane').onclick = e => {
   if (act === 'move' && a) { setMode({ type: 'move', id: a.id }, '點地圖上的目的地（橘色是要移動的部隊）'); const [ax, ay] = armyPos(a), r = viewR(), px = ox + ax * z, py = oy + ay * z; if (px < r.x0 + 30 || px > r.x1 - 30 || py < r.y0 + 30 || py > r.y1 - 30) centerOn(a.node, Math.max(z, 6)); }
   else if (act === 'split' && a) { const nb = E.cmdSplit(S, a); if (nb) toast('已拆成兩支部隊'); }
   else if (act === 'garr' && a) { garrisonAsk(a); return; }
-  else if (act === 'merge' && a) { const c = E.cmdMerge(S, a); toast(`合併了 ${c} 支部隊`); }
+  else if (act === 'merge' && a) { const c = E.cmdMerge(S, a); if (c !== null && c !== undefined) toast(`合併了 ${c} 支部隊`); }
   else if (act === 'stop' && a) { const wasRoad = a.road; E.cmdStop(S, a); if (wasRoad) toast(`${E.armyName(a)}撤退回 ${nodeName(a.path[0])}`); }
   else if (act === 'pick') select({ kind: 'army', id });
   else if (act === 'gpick' && a) { pickGeneral(a); return; }
@@ -5547,7 +5634,7 @@ $('pane').onclick = e => {
   else if (act === 'watk') setMode({ type: 'wing', id, k: 'attack' }, '點選要攻擊的敵軍所在地');
   else if (act === 'wbmb') setMode({ type: 'wing', id, k: 'bomb' }, '點選要轟炸的敵國省份');
   else if (act === 'wreb') setMode({ type: 'rebase', id }, '點選有機場的己方省份');
-  else if (act === 'wstop') { const w = S.wings.find(x => x.id === id); if (w) w.m = null; }
+  else if (act === 'wstop') { E.wingStop(S, S.player, id); }
   else if (act === 'capmv') { const err = E.moveCap(S, S.player, id); if (err) toast(err); }
   else if (act === 'capx') { const err = E.cancelMoveCap(S, S.player); if (err) toast(err); }
   else if (act === 'rallyb') { const R = S.map.rs, err = E.setRally(S, S.player, R.blocks[id].k, id); toast(err || `出兵點設在「${R.blocks[id].nm}」街區：之後造好的陸軍會直接到這個街區報到`); }
@@ -5557,7 +5644,7 @@ $('pane').onclick = e => {
   else if (act === 'bu' || act === 'bb') { const err = E.queueBuild(S, S.player, sel.id, act === 'bu' ? 'u' : 'b', b.dataset.t); if (err) toast(err); }
   else if (act === 'qx') E.cancelBuild(S, S.player, sel.id, +b.dataset.i);
   else if (act === 'todip') { tab = 'dip'; }
-  else if (act === 'pol') { me().policy = b.dataset.t; }
+  else if (act === 'pol') { E.setPolicy(S, S.player, b.dataset.t); }
   else if (act === 'goto') { select({ kind: id < S.map.P ? 'prov' : 'sea', id }); centerOn(id, Math.max(z, 7 * (S.map.zs || 1))); return; }
   else if (act === 'gocap') { const c = S.nations[id].cap; select({ kind: 'prov', id: c }); centerOn(c, Math.max(z, 6 * (S.map.zs || 1))); return; }
   else if (act === 'war') { const n = S.nations[id]; confirmBox(`向 ${esc(n.name)} 宣戰？`, (S.pm ? '宣戰後對方的同黨與盟友會收到求援，可能一起參戰。' + (E.sameCamp(S, S.player, id) ? '<b class="badc">對方是同派政黨，宣戰違反黨規（信任 −30）。</b>' : '') : '宣戰後對方的盟友會一起參戰。') + (justifiedTxt(id)), '宣戰', () => { E.declareWar(S, S.player, id); renderPane(true); }); return; }
@@ -5587,11 +5674,12 @@ $('pane').onclick = e => {
   else if (act === 'gadel') { gatherPts = gatherPts.filter(q => q !== id); }
   else if (act === 'gaclr') { gatherPts = []; }
   else if (act === 'chlog') { showChangelog(null); return; }
-  else if (act === 'endnow') { confirmBox('結束這局？', '這局不限時間。現在結束，會照目前的勝利點數排名，接著可以看結果和回顧動畫。', '結束', () => { S.endNow = true; E.victory(S); renderHud(); renderPane(true); }); return; }
+  else if (act === 'endnow') { confirmBox('結束這局？', '這局不限時間。現在結束，會照目前的勝利點數排名，接著可以看結果和回顧動畫。', '結束', () => { E.endNow(S); renderHud(); renderPane(true); }); return; }
+  else if (act === 'mppanel') { mpPanel(); return; }
   else if (act === 'qbt') { qbT = b.dataset.k; }
   else if (act === 'qbn') { const k = b.dataset.k; qbN = k[0] === '=' ? +k.slice(1) : Math.max(1, Math.min(99, qbN + +k)); }
   else if (act === 'qbk') { qbKeep = +b.dataset.k; }
-  else if (act === 'qbgo') { const r = E.quickBuild(S, S.player, qbT, qbN, qbKeep, false); toast(r.n ? `已排入 ${r.n} 個：${Object.keys(r.by).map(t => E.UT[t].name + ' ' + r.by[t]).join('、')}` : '排不了：資源或生產的地方不夠'); renderHud(); }
+  else if (act === 'qbgo') { const r = E.quickBuild(S, S.player, qbT, qbN, qbKeep, false); if (!r.net) toast(r.n ? `已排入 ${r.n} 個：${Object.keys(r.by).map(t => E.UT[t].name + ' ' + r.by[t]).join('、')}` : '排不了：資源或生產的地方不夠'); renderHud(); }
   else if (act === 'lgMore') { lgLim = 999; }
   else if (act === 'dipgo') { dipF = b.dataset.k; dipQ = ''; dipLim = 40; tab = 'dip'; renderPane(true); $('pane').scrollTop = 0; setTimeout(() => { const l = $('dipList'); if (l) l.scrollIntoView({ block: 'start' }); }, 30); return; }
   else if (act === 'dipf') { dipF = b.dataset.k; dipLim = 40; }
@@ -5601,7 +5689,7 @@ $('pane').onclick = e => {
   else if (act === 'hlpT') { const r = E.askHelp(S, S.player, id, 'troops', uiVs >= 0 ? uiVs : undefined); toast(r.msg); }
   else if (act === 'hlpJ') { const foes = E.warsOf(S, S.player); if (!foes.includes(uiVs)) uiVs = foes[0]; const r = E.askHelp(S, S.player, id, 'join', uiVs); toast(r.msg); }
   else if (act === 'ev' && a) { E.cmdEvade(S, a, b.dataset.t === '1'); toast(a.ev ? '這支部隊在路上會避戰' : '這支部隊在路上會迎戰'); }
-  else if (act === 'aidy' || act === 'aidn') { E.answerAid(S, +b.dataset.i, act === 'aidy'); }
+  else if (act === 'aidy' || act === 'aidn') { const e2 = E.answerAid(S, S.player, +b.dataset.f, +b.dataset.v, act === 'aidy'); if (e2) toast(e2); }
   else if (act === 'leave') { confirmBox('確定退黨？', '退黨後改為無黨籍：不再分到黨大會物資、同黨領土不能再通過，30 天內不能回鍋。無黨籍部隊攻擊力 +15%。', '退黨', () => { E.leaveParty(S, S.player, false); renderPane(true); }); return; }
   else if (act === 'apply') { const err = E.applyParty(S, S.player, +b.dataset.p); toast(err || '已遞交入黨申請'); }
   else if (act === 'lcreate') { const err = E.createLeague(S, S.player); if (err) toast(err); }
@@ -5726,7 +5814,7 @@ function gatherAsk(pts) {
       if (k.startsWith('k:')) { gaKeep = k.slice(2); render(); return; }
       closeModal(); if (k !== 'go') return;
       const r = E.gatherGo(S, S.player, pts, { hours: gaH, types: gaTypes, keep: gaKeep }); gatherPts = [];
-      toast(r.sent ? `已叫 ${r.sent} 支部隊（${r.units} 個單位）去集結${r.fail ? `，${r.fail} 支走不到` : ''}` : '沒有部隊可以叫'); renderPane(true); renderHud();
+      if (!r.net) toast(r.sent ? `已叫 ${r.sent} 支部隊（${r.units} 個單位）去集結${r.fail ? `，${r.fail} 支走不到` : ''}` : '沒有部隊可以叫'); renderPane(true); renderHud();
     });
   };
   render();
@@ -5773,7 +5861,7 @@ function garrisonAsk(a) { // quick garrisons: one army, or every idle army of ou
       if (k.startsWith('mn:')) { garMin = +k.slice(3); render(); return; }
       closeModal(); if (k !== 'go') return;
       const r = all ? E.garrisonAll(S, S.player, garSc, garMin, false) : E.garrisonSpread(S, a, garSc, garMin);
-      toast(r.ok ? `已派出 ${r.sent} 支守軍，共 ${r.places} 個地方${r.fail ? `，${r.fail} 支走不到，留在原地` : ''}` : r.msg);
+      if (!r.net) toast(r.ok ? `已派出 ${r.sent} 支守軍，共 ${r.places} 個地方${r.fail ? `，${r.fail} 支走不到，留在原地` : ''}` : r.msg);
       if (sel && sel.kind === 'army' && !S.armies.some(x => x.id === sel.id)) sel = null; renderPane(true); renderHud();
     });
   };
@@ -5796,29 +5884,41 @@ function nationBrief(id) { // the other side's numbers, shown with peace, pact a
     ['和你', `${nb ? '鄰國' : '不相鄰'}${E.hasNap(S, P, id) ? ' · 已簽互不侵犯' : ''}${w ? ` · 開戰 ${Math.floor((S.t - w.start) / E.DAY)} 天，戰分 你 ${Math.round(w.sc[P] || 0)}：對方 ${Math.round(w.sc[id] || 0)}` : ''}`]];
   return `<div class="note" style="margin:6px 0 10px">${rows.map(([k, v]) => `<div style="display:flex;gap:8px;line-height:1.6"><span style="flex:none;color:var(--mute);min-width:4.5em">${k}</span><span>${v}</span></div>`).join('')}</div>`;
 }
+function askDesc(ev) { // what another player is offering
+  const t = ev.args && ev.args[2], res = r => r ? [r.m ? `金錢 ${r.m}` : '', r.s ? `鋼鐵 ${r.s}` : '', r.o ? `石油 ${r.o}` : '', r.p ? `人力 ${r.p}` : ''].filter(Boolean) : [], li = l => l.length ? esc(l.join('、')) : '（沒有）';
+  if (ev.fn === 'negotiatePeace' && t) return `<p>停戰條件：<br>你給對方：${li([...(t.take || []).map(p => nodeName(p)), ...res(t.get)])}<br>對方給你：${li([...(t.give || []).map(p => nodeName(p)), ...res(t.pay)])}</p>`;
+  if (ev.fn === 'proposeTrade' && t) { const ld = l => (l || []).map(it => E.landName(S, it)); return `<p>對方給你：${li([...res(t.give), ...ld(t.gl), ...(t.ga || []).map(() => '借兵')])}<br>你給對方：${li([...res(t.get), ...ld(t.tl), ...(t.ta || []).map(() => '借兵')])}${t.nap ? '<br>附帶互不侵犯' : ''}${t.days ? `（期限 ${t.days} 天）` : ''}</p>`; }
+  if (ev.fn === 'askHelp') return `<p>${ev.args[2] === 'join' ? `請你一起對 <b>${esc(S.nations[ev.args[3]] ? S.nations[ev.args[3]].name : '?')}</b> 開戰。` : '請你派兵支援（從你閒置的部隊抽一部分給他指揮一段時間）。'}</p>`;
+  return '';
+}
 function handlePending() {
   if (modalOpen || !S || !S.pending.length) return;
-  const ev = S.pending[0];
+  if (!S.mp) for (const e of S.pending) if (!e.id) e.id = S.pid = (S.pid || 0) + 1; // offers made the old way
+  const ev = S.pending.find(e => (e.to ?? S.player) === S.player && !pendDone.has(e.id)); if (!ev) return;
+  const ans = k => { pendDone.add(ev.id); const r = E.answer(S, S.player, ev.id, k); if (r && r.msg && !r.net) toast(r.msg); };
   if (ev.type === 'peace') {
-    const n = S.nations[ev.from]; if (!n.alive || !E.atWar(S, S.player, ev.from)) { S.pending.shift(); return; }
+    const n = S.nations[ev.from]; if (!n.alive || !E.atWar(S, S.player, ev.from)) { ans('n'); return; }
     const gm = ev.terms && ev.terms.get ? Math.min(ev.terms.get.m || 0, Math.max(0, Math.floor(n.money))) : 0;
-    showModal(`<div class="mbox"><h2>${esc(n.name)} 提議和談</h2>${nationBrief(ev.from)}<p>${gm ? `對方願意賠款 <b style="color:var(--ink)">${gm} 金錢</b>。` : '對方提議無條件停戰。'}接受後雙方停戰，部隊撤回本國，已佔領的省份維持現狀。</p><div class="btns"><button class="btn pri" data-m="y">接受和談</button><button class="btn" data-m="c">自己開條件</button><button class="btn" data-m="n">繼續作戰</button></div></div>`, k => { S.pending.shift(); closeModal(); if (k === 'y') E.applyTerms(S, S.player, ev.from, gm ? { get: { m: gm } } : {}); else if (k === 'c') { negModal(ev.from); return; } renderPane(true); renderHud(); });
+    showModal(`<div class="mbox"><h2>${esc(n.name)} 提議和談</h2>${nationBrief(ev.from)}<p>${gm ? `對方願意賠款 <b style="color:var(--ink)">${gm} 金錢</b>。` : '對方提議無條件停戰。'}接受後雙方停戰，部隊撤回本國，已佔領的省份維持現狀。</p><div class="btns"><button class="btn pri" data-m="y">接受和談</button><button class="btn" data-m="c">自己開條件</button><button class="btn" data-m="n">繼續作戰</button></div></div>`, k => { closeModal(); ans(k === 'y' ? 'y' : 'n'); if (k === 'c') { negModal(ev.from); return; } renderPane(true); renderHud(); });
   } else if (ev.type === 'nap') {
-    const n = S.nations[ev.from]; if (!n.alive || E.atWar(S, S.player, ev.from) || E.hasNap(S, S.player, ev.from) || E.friendly(S, S.player, ev.from)) { S.pending.shift(); return; }
-    showModal(`<div class="mbox"><h2>${esc(n.name)} 提議互不侵犯</h2>${nationBrief(ev.from)}<p>簽約後 ${E.NAP_DAYS} 天內雙方不能互相宣戰（你可以撕毀，但穩定度 −10），彼此的同黨也不會因為求援而互打。不能借道，也不算違反黨規。</p><div class="btns"><button class="btn pri" data-m="y">簽約</button><button class="btn" data-m="n">婉拒</button></div></div>`, k => { S.pending.shift(); if (k === 'y') E.signNap(S, S.player, ev.from); closeModal(); renderPane(true); });
+    const n = S.nations[ev.from]; if (!n.alive || E.atWar(S, S.player, ev.from) || E.hasNap(S, S.player, ev.from) || E.friendly(S, S.player, ev.from)) { ans('n'); return; }
+    showModal(`<div class="mbox"><h2>${esc(n.name)} 提議互不侵犯</h2>${nationBrief(ev.from)}<p>簽約後 ${E.NAP_DAYS} 天內雙方不能互相宣戰（你可以撕毀，但穩定度 −10），彼此的同黨也不會因為求援而互打。不能借道，也不算違反黨規。</p><div class="btns"><button class="btn pri" data-m="y">簽約</button><button class="btn" data-m="n">婉拒</button></div></div>`, k => { closeModal(); ans(k === 'y' ? 'y' : 'n'); renderPane(true); });
   } else if (ev.type === 'ally') {
-    const n = S.nations[ev.from], P = me(); if (!n.alive || E.atWar(S, S.player, ev.from) || E.friendly(S, S.player, ev.from) || n.master >= 0 || P.master >= 0 || (P.league >= 0 && n.league >= 0)) { S.pending.shift(); return; }
+    const n = S.nations[ev.from], P = me(); if (!n.alive || E.atWar(S, S.player, ev.from) || E.friendly(S, S.player, ev.from) || n.master >= 0 || P.master >= 0 || (P.league >= 0 && n.league >= 0)) { ans('n'); return; }
     const into = n.league >= 0 ? n.league : P.league, mem = E.alive(S).filter(o => into >= 0 && o.league === into).map(o => esc(o.name));
-    showModal(`<div class="mbox"><h2>${esc(n.name)} 邀請你結盟</h2>${nationBrief(ev.from)}<p>${into >= 0 ? `加入「${esc(S.leagues[into].name)}」（${mem.join('、')}）。` : '雙方一起成立新的同盟。'}同盟成員之間可以通過領土、被攻擊時互相求援，也不能互相宣戰；勝利以整個同盟的人口計算。${E.loneMode(S) && E.isLone(S, S.player) ? `<br><b class="badc">注意：</b>結盟後就沒有「無同盟」的攻防 +${Math.round(E.LONE_BONUS * 100)}%。` : ''}</p><div class="btns"><button class="btn pri" data-m="y">結盟</button><button class="btn" data-m="n">婉拒</button></div></div>`, k => { S.pending.shift(); if (k === 'y') { const r = E.proposeAlliance(S, ev.from, S.player, true, true); toast(r.ok ? `已和 ${n.name} 結盟` : r.msg || '沒辦法結盟'); } closeModal(); renderPane(true); renderHud(); });
+    showModal(`<div class="mbox"><h2>${esc(n.name)} 邀請你結盟</h2>${nationBrief(ev.from)}<p>${into >= 0 ? `加入「${esc(S.leagues[into].name)}」（${mem.join('、')}）。` : '雙方一起成立新的同盟。'}同盟成員之間可以通過領土、被攻擊時互相求援，也不能互相宣戰；勝利以整個同盟的人口計算。${E.loneMode(S) && E.isLone(S, S.player) ? `<br><b class="badc">注意：</b>結盟後就沒有「無同盟」的攻防 +${Math.round(E.LONE_BONUS * 100)}%。` : ''}</p><div class="btns"><button class="btn pri" data-m="y">結盟</button><button class="btn" data-m="n">婉拒</button></div></div>`, k => { closeModal(); ans(k === 'y' ? 'y' : 'n'); renderPane(true); renderHud(); });
   } else if (ev.type === 'capit') {
     const n = S.nations[ev.loser];
-    showModal(`<div class="mbox"><h2>${esc(n.name)} 向你投降</h2><p>選擇如何處置這個國家：</p><div class="grid"><button class="card" data-m="annex"><b>吞併</b><small>它剩下的省份全部歸你，但都是佔領區，要慢慢同化，叛亂風險較高。</small></button><button class="card" data-m="puppet"><b>扶植傀儡</b><small>保留這個國家，它會跟你同盟、參與你的戰爭，並上繳 20% 金錢收入。</small></button></div></div>`, k => { S.pending.shift(); E.resolveCapit(S, ev.loser, ev.winner, k === 'annex'); closeModal(); renderPane(true); });
-  } else S.pending.shift();
+    showModal(`<div class="mbox"><h2>${esc(n.name)} 向你投降</h2><p>選擇如何處置這個國家：</p><div class="grid"><button class="card" data-m="annex"><b>吞併</b><small>它剩下的省份全部歸你，但都是佔領區，要慢慢同化，叛亂風險較高。</small></button><button class="card" data-m="puppet"><b>扶植傀儡</b><small>保留這個國家，它會跟你同盟、參與你的戰爭，並上繳 20% 金錢收入。</small></button></div>${S.mp ? '<p class="hint">其他玩家都在等你決定（一分鐘內沒決定會自動吞併）。</p>' : ''}</div>`, k => { closeModal(); ans(k === 'puppet' ? 'puppet' : 'annex'); renderPane(true); });
+  } else if (ev.type === 'ask') {
+    const n = S.nations[ev.from]; if (!n || !n.alive) { ans('n'); return; }
+    showModal(`<div class="mbox"><h2>玩家 ${esc(n.name)} 提出${esc(ev.label || '提議')}</h2>${nationBrief(ev.from)}${askDesc(ev)}<p class="hint">這是另一位玩家的提議，由你決定。</p><div class="btns"><button class="btn pri" data-m="y">同意</button><button class="btn" data-m="n">拒絕</button></div></div>`, k => { closeModal(); ans(k === 'y' ? 'y' : 'n'); renderPane(true); renderHud(); });
+  } else ans('n');
 }
 function showOver() {
-  speed = 0; delSlot(curSlot);
+  speed = 0; if (!S.mp) delSlot(curSlot); else if (NET && NET.role === 'host') { store.del(MPK_HOST); store.del(MPK_HOST + '-s'); }
   const o = S.over, r = (o.ranking || E.alive(S).map(n => ({ id: n.id, name: n.name, vp: E.vpOf(S, n.id) })).sort((a, b) => b.vp - a.vp)).slice(0, 8);
-  showModal(`<div class="mbox"><h2>${o.win ? '勝利！' : '戰敗'}</h2><p>${esc(o.reason)}</p><table class="t num">${r.map((x, i) => { const grp = typeof x.id === 'string', col = grp ? (x.id[0] === 'p' ? E.PARTIES[+x.id.slice(1)].color : x.id[0] === 'n' ? S.nations[+x.id.slice(1)].color : '#7a6f64') : S.nations[x.id].color, mine = grp ? x.id === E.groupOf(S, S.player) : x.id === S.player; return `<tr><td>${i + 1}. <span class="dot" style="background:${col}"></span> ${esc(x.name)}${mine ? '（你）' : ''}</td><td class="r">${x.vp} 點</td></tr>`; }).join('')}</table><p>這局發生了 ${S.stats.rebellions} 次叛亂、${S.stats.independence} 個新國家獨立、${S.stats.civil} 場內戰、${S.stats.capit} 次投降。</p><div class="btns"><button class="btn pri" data-m="again">再玩一局</button><button class="btn" data-m="look">看地圖</button>${S.rec && S.rec.d.length > 1 ? '<button class="btn" data-m="replay">觀看回顧</button>' : ''}</div></div>`, k => { closeModal(); if (k === 'again') startScreen(); else if (k === 'replay') startReplay(showOver); });
+  showModal(`<div class="mbox"><h2>${o.win ? '勝利！' : '戰敗'}</h2><p>${esc(o.reason)}</p><table class="t num">${r.map((x, i) => { const grp = typeof x.id === 'string', col = grp ? (x.id[0] === 'p' ? E.PARTIES[+x.id.slice(1)].color : x.id[0] === 'n' ? S.nations[+x.id.slice(1)].color : '#7a6f64') : S.nations[x.id].color, mine = grp ? x.id === E.groupOf(S, S.player) : x.id === S.player; return `<tr><td>${i + 1}. <span class="dot" style="background:${col}"></span> ${esc(x.name)}${mine ? '（你）' : ''}</td><td class="r">${x.vp} 點</td></tr>`; }).join('')}</table><p>這局發生了 ${S.stats.rebellions} 次叛亂、${S.stats.independence} 個新國家獨立、${S.stats.civil} 場內戰、${S.stats.capit} 次投降。</p><div class="btns"><button class="btn pri" data-m="again">再玩一局</button><button class="btn" data-m="look">看地圖</button>${S.rec && S.rec.d.length > 1 ? '<button class="btn" data-m="replay">觀看回顧</button>' : ''}</div></div>`, k => { closeModal(); if (k === 'again') { if (S.mp) { mpLeave(true); S = null; } startScreen(); } else if (k === 'replay') startReplay(showOver); });
 }
 let pickN = 0, pickD = 1, pickM = 'taiwan', pickP = 0, pickMode = 'party', pickNoEnd = false; const modeCache = {};
 const MAPS = [
@@ -5839,20 +5939,23 @@ function startScreen() {
   const groups = pm ? [...E.PARTIES.map((P, i) => ({ i, name: P.name, color: P.color })), { i: -1, name: '無黨籍', color: '#7a6f64' }] : null;
   if (tli) { if (!(pickP >= 0 && pickP < map.D.length)) pickP = 0; if (map.dist[pickN] !== pickP) { const f = map.dist.indexOf(pickP); if (f >= 0) pickN = f; } }
   if (pm && st.party[pickN] !== groups[pickP === groups.length - 1 ? groups.length - 1 : pickP].i) { const want = groups[pickP].i; const f = st.party.findIndex(x => x === want); if (f >= 0) pickN = f; }
-  const cards = st.names.map((nm2, i) => { if (pm) { if (st.party[i] !== groups[pickP].i) return ''; return `<button class="ncard ${i === pickN ? 'on' : ''}" style="--c:${st.colors[i]}" data-m="n" data-i="${i}"><b>${esc(nm2)}</b><small>${esc(st.desc[i])} · ${cnt[i]} 省</small></button>`; }
+  const lock = NET && NET.role === 'guest' ? ' lock' : '', tk = i => { const t = mpTaken(i); return t ? ` taken" data-tk="玩家 ${t}` : ''; };
+  const cards = st.names.map((nm2, i) => { if (pm) { if (st.party[i] !== groups[pickP].i) return ''; return `<button class="ncard ${i === pickN ? 'on' : ''}${tk(i)}" style="--c:${st.colors[i]}" data-m="n" data-i="${i}"><b>${esc(nm2)}</b><small>${esc(st.desc[i])} · ${cnt[i]} 省</small></button>`; }
     if (tli && map.dist[i] !== pickP) return '';
-    return `<button class="ncard ${i === pickN ? 'on' : ''}" style="--c:${st.colors[i]}" data-m="n" data-i="${i}"><b>${esc(nm2)}</b><small>${esc(st.desc[i])}${ss || tli ? '' : tds ? '' : ` · ${cnt[i]} 省`}</small></button>`; }).join('');
-  const mseg = `<div class="seg">${Object.entries(unlocked() ? Object.assign({}, E.MODES, E.HIDDEN_MODES) : E.MODES).map(([k, v]) => `<button data-m="mode" data-i="${k}" class="${k === pickMode ? 'on' : ''}">${v}</button>`).join('')}</div>`;
+    return `<button class="ncard ${i === pickN ? 'on' : ''}${tk(i)}" style="--c:${st.colors[i]}" data-m="n" data-i="${i}"><b>${esc(nm2)}</b><small>${esc(st.desc[i])}${ss || tli ? '' : tds ? '' : ` · ${cnt[i]} 省`}</small></button>`; }).join('');
+  const mseg = `<div class="seg${lock}">${Object.entries(unlocked() ? Object.assign({}, E.MODES, E.HIDDEN_MODES) : E.MODES).map(([k, v]) => `<button data-m="mode" data-i="${k}" class="${k === pickMode ? 'on' : ''}">${v}</button>`).join('')}</div>`;
   const pseg = tli ? `<div class="seg sm">${map.D.map((d, k) => `<button data-m="pp" data-i="${k}" class="${k === pickP ? 'on' : ''}">${d} ${map.dist.filter(x => x === k).length}</button>`).join('')}</div>` : pm ? `<div class="seg sm">${groups.map((g, k) => `<button data-m="pp" data-i="${k}" class="${k === pickP ? 'on' : ''}">${g.name} ${st.party.filter(x => x === g.i).length}</button>`).join('')}</div>` : '';
   const howPm = ss ? `<div class="note">隱藏模式：臺北市松山區 33 個里各自成國，國力依各里人口設定。地圖畫出每一條街道（開放街圖），部隊站在街道上、沿著路一段一段走，可以點任何一條路當目的地；走過敵方的路就佔領它，佔領的路每天給金錢、自己的路走得快。每個里依大馬路切成幾個「街區」，攻進里辦公處（地圖上的「辦」）所在的街區、打敗附近的守軍，就拿下那個里；其他街區停留 6 小時、附近沒有敵軍就能拿下，裡面的設施歸佔領的人使用。部隊站在自己的路上就算在自己的領土。部隊只守得住所在和相鄰的街區，繞遠路可以避開敵軍。部隊停在路上可以在路的一頭架拒馬（5 個金 3，要 8 小時架好），拒馬有耐久、可以收起來帶走，別人得打掉才能過。每個里依真實街道算出特性（例如巷弄迷宮守軍防禦 +20%），學校、醫院、警局、公園等公共建設可以改建成軍校、野戰醫院、軍械庫、練兵場。放大地圖會顯示每條路的路名。控制捷運站的里能搭文湖線、松山新店線 2 小時直達下一站。各里依真實設施（派出所、醫院、企業總部、學校、夜市…）有不同加成；只有精忠里的松山機場能起降飛機，北邊和東邊是基隆河（只能開炮艦和驅逐艦）。沒有政黨，可以組「同盟」（最多 ${E.LEAGUE_MAX} 國）。同盟或單一里控制全區 60% 人口並維持 30 天獲勝；時間到則人口最多的獲勝。里與戰爭純屬虛構，與真實的里長和里民無關。<br><small>里界：內政部村里界圖；人口：松山區公所 99 年底各里人口；街道：© OpenStreetMap 貢獻者；路名、道路等級、設施：臺北市政府開放資料；里辦公處：松山區公所</small></div>` : tli || tds ? `<div class="note">${tli ? '臺北市 12 區、456 個里各自成國，國力依各里人口設定。' : '臺北市 12 個行政區各自成國，底下的里就是領土，首都是區公所所在的里；國力依區內人口設定。'}地圖畫出全市的主要道路與公車路線，部隊站在街道上、沿著路一段一段走，可以點任何一條路當目的地；走過敵方的路就佔領它，佔領的路每天給金錢、自己的路走得快。每個里依大馬路切成幾個「街區」，攻進里辦公處（地圖上的「辦」）所在的街區、打敗附近的守軍，就拿下那個里；其他街區停留 ${E.BLK_TAKE_H} 小時、附近沒有敵軍就能拿下，裡面的設施歸佔領的人使用。部隊停在路上可以架拒馬，別人得打掉才能過。每個里依真實街道與設施（派出所、醫院、企業總部、學校、夜市…）有不同加成，公共建設可以改建成軍校、野戰醫院、軍械庫、練兵場。控制捷運站的里能搭捷運 2 小時直達下一站。只有松山機場能起降飛機；淡水河、基隆河、新店溪、景美溪只能開炮艦和驅逐艦。沒有政黨，可以組「同盟」（最多 ${E.LEAGUE_MAX} 國）。同盟或單一${tli ? '里' : '區'}控制全市 60% 人口並維持 30 天獲勝；時間到則人口最多的獲勝。${tli ? '456 國同時運作，手機上會比其他模式慢一些。' : ''}地圖由開放資料自動產生，里界、河道與道路都經過簡化，里辦公處的位置是推估的。里與戰爭純屬虛構，與真實的里長和里民無關。<br><small>里界、行政區界、河川、公車路線、設施：臺北市政府開放資料；人口：依 2022 年里長選舉各里選舉人數換算；街道：© OpenStreetMap 貢獻者；捷運站：臺北捷運</small></div>` : !pm ? `<div class="note">${pickMode === 'county' ? '22 個縣市各自成國' : '依生活圈與文化歷史分成 10 個地區'}，國力依 2026 年各縣市常住人口與平均家戶所得設定。${pickMode === 'region' ? '沒有政黨，也沒有同盟，每個生活圈各自作戰。勝利依人口計算：單一生活圈' : `沒有政黨，可以組「同盟」（最多 ${E.LEAGUE_MAX} 國）。勝利依人口計算：同盟或單一國家`}控制全臺 ${Math.round(E.WIN_SHARE * 100)}% 人口並維持 ${E.HOLD_DAYS} 天獲勝；時間到則人口最多的獲勝。國家與戰爭純屬虛構。<br><small>人口：主計總處 115 年常住人口；所得：113 年家庭收支調查（金門、連江為估計）</small></div>` : pm ? `<div class="note">架空情境：各國領地依 2026 年 11 月 28 日九合一選舉的縣市長得票分配（得票 20% 以上才有領地），在議會有 3 席以上的政黨可在當地自成一國；各國首領、將領、黨規與戰爭全部是虛構的，與真實人物及政黨的立場或行為無關。</div>` : '';
-  showModal(`<div id="start" style="width:100%;display:flex;justify-content:center"><div class="mbox"><h1 class="title">${ss ? '松山區里內戰' : tli ? '臺北市里內戰' : tds ? '臺北市區內戰' : '臺灣內戰'}<small>${ss ? '33 個里依人口割據一方，最多 4 里結成同盟，爭奪全松山區。' : tli ? '456 個里依人口割據一方，最多 4 里結成同盟，爭奪全臺北市。' : tds ? '12 個行政區割據一方，最多 4 區結成同盟，爭奪全臺北市。' : pm ? esc(mInfo.sub) : pickMode === 'county' ? '22 個縣市依人口與資源割據一方，最多 4 國結成同盟，爭奪全臺人口。' : '10 個生活圈依文化與歷史割據一方，各自作戰（沒有同盟），爭奪全臺人口。'}</small></h1>
-  <div class="sec">模式</div>${mseg}${howPm}${pm ? `<div class="tutin"><div><b>第一次玩？</b><small>跟著教學一步步操作，大約 5 分鐘。</small></div><button class="btn pri" data-m="tut">教學關</button></div>` : ''}<div class="sec">選擇你的勢力</div>${pseg}<div class="ncards ${pm || tli ? 'sm' : ''}">${cards}</div>
-  <div class="sec">難度</div><div class="seg">${['簡單', '普通', '困難'].map((t, i) => `<button data-m="d" data-i="${i}" class="${i === pickD ? 'on' : ''}">${t}</button>`).join('')}</div>
-  <div class="sec">時間上限</div><div class="seg"><button data-m="lim" data-i="0" class="${!pickNoEnd ? 'on' : ''}">${E.END_DAY} 天</button><button data-m="lim" data-i="1" class="${pickNoEnd ? 'on' : ''}">不限時間</button></div>${pickNoEnd ? '<p class="hint">不限時間：沒有時間到這回事，要等有人達成勝利條件，或你自己結束這局。</p>' : ''}
-  <div class="btns"><button class="btn pri" data-m="go">開始新局</button></div>
-  ${saved ? `<div class="sec">繼續遊戲</div>${slots.map(([i, m]) => `<div class="slotrow"><button class="slot" data-m="cont" data-i="${i}"><b>${slotLabel(i, m)}</b><small>${slotSub(m)}</small></button><button class="btn sm" data-m="del" data-i="${i}">刪除</button></div>`).join('')}` : ''}
+  showModal(`<div id="start" style="width:100%;display:flex;justify-content:center"><div class="mbox"><h1 class="title">${ss ? '松山區里內戰' : tli ? '臺北市里內戰' : tds ? '臺北市區內戰' : '臺灣內戰'}<small>${ss ? '33 個里依人口割據一方，最多 4 里結成同盟，爭奪全松山區。' : tli ? '456 個里依人口割據一方，最多 4 里結成同盟，爭奪全臺北市。' : tds ? '12 個行政區割據一方，最多 4 區結成同盟，爭奪全臺北市。' : pm ? esc(mInfo.sub) : pickMode === 'county' ? '22 個縣市依人口與資源割據一方，最多 4 國結成同盟，爭奪全臺人口。' : '10 個生活圈依文化與歷史割據一方，各自作戰（沒有同盟），爭奪全臺人口。'}</small></h1>${mpLobbyHtml()}
+  <div class="sec">模式</div>${mseg}${howPm}${pm && !NET ? `<div class="tutin"><div><b>第一次玩？</b><small>跟著教學一步步操作，大約 5 分鐘。</small></div><button class="btn pri" data-m="tut">教學關</button></div>` : ''}<div class="sec">選擇你的勢力</div>${pseg}<div class="ncards ${pm || tli ? 'sm' : ''}">${cards}</div>
+  <div class="sec">難度</div><div class="seg${lock}">${['簡單', '普通', '困難'].map((t, i) => `<button data-m="d" data-i="${i}" class="${i === pickD ? 'on' : ''}">${t}</button>`).join('')}</div>
+  <div class="sec">時間上限</div><div class="seg${lock}"><button data-m="lim" data-i="0" class="${!pickNoEnd ? 'on' : ''}">${E.END_DAY} 天</button><button data-m="lim" data-i="1" class="${pickNoEnd ? 'on' : ''}">不限時間</button></div>${pickNoEnd ? '<p class="hint">不限時間：沒有時間到這回事，要等有人達成勝利條件，或你自己結束這局。</p>' : ''}
+  ${NET ? '' : '<div class="btns"><button class="btn pri" data-m="go">開始新局</button></div>'}
+  ${saved && !NET ? `<div class="sec">繼續遊戲</div>${slots.map(([i, m]) => `<div class="slotrow"><button class="slot" data-m="cont" data-i="${i}"><b>${slotLabel(i, m)}</b><small>${slotSub(m)}</small></button><button class="btn sm" data-m="del" data-i="${i}">刪除</button></div>`).join('')}` : ''}
   <div class="ver">版本 ${GAME_VER.v}・${GAME_VER.date} 更新<br>最近更新：${GAME_VER.notes.map(esc).join('、')}<br><button class="btn sm" data-m="chlog" style="margin-top:6px">看完整更新說明</button></div>
   <ul class="how"><li>即時進行，可隨時暫停或切換 1×、2×、4× 速度。一局 ${E.END_DAY} 天（${E.END_DAY / E.YEAR} 年，四季輪替），${[1, 2, 4].map(x => { const m = Math.round(E.END_DAY * E.DAY / x / 60); return `${x}× 約 ${m >= 60 ? Math.floor(m / 60) + ' 小時' : ''}${m % 60 ? ' ' + (m % 60) + ' 分鐘' : ''}`; }).join('，')}。</li>${pm ? `<li>勝利：同一黨控制全臺 ${Math.round(E.WIN_SHARE * 100)}% 勝利點數並維持 ${E.HOLD_DAYS} 天；無黨籍（含互助會）只要 ${Math.round(E.IND_SHARE * 100)}% 並維持 ${E.HOLD_DAYS} 天；時間到則點數最多的黨獲勝。</li><li>一黨的勝利點數超過 50% 時，其他黨會聯手對抗它，而且它打下的土地更難治理、容易叛亂。電腦國家投降時只會割讓被佔領的土地。</li>` : '<li>一個同盟（或單一國家）的人口超過 50% 時，其他國家會聯手對抗它，而且它打下的土地更難治理。電腦國家投降時只會割讓被佔領的土地。</li>'}<li>點省份可生產部隊與建造；點部隊方塊再按「移動」，然後點目的地。單次移動最長 10 分鐘。白色方塊是你的部隊，淺藍色是行軍中，橘色是正在下令的部隊。右下角「全螢幕」可以把地圖放到最大。</li><li>開局各國維持和平約一週，趁機擴軍、蓋工廠。點別國的省份就能直接宣戰，並看到對方兵力；和你交戰的國家會用紅框標出。</li><li>地形有 11 種，四季會輪替：冬天別把部隊留在雪山，夏天小心叢林疫病。每支部隊可以配一位將軍。</li>${pm ? '<li>同黨國家組成同盟：可以互相通過領土、不能互打；被攻擊時同黨會收到求援。每季一次黨大會，黨中央依信任度分配物資。無黨籍沒有物資，但部隊攻擊 +15%，可以組互助會。</li>' : ''}</ul><input id="secret" class="secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label=" "></div></div>`, (k, b) => {
+    if (mpStartClick(k, b)) return;
+    if (NET && NET.role === 'host' && ['mode', 'd', 'lim', 'map', 'pp'].includes(k)) setTimeout(mpLobbyPush, 0);
     if (k === 'n') { pickN = +b.dataset.i; startScreen(); }
     else if (k === 'map') { if (pickM !== b.dataset.id) { pickM = b.dataset.id; pickN = 0; pickP = 0; } startScreen(); }
     else if (k === 'pp') { pickP = +b.dataset.i; startScreen(); }
@@ -5872,7 +5975,7 @@ function hookSecret() { // the blank box at the bottom of the start screen: the 
   const check = () => { if (el.value.trim().toLowerCase() !== SECRET) return; store.set(SECRET_KEY, '1'); el.value = ''; el.blur(); pickMode = 'songshan'; pickN = 0; pickP = 0; startScreen(); toast('解鎖隱藏模式：松山區里內戰'); };
   el.addEventListener('input', check); el.addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
 }
-function begin(s2, quiet) { gatherPts = [];
+function begin(s2, quiet) { gatherPts = []; pendDone.clear();
   S = s2; sel = null; mode = null; setMode(null); speed = 0; ovl = null; ovlSig = ''; segC = null; segSig = ''; roadLbl = null; K = S.map.K || 9;
   const mk = (S.mapId || 'tieji') + ':' + S.seed; pImg.clear();
   if (!base || base.__key !== mk) { buildBase(); base.__key = mk; }
@@ -5886,16 +5989,20 @@ function begin(s2, quiet) { gatherPts = [];
 /* ---------- main loop ---------- */
 function loop(now) {
   const dt = Math.min(0.25, (now - lastT) / 1000); lastT = now;
-  if (S && !S.over && !modalOpen && speed > 0) {
+  const online = !!(S && S.mp && NET && NET.started), guest = online && NET.role === 'guest', capW = online && S.pending.some(p => p.type === 'capit');
+  if (S && !S.over && (!modalOpen || online) && speed > 0 && !guest && !capW) { // online: the host's clock runs for everyone, whatever dialog is open
     acc += dt * speed; let n = 0; let changed = false;
-    while (acc >= 1 && n < 10) { E.step(S); acc -= 1; n++; changed = true; if (S.pending.length || S.over) break; }
+    while (acc >= 1 && n < 10) { E.step(S); acc -= 1; n++; changed = true; if (S.over || (!online && S.pending.length) || S.pending.some(p => p.type === 'capit')) break; }
     if (changed) {
       computeVis(); renderHud(); renderPane(false); liveFx();
       const d = E.day(S); if (d !== lastDayN) { lastDayN = d; saveNow(); }
     }
   } else acc = 0;
+  mpTick(now);
   if (S && S.alerts && S.alerts.length) { const al = S.alerts.splice(0); for (const a of al.slice(-3)) alertToast(a); }
-  if (S) { while (S.toasts.length) { const t = S.toasts.shift(); if (!S.pm || t.includes(me().name) || t.includes('你') || t.includes('黨中央') || t.includes('黨大會') || /^(各黨|.*控制)/.test(t)) toast(t); } handlePending(); if (S.over && !modalOpen && !S.overShown) { S.overShown = true; speed = 0; renderHud(); overCeremony(() => startReplay(showOver)); } newsShow(); }
+  if (S) { while (S.toasts.length) { const t = S.toasts.shift(); if (!S.pm || t.includes(me().name) || t.includes('你') || t.includes('黨中央') || t.includes('黨大會') || /^(各黨|.*控制)/.test(t)) toast(t); } handlePending(); if (S.over && !modalOpen && !S.overShown) { S.overShown = true; speed = 0; renderHud(); overCeremony(() => startReplay(showOver)); }
+    if (online && S.outs && S.outs[S.player] !== undefined && !mpOutShown && !modalOpen && !S.over) { mpOutShown = true; showModal(`<div class="mbox"><h2>你出局了</h2><p>${esc(S.outs[S.player])}</p><p>可以繼續看其他玩家打下去，或離開房間。</p><div class="btns"><button class="btn pri" data-m="ok">繼續觀看</button><button class="btn" data-m="leave">離開房間</button></div></div>`, k => { closeModal(); if (k === 'leave') mpLeave(); }); }
+    newsShow(); }
   draw(now); tutTick(now);
   requestAnimationFrame(loop);
 }
@@ -6728,11 +6835,367 @@ $('replay').onclick = e => {
   rpCtl();
 };
 
+/* ---------- online play: 2–4 people, each with a country; the computer plays the rest ----------
+   The host's browser runs the game. Everyone else sends their commands to the host and replays the host's stream
+   of commands and hours on their own copy, so every copy is the same game. Each game day the stream carries a
+   fingerprint; a copy that drifted (or a player who reconnects) reloads the host's whole game.
+   On the Claude page the messages go through the page's room; on the GitHub page through WebRTC (PeerJS). */
+var NET = null, MPF = MPF || mpSpec(), mpOutShown = false, pendDone = new Set(); // pendDone: offers this screen has already answered (the answer is on its way)
+var MP_MAX = 4, MPK_HOST = 'tw-mp-host', MPK_GUEST = 'tw-mp-guest', MPK_TOK = 'tw-mp-tok', MP_PEER = 'twcw2026-', MP_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+var MP_PEERJS = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'];
+var MP_GH = 'https://noobtw11-sketch.github.io/taiwan-civil-war/';
+function mpSpec() { // engine calls that change the game. n: which argument is the acting country, a / w: army / air-wing arguments, dry: a "just count" flag, ret: what the screen gets back before the host has run it
+  return {
+    order: { a: [0], ret: 'o' }, orderSeg: { a: [0], ret: 'o' }, cmdWing: { w: [0], ret: 'e' }, cmdRebase: { w: [0], ret: 'e' }, cmdSplit: { a: [0], ret: 'e' }, cmdMerge: { a: [0], ret: 'e' },
+    cmdStop: { a: [0] }, cmdEvade: { a: [0] }, buildBar: { a: [0], ret: 'e' }, pickBar: { a: [0], ret: 'e' }, unassignGeneral: { a: [0] }, assignGeneral: { gen: 1 }, garrisonSpread: { a: [0], ret: 'o' },
+    setRally: { n: 0, ret: 'e' }, garrisonAll: { n: 0, dry: 3, ret: 'o' }, demolish: { n: 0, ret: 'e' }, batchDip: { n: 0, dry: 3, ret: 'o' }, quickBuild: { n: 0, dry: 4, ret: 'o' },
+    askHelp: { n: 0, ret: 'o' }, sendSpy: { n: 0, ret: 'e' }, queueBuild: { n: 0, ret: 'e' }, cancelBuild: { n: 0 }, proposeTreaty: { n: 0, ret: 'o' }, proposeTrade: { n: 0, ret: 'o' },
+    proposePeace: { n: 0, ret: 'o' }, proposeNap: { n: 0, ret: 'o' }, proposeAlly: { n: 0, ret: 'o' }, negotiatePeace: { n: 0, ret: 'o' }, moveCap: { n: 0, ret: 'e' }, cancelMoveCap: { n: 0, ret: 'e' },
+    leaveParty: { n: 0 }, leaveLeague: { n: 0, ret: 'e' }, joinLeague: { n: 0, ret: 'e' }, createLeague: { n: 0, ret: 'e' }, hireGeneral: { n: 0, ret: 'e' }, gatherGo: { n: 0, ret: 'o' },
+    dropCI: { n: 0, ret: 'e' }, buyCI: { n: 0, ret: 'e' }, declareWar: { n: 0 }, convert: { n: 0, ret: 'e' }, cancelTreaty: { n: 0, ret: 'e' }, barFront: { n: 0, ret: 'e' }, applyParty: { n: 0, ret: 'e' },
+    answerAid: { n: 0, ret: 'e' }, answer: { n: 0, ret: 'o' }, wingStop: { n: 0, ret: 'e' }, setPolicy: { n: 0, ret: 'e' }, endNow: { host: 1, ret: 'e' } };
+}
+function mpWrap(X) { // the engine as the screen sees it: in an online game the calls that change things become commands
+  const W = Object.assign({}, X); MPF = mpSpec();
+  for (const k of Object.keys(MPF)) { const f = X[k], sp = MPF[k]; if (typeof f !== 'function') continue;
+    W[k] = function (s, ...args) { if (!NET || !NET.started || s !== S || NET.applying || (sp.dry !== undefined && args[sp.dry])) return f(s, ...args); return mpCmd(k, args); }; }
+  W.step = s => { X.step(s); if (NET && NET.started && NET.role === 'host' && s === S) mpRecStep(); };
+  return W;
+}
+var mpLive = () => !!(NET && NET.started && S && S.mp);
+var mpGuest = () => !!(NET && NET.role === 'guest' && NET.started);
+var mpHost = () => !!(NET && NET.role === 'host' && NET.started);
+function rid(n, abc) { abc = abc || 'abcdefghijkmnpqrstuvwxyz23456789'; const r = new Uint32Array(n); (window.crypto || window.msCrypto).getRandomValues(r); return Array.from(r, x => abc[x % abc.length]).join(''); }
+function mpTok() { if (mpVia() === 'local') { let t = null; try { t = sessionStorage.getItem(MPK_TOK); if (!t) { t = rid(12); sessionStorage.setItem(MPK_TOK, t); } } catch (e) { t = rid(12); } return t; } // testing in tabs of one browser: one player per tab
+  let t = store.get(MPK_TOK); if (!t || !/^[a-z0-9]{12}$/.test(t)) { t = rid(12); store.set(MPK_TOK, t); } return t; }
+function mpVia() { if (/[?&]mplocal\b/.test(location.search)) return 'local'; if (window.claude && typeof window.claude.use === 'function') return 'room'; return 'peer'; }
+var mpViaName = v => v === 'room' ? 'Claude 頁面的房間' : v === 'local' ? '本機測試' : 'WebRTC 點對點';
+var mpNowMs = () => performance.now();
+var mpEnc = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null, mpBytes = t => mpEnc ? mpEnc.encode(t).length : t.length * 3; // the room counts bytes
+
+/* --- transports: send(obj, peer?) / onMsg(obj, peer) / onPeer('join'|'leave', peer) / onConn(bool) / close() --- */
+function trLocal(code) { // testing: other tabs of this browser
+  const me = rid(8), bc = new BroadcastChannel('tw-mp-' + code), seen = new Map();
+  const tr = { max: 3500, send(o, to) { bc.postMessage({ f: me, to: to || null, o }); }, close() { try { bc.postMessage({ f: me, bye: 1 }); bc.close(); } catch (e) {} clearInterval(iv); } };
+  bc.onmessage = e => { const m = e.data; if (!m || m.f === me || (m.to && m.to !== me)) return;
+    if (m.bye) { if (seen.delete(m.f) && tr.onPeer) tr.onPeer('leave', m.f); return; }
+    if (!seen.has(m.f) && tr.onPeer) tr.onPeer('join', m.f); seen.set(m.f, Date.now()); if (m.o && tr.onMsg) tr.onMsg(m.o, m.f); };
+  const iv = setInterval(() => { bc.postMessage({ f: me }); const t = Date.now(); for (const [p, at] of seen) if (t - at > 7000) { seen.delete(p); if (tr.onPeer) tr.onPeer('leave', p); } }, 2000);
+  bc.postMessage({ f: me }); setTimeout(() => tr.onConn && tr.onConn(true), 0); return Promise.resolve(tr);
+}
+async function trRoom(code) { // the Claude page: everyone viewing it now, in a named room per game
+  const lob = await window.claude.use('room'); if (!lob) throw new Error('noroom');
+  const R = await lob.join('tw-' + code.toLowerCase());
+  const tr = { max: 3300, send(o) { R.emit('mp', o).catch(e => { if (e && e.code === 'not_permitted' && tr.onConn) tr.onConn(false, 'noperm'); }); }, close() { R.leave().catch(() => {}); } };
+  R.on('mp', m => { if (m.isMe && m.sameTab) return; if (m.data && typeof m.data === 'object' && tr.onMsg) tr.onMsg(m.data, m.peer); }, e => { if (tr.onConn) tr.onConn(false, e && e.code); });
+  R.onPeers(ch => { if (!tr.onPeer) return; for (const p of ch.joined) if (!p.sameTab) tr.onPeer('join', p.peer); for (const p of ch.left) if (!p.sameTab) tr.onPeer('leave', p.peer); });
+  R.onConnection(c => tr.onConn && tr.onConn(c));
+  return tr;
+}
+function mpLoadScript(urls) { return new Promise((res, rej) => { if (window.Peer || (window.peerjs && window.peerjs.Peer)) return res();
+  const go = i => { if (i >= urls.length) return rej(new Error('peerjs')); const el = document.createElement('script'); el.src = urls[i]; el.async = true; el.onload = () => res(); el.onerror = () => { el.remove(); go(i + 1); }; document.head.appendChild(el); }; go(0); }); }
+async function trPeer(code, host) { // the GitHub page: WebRTC, found through the free PeerJS server
+  await mpLoadScript(MP_PEERJS); const P = window.Peer || window.peerjs.Peer, hid = MP_PEER + code.toLowerCase();
+  return new Promise((res, rej) => {
+    const peer = host ? new P(hid) : new P(), conns = new Map(); let done = false, hc = null;
+    const tr = { max: 48000, send(o, to) { if (to) { const c = conns.get(to); if (c && c.open) try { c.send(o); } catch (e) {} } else for (const c of conns.values()) if (c.open) try { c.send(o); } catch (e) {} },
+      close() { closed = true; try { peer.destroy(); } catch (e) {} } };
+    let closed = false;
+    const wire = c => { c.on('open', () => { conns.set(c.peer, c); if (tr.onPeer) tr.onPeer('join', c.peer); if (!host && tr.onConn) tr.onConn(true); });
+      c.on('data', d => { if (d && typeof d === 'object' && tr.onMsg) tr.onMsg(d, c.peer); });
+      c.on('close', () => { conns.delete(c.peer); if (tr.onPeer) tr.onPeer('leave', c.peer); if (!host) { if (tr.onConn) tr.onConn(false); if (!closed) setTimeout(dial, 2500); } });
+      c.on('error', () => {}); };
+    const dial = () => { if (closed || host) return; if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} } hc = peer.connect(hid, { reliable: true }); wire(hc); };
+    peer.on('open', () => { if (host) { done = true; res(tr); if (tr.onConn) tr.onConn(true); } else { dial(); if (!done) { done = true; res(tr); } } });
+    if (host) peer.on('connection', wire);
+    peer.on('disconnected', () => { if (!closed) setTimeout(() => { try { if (!closed && peer.disconnected) peer.reconnect(); } catch (e) {} }, 2000); });
+    peer.on('error', e => { const t = e && e.type;
+      if (!done) { done = true; rej(new Error(t === 'unavailable-id' ? 'taken' : t === 'browser-incompatible' ? 'browser' : 'net')); return; }
+      if (t === 'peer-unavailable' && !host) { if (tr.onConn) tr.onConn(false); if (!closed) setTimeout(dial, 3000); } });
+  });
+}
+function mpTransport(via, code, host) { return via === 'local' ? trLocal(code) : via === 'room' ? trRoom(code) : trPeer(code, host); }
+
+/* --- room life --- */
+function mpNew(role, code, via) { return { role, code, via, tok: mpTok(), tr: null, conn: false, started: false, L: null, me: -1, ep: rid(6),
+  ops: [], seq: 0, hist: new Map(), lastFlush: 0, peerTok: new Map(), snaps: new Map(), hbT: 0, capT: new Map(), // host
+  next: 1, buf: new Map(), wait: new Map(), cid: 0, snapRx: null, snapReqT: -1e9, needT: -1e9, hostPeer: null, lastHb: 0, hostEp: null, sp: 0, hiT: 0, dirty: false, applying: false }; }
+function mpSend(o, peer) { if (!NET || !NET.tr) return false; if (mpBytes(JSON.stringify(o)) > NET.tr.max) return false; NET.tr.send(o, peer); return true; }
+function mpWire() {
+  const tr = NET.tr; tr.onMsg = (m, from) => { try { if (NET && NET.tr === tr) (NET.role === 'host' ? mpHostMsg : mpGuestMsg)(m, from); } catch (e) { console.error(e); } };
+  tr.onPeer = (k, from) => { if (!NET || NET.tr !== tr) return; if (NET.role === 'host' && k === 'leave') { const tok = NET.peerTok.get(from); const p = tok && NET.L.pl.find(x => x.k === tok); if (p && p.on) { p.on = 0; mpLobbyPush(); toast(`${mpPlName(p)} 離線了`); } } };
+  tr.onConn = (c, why) => { if (!NET || NET.tr !== tr) return; if (why === 'noperm') { mpFail('noroom'); return; } NET.conn = !!c; mpBar(); if (NET.role === 'guest' && c) mpHello(); };
+}
+function mpCode() { return rid(5, MP_ABC); }
+async function mpOpen(resume) { // become the host (resume: carry on a game this browser was hosting)
+  if (NET) mpLeave(true); const via = mpVia(); let code = resume ? resume.code : mpCode();
+  NET = mpNew('host', code, via);
+  NET.L = resume ? resume.L : { code, mode: pickMode, d: pickD, ne: pickNoEnd, go: 0, pl: [{ k: NET.tok, n: pickN, h: 1, on: 1 }] };
+  NET.L.pl = NET.L.pl.map(p => ({ k: p.k, n: p.n, h: p.h, on: p.k === NET.tok ? 1 : 0 }));
+  if (!resume) startScreen(); else mpBar('連線中…');
+  for (let tries = 0; ; tries++) {
+    try { NET.tr = await mpTransport(via, code, true); break; }
+    catch (e) { if (!NET) return; const m = String(e && e.message);
+      if (m === 'taken' && !resume && tries < 4) { code = mpCode(); NET.code = NET.L.code = code; continue; }
+      if (m === 'taken' && resume && tries < 12) { await new Promise(r => setTimeout(r, 4000)); continue; } // the old page is still registered for a few seconds
+      mpFail(m); return; } }
+  NET.conn = true; mpWire(); NET.L.code = NET.code;
+  if (resume) { const s2 = ENG.load(resume.st); s2.player = NET.me = NET.L.pl.find(p => p.k === NET.tok).n; NET.started = true; NET.seq = 0; closeModal(); begin(s2, true); toast(`繼續當房主（房間 ${NET.code}）：等其他玩家回來，按上方速度鈕開始`); }
+  mpLobbyPush(); if (!NET.started) startScreen(); mpBar();
+}
+async function mpJoin(code) {
+  if (NET) mpLeave(true); const via = mpVia(); NET = mpNew('guest', code, via); startScreen();
+  try { NET.tr = await mpTransport(via, code, false); } catch (e) { mpFail(String(e && e.message)); return; }
+  if (!NET) return; NET.t0 = mpNowMs(); mpWire(); NET.conn = via !== 'peer' || NET.conn; store.set(MPK_GUEST, JSON.stringify({ code, via, at: Date.now() })); mpHello(); startScreen();
+}
+function mpHello() { if (!NET || NET.role !== 'guest') return; NET.hiT = mpNowMs(); mpSend({ t: 'hi', k: NET.tok, v: GAME_VER.v, gz: typeof DecompressionStream !== 'undefined' ? 1 : 0, st: NET.started ? 1 : 0, q: NET.next - 1, ep: NET.hostEp }); }
+function mpFail(m) { const msg = m === 'noroom' ? '這個頁面現在連不上房間：要用 Claude 帳號登入，而且房主要把這個作品分享給你，權限至少是「可以互動」。也可以改用網頁版（GitHub）一起玩。'
+    : m === 'peerjs' ? '載入連線工具失敗，請確認網路後再試一次。' : m === 'browser' ? '這個瀏覽器不支援點對點連線，請改用新版 Chrome 或 Safari。' : m === 'taken' ? '房間代碼被占用了，請再開一次。' : m === 'nohost' ? '找不到這個房間：請確認代碼，還有房主的頁面是不是開著。' : '連線失敗：請確認網路，或稍後再試。';
+  if (NET) { try { NET.tr && NET.tr.close(); } catch (e) {} if (NET.role === 'guest' && m === 'nohost') store.del(MPK_GUEST); } NET = null; mpBar(); showModal(`<div class="mbox"><h2>沒辦法連線</h2><p>${msg}</p>${mpVia() === 'room' ? `<p class="hint">網頁版：${MP_GH}</p>` : ''}<div class="btns"><button class="btn pri" data-m="ok">好</button></div></div>`, () => { closeModal(); startScreen(); }); }
+function mpLeave(quiet) {
+  if (!NET) return; try { if (NET.role === 'guest') mpSend({ t: 'bye', k: NET.tok }); else mpSend({ t: 'end' }); } catch (e) {}
+  const was = NET; NET = null; setTimeout(() => { try { was.tr && was.tr.close(); } catch (e) {} }, 300);
+  if (was.role === 'host') { store.del(MPK_HOST); store.del(MPK_HOST + '-s'); } else store.del(MPK_GUEST);
+  mpBar(); if (!quiet && S && S.mp) { S = null; startScreen(); }
+}
+function mpPlName(p) { if (!p) return '玩家'; const i = NET && NET.L ? NET.L.pl.indexOf(p) + 1 : 0; const nm = p.n >= 0 ? mpNatName(p.n) : ''; return nm ? `${nm}（玩家 ${i}）` : `玩家 ${i}`; }
+function mpNatName(n) { if (S && S.mp && S.nations[n]) return S.nations[n].name; const L = NET && NET.L; if (!L) return ''; const st = mpStart0(L.mode); return st && st.names[n] || ''; }
+function mpStart0(mode) { const map = getMap(E.MODE_MAP[mode] || 'taiwan'); return mode === 'party' ? map.start : (modeCache[mode] || (modeCache[mode] = E.modeStart(map, mode))); }
+
+/* --- host side --- */
+function mpLobbyPush() { if (!NET || NET.role !== 'host') return; const L = NET.L; L.code = NET.code; if (!NET.started) { if (L.mode !== pickMode) L.pl.forEach(p => { if (p.k !== NET.tok) p.n = -1; }); L.mode = pickMode; L.d = pickD; L.ne = pickNoEnd; const me = L.pl.find(p => p.k === NET.tok); if (me) me.n = pickN; }
+  mpSend({ t: 'lob', L, ep: NET.ep }); mpBar(); if (!NET.started && $('start')) startScreen(); }
+function mpHostMsg(m, from) {
+  if (!m || typeof m.t !== 'string') return; const L = NET.L;
+  if (m.t === 'hi') { const tok = typeof m.k === 'string' && /^[a-z0-9]{12}$/.test(m.k) ? m.k : null; if (!tok || tok === NET.tok) return;
+    if (m.v !== GAME_VER.v) { mpSend({ t: 'no', to: tok, why: `版本不同：房主是 ${GAME_VER.v}，你是 ${String(m.v || '?').slice(0, 8)}。請重新整理頁面更新到最新版再加入` }, from); return; }
+    let p = L.pl.find(x => x.k === tok);
+    if (!p) { if (NET.started) { mpSend({ t: 'no', to: tok, why: '遊戲已經開始，不能中途加入' }, from); return; } if (L.pl.length >= MP_MAX) { mpSend({ t: 'no', to: tok, why: `房間已滿（最多 ${MP_MAX} 人）` }, from); return; }
+      p = { k: tok, n: -1, h: 0, on: 1 }; L.pl.push(p); toast(`有玩家加入（${L.pl.length} 人）`); }
+    else if (!p.on) toast(`${mpPlName(p)} 回來了`);
+    for (const [pr, tk] of NET.peerTok) if (tk === tok) NET.peerTok.delete(pr);
+    NET.peerTok.set(from, tok); p.on = 1; p.gz = m.gz ? 1 : 0; p.peer = from; mpLobbyPush();
+    if (NET.started) { if (!m.st || m.ep !== NET.ep || !(m.q >= 0 && NET.hist.has(m.q + 1) || m.q === NET.seq)) mpSnapTo(p); else mpResend(p, m.q + 1); }
+    return; }
+  const tok = NET.peerTok.get(from), p = tok && L.pl.find(x => x.k === tok); if (!p) return; // only players who said hello
+  if (m.t === 'pick') { if (NET.started) return; const n = m.n | 0, st = mpStart0(L.mode); if (!(n >= 0 && n < st.names.length)) return; if (L.pl.some(x => x !== p && x.n === n)) { mpSend({ t: 'no2', to: tok, why: '這個勢力已經有人選了' }, from); return; } p.n = n; mpLobbyPush(); }
+  else if (m.t === 'bye') { p.on = 0; if (!NET.started) L.pl = L.pl.filter(x => x !== p); toast(`${mpPlName(p)} 離開了`); mpLobbyPush(); }
+  else if (m.t === 'cmd') { if (!NET.started || !S) return; const why = typeof m.f === 'string' && Array.isArray(m.a) ? null : '指令格式不對';
+    const r = why ? { why } : mpExec(p.n, m.f, m.a, m.c | 0, p); if (r.why) mpSend({ t: 'rej', to: tok, c: m.c | 0, why: r.why }, from); }
+  else if (m.t === 'need') { if (NET.started) mpResend(p, m.q | 0); }
+  else if (m.t === 'snapreq') { if (NET.started) mpSnapTo(p); }
+  else if (m.t === 'snapneed') { const C = NET.snaps.get(m.id); if (!C || !Array.isArray(m.miss)) { mpSnapTo(p); return; } mpTrickle(m.miss.slice(0, 80).filter(i => C.parts[i] !== undefined).map(i => ({ t: 'snap', to: tok, id: m.id, i, n: C.parts.length, q: C.q, z: C.z, d: C.parts[i] })), from); }
+  else if (m.t === 'spd') { const v = +m.v; if (![0, 1, 2, 4].includes(v) || !NET.started) return; if (speed !== v) { speed = v; renderHud(); toast(`${mpPlName(p)} 把速度改成${v ? ` ${v}×` : '暫停'}`); } NET.hbT = 0; }
+}
+function mpOpts() { const L = NET.L; return { seed: 20261211, mode: L.mode, diff: L.d, noEnd: !!L.ne, humans: L.pl.map(p => p.n), mp: 1 }; }
+function mpStart() { // the host starts the game for everyone in the room
+  const L = NET.L; mpLobbyPush();
+  if (L.pl.length < 2) { toast('至少要 2 位玩家才能開始'); return; }
+  if (L.pl.some(p => p.n < 0)) { toast('還有玩家沒選勢力'); return; }
+  if (new Set(L.pl.map(p => p.n)).size !== L.pl.length) { toast('有兩位玩家選了同一個勢力'); return; }
+  if (L.pl.some(p => !p.on)) { toast('有玩家離線了，等他回來或請他離開房間'); return; }
+  const o = mpOpts(); NET.o = o; L.go = 1; NET.started = true; NET.seq = 0; NET.ops = []; NET.hist.clear(); NET.me = L.pl.find(p => p.k === NET.tok).n;
+  mpSend({ t: 'go', o, L, ep: NET.ep, q: 0 }); mpOutShown = false; pendDone.clear(); closeModal();
+  begin(ENG.newGame({ ...o, player: NET.me }), true); mpSaveHost();
+  toast('線上對戰開始！你是房主：遊戲暫停中，按上方 1× 開始（其他玩家也能調速度）'); mpBar();
+}
+function mpSer(v) { if (v && typeof v === 'object') { if (S.armies.includes(v)) return { $a: v.id }; if (S.wings.includes(v)) return { $w: v.id }; return JSON.parse(JSON.stringify(v)); } return v === undefined ? null : v; }
+var MP_GONE = { gone: 1 };
+function mpDes(v) { if (v && typeof v === 'object') { if (v.$a !== undefined) return S.armies.find(x => x.id === v.$a) || MP_GONE; if (v.$w !== undefined) return S.wings.find(x => x.id === v.$w) || MP_GONE; } return v === null ? undefined : v; }
+function mpCheck(by, k, sa, p) { // the host checks a command before running it
+  const sp = MPF[k]; if (!sp || !(by >= 0)) return '不能用的指令'; if (sa.length > 8 || JSON.stringify(sa).length > 3000) return '指令太長';
+  if (!(S.humans || []).includes(by)) return '你已經出局，只能觀看';
+  if (sp.host && p && !p.h) return '只有房主可以這麼做';
+  if (sp.n !== undefined && sa[sp.n] !== by) return '只能替自己的國家下令';
+  if (sp.dry !== undefined && sa[sp.dry]) return '不用送出';
+  for (const i of sp.a || []) { const v = sa[i]; const a = v && v.$a !== undefined && S.armies.find(x => x.id === v.$a); if (!a) return '這支部隊已經不在了'; if (a.o !== by) return '只能指揮自己的部隊'; }
+  for (const i of sp.w || []) { const v = sa[i]; const w = v && v.$w !== undefined && S.wings.find(x => x.id === v.$w); if (!w) return '這個中隊已經不在了'; if (w.o !== by) return '只能指揮自己的飛機'; }
+  if (sp.gen) { const g = S.gens.find(x => x.id === sa[0]), a = S.armies.find(x => x.id === sa[1]); if (!g || g.o !== by || !a || a.o !== by) return '只能派自己的將領帶自己的部隊'; }
+  return null;
+}
+function mpExec(by, k, sa, c, p) { // run a checked command on the host's game and add it to the stream
+  const why = mpCheck(by, k, sa, p); if (why) return { why };
+  const args = sa.map(mpDes); if (args.includes(MP_GONE)) return { why: '部隊已經不在了' };
+  let res; ENG.mpFresh(S); NET.applying = true;
+  try { res = ENG[k](S, ...args); } catch (e) { console.error(e); } finally { NET.applying = false; ENG.mpFresh(S); NET.ops.push(['c', by, k, sa, c || 0]); }
+  NET.dirty = true; NET.lastFlush = 0; return { res };
+}
+function mpCmd(k, args) { // the screen asked for k: the host runs it now; a guest sends it to the host
+  const sp = MPF[k], sa = args.map(mpSer);
+  if (NET.role === 'host') { const r = mpExec(NET.me, k, sa, 0, NET.L.pl.find(p => p.k === NET.tok)); if (r.why) { toast(r.why); return mpPh(sp, true); } return r.res; }
+  if (!(S.humans || []).includes(NET.me)) { toast('你已經出局，只能觀看'); return mpPh(sp, true); }
+  const c = ++NET.cid; NET.wait.set(c, k); if (!mpSend({ t: 'cmd', k: NET.tok, c, f: k, a: sa })) toast('指令太長，送不出去'); else if (!NET.conn) toast('目前沒有連上房主，指令可能沒送到');
+  return mpPh(sp);
+}
+function mpPh(sp, fail) { // what the screen gets right away; the real answer comes when the command comes back in the host's stream
+  if (sp.ret === 'o') return { ok: !fail, net: 1, msg: '', err: '', hours: 0, sent: 0, places: 0, units: 0, fail: 0, n: 0, by: {}, yes: [], no: [], skip: [] };
+  if (sp.ret === 'e') return fail ? '' : null; return undefined;
+}
+function mpRecStep() { const L = NET.ops, last = L[L.length - 1]; if (last && last[0] === 's') last[1]++; else L.push(['s', 1]); if (S.t % 24 === 0) L.push(['k', ENG.cksum(S)]); }
+function mpFlush(force) { // the host sends what happened since the last batch
+  if (!NET.ops.length) return; const now = mpNowMs(); if (!force && now - NET.lastFlush < 200) return; NET.lastFlush = now;
+  const lim = NET.tr.max - 160; let cur = [], len = 0; const ops = NET.ops; NET.ops = [];
+  const out = () => { if (!cur.length) return; const b = { t: 'ops', q: ++NET.seq, ep: NET.ep, o: cur }; NET.hist.set(b.q, b); if (NET.hist.size > 1500) NET.hist.delete(NET.hist.keys().next().value); mpSend(b); cur = []; len = 0; };
+  for (const o of ops) { const l = mpBytes(JSON.stringify(o)) + 1; if (len + l > lim && cur.length) out(); cur.push(o); len += l; } out();
+}
+function mpResend(p, q) { // a guest missed some batches
+  const lo = NET.hist.size ? NET.hist.keys().next().value : NET.seq + 1; if (q < lo || q > NET.seq + 1) { mpSnapTo(p); return; }
+  const L = []; for (let i = q; i <= NET.seq && L.length < 400; i++) { const b = NET.hist.get(i); if (!b) { mpSnapTo(p); return; } L.push(b); }
+  for (const b of L) if (!mpSend({ ...b, to: p.k }, p.peer)) { mpSnapTo(p); return; } }
+function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+function unb64(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+async function mpZip(str, gz) { if (!gz || typeof CompressionStream === 'undefined') return { z: 2, d: b64(mpEnc ? mpEnc.encode(str) : new Uint8Array(0)) }; /* z 2: plain, in base64 so every piece is plain ASCII */ const cs = new Blob([str]).stream().pipeThrough(new CompressionStream('gzip')); return { z: 1, d: b64(new Uint8Array(await new Response(cs).arrayBuffer())) }; }
+async function mpUnzip(z, d) { if (!z) return d; if (z === 2) return new TextDecoder().decode(unb64(d)); const ds = new Blob([unb64(d)]).stream().pipeThrough(new DecompressionStream('gzip')); return await new Response(ds).text(); }
+async function mpSnapTo(p) { // the whole game, in pieces, for one guest
+  if (!NET || !NET.started || !S) return; const t = mpNowMs(); if (p.snapT && t - p.snapT < 4000) return; p.snapT = t;
+  mpFlush(true); const q = NET.seq, str = ENG.mpSave(S), Z = await mpZip(str, p.gz); if (!NET) return;
+  const sz = NET.tr.max - 220, n = Math.ceil(Z.d.length / sz), id = rid(6), parts = []; for (let i = 0; i < n; i++) parts.push(Z.d.slice(i * sz, (i + 1) * sz));
+  NET.snaps.set(id, { parts, q, z: Z.z, at: Date.now() }); for (const [k, v] of NET.snaps) if (Date.now() - v.at > 120000) NET.snaps.delete(k);
+  mpTrickle(parts.map((d, i) => ({ t: 'snap', to: p.k, id, i, n, q, z: Z.z, ep: NET.ep, d })), p.peer);
+}
+function mpTrickle(list, peer) { // big things go out a few pieces at a time (the room allows only so many messages a second)
+  const per = NET.via === 'room' ? 1 : 8, gap = NET.via === 'room' ? 75 : 30; let i = 0;
+  const go = () => { if (!NET) return; for (let k = 0; k < per && i < list.length; k++) mpSend(list[i++], peer); if (i < list.length) setTimeout(go, gap); }; go(); }
+function mpSaveHost() { if (!mpHost() || !S || S.over) return; store.set(MPK_HOST, JSON.stringify({ code: NET.code, L: { ...NET.L, pl: NET.L.pl.map(p => ({ k: p.k, n: p.n, h: p.h, on: 0 })) }, via: NET.via, at: Date.now(), day: E.day(S) })); store.set(MPK_HOST + '-s', ENG.save(S)); }
+
+/* --- guest side --- */
+function mpGuestMsg(m, from) {
+  if (!m || typeof m.t !== 'string') return; if (m.to && m.to !== NET.tok) return;
+  if (!['lob', 'go', 'hb', 'no', 'end'].includes(m.t) && NET.hostPeer !== null && NET.hostPeer !== from) return; // batches and snapshots only from the host we follow
+  if (m.t === 'lob') { if (!m.L || !Array.isArray(m.L.pl)) return; NET.hostPeer = from; const me = m.L.pl.find(p => p.k === NET.tok); if (!me) { if (!NET.started) mpHello(); return; }
+    NET.L = m.L; if (NET.hostEp && m.ep !== NET.hostEp && NET.started) mpHello(); NET.hostEp = m.ep; // the host reloaded: say hello again (it sends the game back)
+    if (!NET.started) { pickMode = m.L.mode; pickD = m.L.d | 0; pickNoEnd = !!m.L.ne; if (me.n >= 0) pickN = me.n; if (m.L.go) mpAskSnap(); if ($('start') || !S) startScreen(); }
+    mpBar(); return; }
+  if (m.t === 'no') { const w = String(m.why || '').slice(0, 60); mpLeave(true); showModal(`<div class="mbox"><h2>沒辦法加入</h2><p>${esc(w)}</p><div class="btns"><button class="btn pri" data-m="ok">好</button></div></div>`, () => { closeModal(); startScreen(); }); return; }
+  if (m.t === 'no2' || m.t === 'rej') { if (m.c) NET.wait.delete(m.c); toast(String(m.why || '').slice(0, 60)); return; }
+  if (m.t === 'end') { if (S && S.over) { mpLeave(true); return; } mpLeave(true); showModal(`<div class="mbox"><h2>房主關閉了房間</h2><p>這局線上對戰結束了。</p><div class="btns"><button class="btn pri" data-m="ok">回開始畫面</button></div></div>`, () => { closeModal(); S = null; startScreen(); }); return; }
+  if (m.t === 'go') { NET.hostPeer = from; if (m.L) NET.L = m.L; NET.hostEp = m.ep; if (NET.started) return; const me = NET.L.pl.find(p => p.k === NET.tok); if (!me || !(me.n >= 0) || !m.o) return;
+    NET.o = m.o; NET.me = me.n; if (m.q > 0 || NET.next > 1 || NET.snapRx) { mpAskSnap(); return; }
+    NET.started = true; NET.next = 1; mpOutShown = false; pendDone.clear(); closeModal(); begin(ENG.newGame({ ...m.o, player: NET.me, mp: 1 }), true);
+    toast('線上對戰開始！時間由大家一起控制：按上方速度鈕會改所有人的速度'); mpDrain(); mpBar(); return; }
+  if (m.t === 'hb') { if (!NET.L || m.ep !== NET.hostEp && NET.hostEp && !NET.started) return; NET.hostPeer = from; NET.lastHb = mpNowMs(); if (NET.hostEp && m.ep !== NET.hostEp && NET.started) mpHello(); NET.hostEp = m.ep;
+    if (Array.isArray(m.on) && NET.L) NET.L.pl.forEach(p => { p.on = m.on.includes(p.k) ? 1 : 0; });
+    NET.hostHid = !!m.hid; if (NET.started && speed !== m.sp) { speed = m.sp | 0; renderHud(); renderPane(true); }
+    if (NET.started && !NET.snapRx && m.q >= NET.next && mpNowMs() - NET.needT > 1500) { NET.needT = mpNowMs(); mpSend({ t: 'need', k: NET.tok, q: NET.next }); }
+    if (!NET.started && m.go) mpAskSnap(); mpBar(); return; }
+  if (m.t === 'ops') { NET.hostPeer = from; if (!NET.started || NET.snapRx) { if (m.q >= NET.next) NET.buf.set(m.q, m); if (!NET.started && !NET.snapRx) mpAskSnap(); return; }
+    if (m.ep !== NET.hostEp) { mpHello(); return; }
+    if (m.q >= NET.next) NET.buf.set(m.q, m); mpDrain();
+    if (NET.buf.size && mpNowMs() - NET.needT > 1500) { NET.needT = mpNowMs(); mpSend({ t: 'need', k: NET.tok, q: NET.next }); } return; }
+  if (m.t === 'snap') { NET.hostPeer = from; let R = NET.snapRx; if (!(m.n > 0) || !(m.i >= 0 && m.i < m.n) || typeof m.d !== 'string') return;
+    if (!R || R.id !== m.id) R = NET.snapRx = { id: m.id, n: m.n, q: m.q, z: m.z, ep: m.ep, parts: new Array(m.n), got: 0, t: mpNowMs(), ask: mpNowMs() };
+    if (R.parts[m.i] === undefined) { R.parts[m.i] = m.d; R.got++; R.t = mpNowMs(); } mpBar(`同步中… ${Math.round(R.got / R.n * 100)}%`);
+    if (R.got === R.n && !R.busy) { R.busy = true; mpSnapDone(R); } }
+}
+function mpAskSnap(force) { const t = mpNowMs(); if (!force && t - NET.snapReqT < 6000) return; if (NET.snapRx && NET.snapRx.got && t - NET.snapRx.t < 6000) return; NET.snapReqT = t; NET.snapRx = NET.snapRx || { id: null, n: 0, got: 0, parts: [], t, ask: t }; mpSend({ t: 'snapreq', k: NET.tok }); mpBar('同步中…'); }
+async function mpSnapDone(R) {
+  let s2; try { s2 = ENG.mpLoad(await mpUnzip(R.z, R.parts.join('')), NET.me); } catch (e) { console.error(e); NET.snapRx = null; mpAskSnap(true); return; }
+  if (!NET) return; const me = NET.L && NET.L.pl.find(p => p.k === NET.tok); if (me) s2.player = NET.me = me.n;
+  if (S && S.mp && NET.started) { s2.log = S.log; s2.alertT = S.alertT; s2.alerts = []; if (S.rec) s2.rec = S.rec; s2.overShown = S.overShown; }
+  NET.snapRx = null; NET.hostEp = R.ep || NET.hostEp; NET.next = R.q + 1; for (const k of [...NET.buf.keys()]) if (k <= R.q) NET.buf.delete(k);
+  if (!NET.started) { NET.started = true; mpOutShown = false; pendDone.clear(); closeModal(); begin(s2, true); toast('已連上線上對戰'); } else mpRebind(s2);
+  mpDrain(); mpBar();
+}
+function mpRebind(s2) { // put a fresh copy of the game under the screen without moving the camera
+  S = s2; ovl = null; ovlSig = ''; segC = null; segSig = ''; roadLbl = null; K = S.map.K || 9; buildOverlay(); computeVis(); lastDayN = E.day(S); renderHud(); renderPane(true); }
+function mpDrain() { // apply every batch that is next in line
+  let n = 0; while (NET && NET.started && !NET.snapRx && NET.buf.has(NET.next)) { const b = NET.buf.get(NET.next); NET.buf.delete(NET.next); NET.next++; for (const o of b.o) { mpApply(o); if (!NET || NET.snapRx) return; } n++; }
+  if (n) NET.dirty = true; }
+function mpApply(o) {
+  if (!Array.isArray(o)) return;
+  if (o[0] === 's') { const n = Math.min(500, o[1] | 0 || 1); for (let i = 0; i < n; i++) ENG.step(S); return; }
+  if (o[0] === 'k') { if (ENG.cksum(S) !== o[1]) { console.warn('out of step at', S.t); mpAskSnap(true); } return; }
+  if (o[0] === 'c') { const [, by, k, sa, c] = o; if (!MPF[k] || !Array.isArray(sa)) return; const args = sa.map(mpDes); let res;
+    if (!args.includes(MP_GONE)) { ENG.mpFresh(S); NET.applying = true; try { res = ENG[k](S, ...args); } catch (e) { console.error(e); } finally { NET.applying = false; ENG.mpFresh(S); } }
+    if (by === NET.me && c && NET.wait.has(c)) { NET.wait.delete(c); const t = mpResMsg(k, res, args); if (t) toast(t); } }
+}
+function mpResMsg(k, r, args) { // what the screen would have said, once the host has run a guest's command
+  if (k === 'order' || k === 'orderSeg') return r && r.ok ? `部隊出發：預計 ${gameTime(r.hours)}後抵達` : r && r.err;
+  if (k === 'garrisonAll' || k === 'garrisonSpread') return r && (r.ok ? `已派出 ${r.sent} 支守軍，共 ${r.places} 個地方${r.fail ? `，${r.fail} 支走不到，留在原地` : ''}` : r.msg);
+  if (k === 'gatherGo') return r && (r.sent ? `已叫 ${r.sent} 支部隊（${r.units} 個單位）去集結${r.fail ? `，${r.fail} 支走不到` : ''}` : '沒有部隊可以叫');
+  if (k === 'quickBuild') return r && (r.n ? `已排入 ${r.n} 個：${Object.keys(r.by).map(t => E.UT[t].name + ' ' + r.by[t]).join('、')}` : '排不了：資源或生產的地方不夠');
+  if (k === 'batchDip') return r && `送出結果：同意 ${r.yes.length} 國、拒絕 ${r.no.length} 國${r.skip.length ? `、跳過 ${r.skip.length} 國` : ''}`;
+  if (k === 'cmdMerge') return r ? `合併了 ${r} 支部隊` : '';
+  if (k === 'cmdSplit') return r ? '已拆成兩支部隊' : '';
+  if (typeof r === 'string') return r; if (r && typeof r === 'object') return r.msg || r.err || ''; return '';
+}
+
+/* --- every frame --- */
+function mpTick(now) {
+  if (!NET) return;
+  if (NET.role === 'host' && NET.tr) {
+    if (NET.started) { mpFlush(speed === 0); if (now - NET.hbT > 1500) { NET.hbT = now; mpSend({ t: 'hb', q: NET.seq, sp: speed, ep: NET.ep, go: 1, hid: document.hidden ? 1 : 0, on: NET.L.pl.filter(p => p.on).map(p => p.k) }); }
+      if (S) for (const e of S.pending) if (e.type === 'capit' && e.to !== NET.me) { const t0 = NET.capT.get(e.id) || NET.capT.set(e.id, now).get(e.id); if (now - t0 > 60000) { NET.capT.delete(e.id); mpExec(e.to, 'answer', [e.to, e.id, 'annex'], 0); toast(`${mpNatName(e.to)} 太久沒決定，自動吞併了投降的國家`); } } }
+    else if (now - NET.hbT > 3000) { NET.hbT = now; mpSend({ t: 'lob', L: NET.L, ep: NET.ep }); }
+  }
+  if (NET.role === 'guest') {
+    if (!NET.L && now - NET.hiT > 2500) mpHello();
+    if (!NET.L && NET.t0 && now - NET.t0 > 16000) { mpFail('nohost'); return; }
+    if (NET.snapRx && NET.snapRx.id && now - NET.snapRx.t > 2500 && now - NET.snapRx.ask > 2500) { const R = NET.snapRx, miss = []; for (let i = 0; i < R.n && miss.length < 80; i++) if (R.parts[i] === undefined) miss.push(i); R.ask = now; mpSend({ t: 'snapneed', k: NET.tok, id: R.id, miss }); }
+    if (NET.snapRx && !NET.snapRx.id && now - NET.snapReqT > 8000) mpAskSnap(true);
+    if (NET.started && NET.lastHb && now - NET.lastHb > 6000 !== !!NET.lost) { NET.lost = now - NET.lastHb > 6000; mpBar(); if (NET.lost && NET.via === 'room') mpHello(); }
+    if (NET.dirty && S) { NET.dirty = false; computeVis(); renderHud(); renderPane(false); liveFx(); lastDayN = E.day(S); }
+  } else if (NET.dirty && S) { NET.dirty = false; renderHud(); renderPane(false); }
+}
+function mpBar(txt) { // the little line under the top bar: who is here, and any trouble
+  const el = $('mpBar'), chip = $('hNet'); if (!el || !chip) return;
+  if (!NET) { el.hidden = true; chip.hidden = true; return; }
+  const L = NET.L, on = L ? L.pl.filter(p => p.on).length : 0, all = L ? L.pl.length : 0;
+  chip.hidden = !NET.started; chip.textContent = `線上 ${on}/${all}`; chip.classList.toggle('bad', !!NET.lost || !NET.conn);
+  let t = txt || ''; if (!t && NET.started) { if (NET.role === 'guest' && NET.lost) t = '房主暫時沒有回應，重新連線中…'; else if (NET.role === 'guest' && NET.hostHid) t = '房主切到別的畫面了，時間暫停中'; else if (!NET.conn) t = '連線中斷，重新連線中…'; else if (NET.snapRx) t = '同步中…';
+    else if (S) { const cp = S.pending.find(e => e.type === 'capit' && e.to !== S.player); if (cp) t = `等 ${mpNatName(cp.to)} 決定怎麼處置投降的 ${mpNatName(cp.loser)}…`; } }
+  el.hidden = !t; el.textContent = t;
+}
+function mpPanel() { // tap the 線上 chip: who is playing, and leaving
+  if (!NET) return; const L = NET.L;
+  const rows = (L ? L.pl : []).map((p, i) => { const n = p.n, N = S && S.nations[n], out = S && S.outs && S.outs[n] !== undefined;
+    return `<div class="row"><span class="dot" style="background:${N ? N.color : '#888'}"></span><div class="gr"><b>${esc(N ? N.name : '尚未選勢力')}</b>${p.k === NET.tok ? '（你）' : ''}<small>玩家 ${i + 1}${p.h ? '・房主' : ''}・${p.on ? '在線' : '離線'}${out ? '・已出局' : ''}</small></div></div>`; }).join('');
+  showModal(`<div class="mbox"><h2>線上對戰・房間 ${esc(NET.code)}</h2><p class="sub">連線方式：${mpViaName(NET.via)}${NET.role === 'host' ? '・你是房主（遊戲在你的瀏覽器上跑，請保持這個頁面開著）' : ''}</p>${rows}
+    <p class="hint">速度鈕會改所有人的速度。${NET.role === 'host' ? '你關掉頁面的話，其他人會停住；重新打開後可以在開始畫面「繼續當房主」。' : '斷線的話會自動重連；重新整理後可以在開始畫面「回到線上對戰」。'}</p>
+    <div class="btns"><button class="btn" data-m="x">關閉</button><button class="btn red" data-m="leave">${NET.role === 'host' ? '關閉房間' : '離開房間'}</button></div></div>`,
+    k => { if (k === 'leave') { confirmBox(NET.role === 'host' ? '關閉房間？' : '離開房間？', NET.role === 'host' ? '所有玩家都會離開這局。' : '你的國家會停在原地（其他人繼續玩）。之後可以用同一個代碼回來。', NET.role === 'host' ? '關閉' : '離開', () => { mpLeave(); }); return; } closeModal(); });
+}
+function mpJoinAsk(pre) {
+  showModal(`<div class="mbox"><h2>加入房間</h2><p>輸入房主給你的 5 碼房間代碼：</p><input id="mpCodeIn" class="mpin" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(pre || '')}" placeholder="例如 K7QX2">
+    <p class="hint">連線方式：${mpViaName(mpVia())}${mpVia() === 'room' ? '（大家都要開這個 Claude 頁面）' : '（大家都要開同一個網址）'}</p><div class="btns"><button class="btn pri" data-m="go">加入</button><button class="btn" data-m="x">取消</button></div></div>`,
+    k => { if (k === 'go') { const v = ($('mpCodeIn').value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (v.length !== 5) { toast('代碼是 5 個字'); return; } closeModal(); mpJoin(v); } else { closeModal(); startScreen(); } });
+  setTimeout(() => { const el = $('mpCodeIn'); if (el) { el.focus(); el.addEventListener('keydown', e => { if (e.key === 'Enter') { const b = document.querySelector('#modal [data-m="go"]'); if (b) b.click(); } }); } }, 50);
+}
+function mpShare() { // the invite: the address and the code
+  const url = NET.via === 'peer' ? `${location.origin}${location.pathname}?room=${NET.code}` : '', txt = `一起來玩「臺灣內戰」線上對戰！房間代碼：${NET.code}${url ? '\n' + url : ''}`;
+  if (navigator.share) { navigator.share({ title: '臺灣內戰 線上對戰', text: txt }).catch(() => {}); return; }
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => toast('邀請已複製，貼給朋友就可以了'), () => toast(`房間代碼：${NET.code}`)); else toast(`房間代碼：${NET.code}`);
+}
+function mpLobbyHtml() { // the online section of the start screen
+  const hs = (() => { try { return JSON.parse(store.get(MPK_HOST) || 'null'); } catch (e) { return null; } })(), gs = (() => { try { return JSON.parse(store.get(MPK_GUEST) || 'null'); } catch (e) { return null; } })();
+  if (!NET) {
+    const res = [hs && hs.code && store.get(MPK_HOST + '-s') ? `<button class="btn" data-m="mpres">繼續當房主（房間 ${esc(hs.code)}・第 ${hs.day | 0} 天）</button>` : '', gs && gs.code ? `<button class="btn" data-m="mpback" data-c="${esc(gs.code)}">回到線上對戰（房間 ${esc(gs.code)}）</button>` : ''].join('');
+    return `<div class="sec">線上對戰</div><div class="mpbox"><div><b>跟朋友一起玩</b><small>2～${MP_MAX} 人，各選一個勢力，其他由電腦扮演。手機、電腦都可以。</small></div><div class="btns"><button class="btn pri" data-m="mpopen">開房間</button><button class="btn" data-m="mpjoin">加入房間</button>${res}</div><p class="hint" style="margin:8px 0 0">${mpVia() === 'room' ? `在這個 Claude 頁面一起玩：朋友要用 Claude 帳號打開這個作品（你要先分享給他，權限至少「可以互動」）。比較簡單的做法是大家都開網頁版：${MP_GH}` : '大家都打開這個網址就能一起玩；開房間後按「傳邀請」把連結傳給朋友。'}</p></div>`; }
+  const L = NET.L, host = NET.role === 'host';
+  if (!L || !NET.tr) return `<div class="sec">線上對戰</div><div class="mpbox on"><p>${host ? '開房間中' : `連線到房間 <b>${esc(NET.code)}</b>`}…</p><div class="btns"><button class="btn" data-m="mpleave">取消</button></div></div>`;
+  const st = mpStart0(L.mode), pl = L.pl.map((p, i) => `<div class="mprow"><span class="dot" style="background:${p.n >= 0 && st.colors ? st.colors[p.n] : '#999'}"></span><b>玩家 ${i + 1}${p.h ? '（房主）' : ''}${p.k === NET.tok ? '・你' : ''}</b><span>${p.n >= 0 ? esc(st.names[p.n]) : '還沒選勢力'}</span><small class="${p.on ? 'goodc' : 'badc'}">${p.on ? '在線' : '離線'}</small></div>`).join('');
+  const ready = L.pl.length >= 2 && L.pl.every(p => p.n >= 0 && p.on);
+  return `<div class="sec">線上對戰・房間 ${esc(NET.code)}</div><div class="mpbox on"><p>房間代碼 <b class="mpcode">${esc(NET.code)}</b>　${host ? '把代碼傳給朋友，' : ''}${NET.via === 'room' ? '大家都打開這個 Claude 頁面，' : '大家都打開同一個網址，'}按「加入房間」輸入代碼。</p>${pl}
+    <p class="hint">${host ? '你決定模式、難度和時間上限；' : '模式、難度和時間上限由房主決定；'}每個人在下面點自己的勢力。${L.pl.length < MP_MAX ? `還可以再加 ${MP_MAX - L.pl.length} 人。` : '人數已滿。'}</p>
+    <div class="btns">${host ? `<button class="btn pri" data-m="mpgo" ${ready ? '' : 'disabled'}>開始對戰（${L.pl.length} 人）</button><button class="btn" data-m="mpshare">傳邀請</button>` : ''}<button class="btn" data-m="mpleave">${host ? '關閉房間' : '離開房間'}</button></div></div>`;
+}
+function mpTaken(i) { if (!NET || !NET.L) return null; const j = NET.L.pl.findIndex(p => p.n === i && p.k !== NET.tok); return j >= 0 ? j + 1 : null; }
+function mpStartClick(k, b) { // start-screen buttons for online play; true when handled
+  if (k === 'mpopen') { mpOpen(); return true; } if (k === 'mpjoin') { mpJoinAsk(); return true; } if (k === 'mpback') { mpJoin(b.dataset.c); return true; }
+  if (k === 'mpres') { try { const hs = JSON.parse(store.get(MPK_HOST)), st = store.get(MPK_HOST + '-s'); if (!hs || !st) throw 0; mpOpen({ code: hs.code, L: hs.L, st }); } catch (e) { store.del(MPK_HOST); toast('這局線上存檔讀不到了'); startScreen(); } return true; }
+  if (k === 'mpleave') { mpLeave(true); startScreen(); return true; } if (k === 'mpgo') { mpStart(); return true; } if (k === 'mpshare') { mpShare(); return true; }
+  if (NET && NET.role === 'guest' && ['mode', 'd', 'lim'].includes(k)) { toast('模式、難度和時間由房主決定'); return true; }
+  if (NET && k === 'n') { const i = +b.dataset.i, t = mpTaken(i); if (t) { toast(`玩家 ${t} 已經選了這個勢力`); return true; } pickN = i; if (NET.role === 'guest') mpSend({ t: 'pick', k: NET.tok, n: i }); else mpLobbyPush(); startScreen(); return true; }
+  return false;
+}
+setInterval(() => { if (document.hidden && NET) mpTick(performance.now()); }, 1000); // a host that switched tabs still answers (the clock waits)
+{ const m = /[?&]room=([A-Za-z0-9]{5})\b/.exec(location.search); if (m && mpVia() === 'peer') setTimeout(() => mpJoin(m[1].toUpperCase()), 300); } // an invite link opens straight into the room
+
 window.addEventListener('resize', () => { posZoom(); tutPlace(); rpSize(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 buildIcons(); posZoom(); sndBtn(); startScreen(); requestAnimationFrame(loop);
 { const lastV = store.get('tw-ver'); if (lastV !== GAME_VER.v) { if (lastV || slotMeta(0)) toast(`已更新到版本 ${GAME_VER.v}：${GAME_VER.notes.join('、')}（國家分頁「更新說明」可看全部）`); store.set('tw-ver', GAME_VER.v); } }
-window.__game = { get S() { return S; }, startReplay: () => startReplay(() => {}), doMode: n => doMode(n), get E() { return E; }, fit: () => fit(), set speed(v) { speed = v; }, select, centerOn, renderPane, openSheet, nodeXY: n => [sx(S.map.nodes[n].lx), sy(S.map.nodes[n].ly)], get z() { return z; }, view: () => ({ z, ox, oy }), saveNow, get slot() { return curSlot; }, get RP() { return RP; } };
+window.__game = { get S() { return S; }, get NET() { return NET; }, ENG, get speed() { return speed; }, startReplay: () => startReplay(() => {}), doMode: n => doMode(n), get E() { return E; }, fit: () => fit(), set speed(v) { speed = v; }, select, centerOn, renderPane, openSheet, nodeXY: n => [sx(S.map.nodes[n].lx), sy(S.map.nodes[n].ly)], get z() { return z; }, view: () => ({ z, ox, oy }), saveNow, get slot() { return curSlot; }, get RP() { return RP; } };
 }
 
 </script>
