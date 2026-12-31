@@ -292,7 +292,7 @@ body.max #hud .r2,body.max #hud .r3{display:none}
 var ENG = (function () {
 'use strict';
 let W = 150, H = 110, N = W * H;
-const DAY = 24, MAX_ORDER_H = 600, YEAR = 150, END_DAY = 750, K_DMG = +(globalThis.__KDMG || 0.08); // 1× = 1 game hour per second: 750 days ≈ 5 hours
+const DAY = 24, MAX_ORDER_H = 600, YEAR = 150, END_DAY = 2250, K_DMG = +(globalThis.__KDMG || 0.08); // 1× = 1 game hour per second: 2250 days ≈ 15 hours
 // pacing for a ~5 hour game: the computer starts fewer wars, ends them sooner and keeps a truce afterwards
 const PACE = globalThis.__PACE || { gap: 30, p: 0.15, truce: 45, seek: 25, give: 30 };
 
@@ -1130,11 +1130,11 @@ function hasScout(a) { return a.u.some(u => UT[u.t].scout); }
 function riverFleet(a) { return a.navy && a.u.length > 0 && a.u.every(u => UT[u.t].river); }
 function isEvasive(a) { return !a.navy && a.u.length > 0 && a.u.every(u => UT[u.t].ev); }
 function setRel(s, a, b, v) { const k = rkey(a, b), was = s.rel[k]; if (v === 'peace') delete s.rel[k]; else s.rel[k] = v; s.relv = (s.relv || 0) + 1;
-  if (v === 'war' && was !== 'war' && !s.tut && s.nations[a] && s.nations[b]) { const R = recInit(s); (R.wa || (R.wa = [])).push([day(s), a, b]); if (R.wa.length > 600) R.wa.shift(); } // every declaration, for the replay's story
+  if (v === 'war' && was !== 'war' && !s.tut && s.nations[a] && s.nations[b]) { const R = recInit(s); (R.wa || (R.wa = [])).push([day(s), a, b]); if (R.wa.length > 1200) R.wa.shift(); } // every declaration, for the replay's story
   const me = s.player >= 0 ? s.player : s.watch ?? -1; // s.watch: the side to record while the AI plays it (simulations)
   if ((a === me || b === me) && s.nations[a] && s.nations[b] && !s.tut) { // the player's wars go into the record for the replay
     const k2 = v === 'war' && was !== 'war' ? 'war' : v !== 'war' && was === 'war' ? 'peace' : ''; if (!k2) return;
-    const e = { k: k2, a, b, an: s.nations[a].name, bn: s.nations[b].name }; recEvent(s, e); const R = recInit(s); (R.pw || (R.pw = [])).push(e); if (R.pw.length > 200) R.pw.shift(); } }
+    const e = { k: k2, a, b, an: s.nations[a].name, bn: s.nations[b].name }; recEvent(s, e); const R = recInit(s); (R.pw || (R.pw = [])).push(e); if (R.pw.length > 400) R.pw.shift(); } }
 function alive(s) { return s.nations.filter(n => n.alive); }
 function warsOf(s, a) { const v = s.relv || 0; let C = s._wo; if (!C || C.v !== v || C.n !== s.nations.length) C = s._wo = { v, n: s.nations.length, m: new Map() };
   let L = C.m.get(a); if (!L) { L = []; if (a >= 0) for (const k in s.rel) { if (s.rel[k] !== 'war') continue; const i = k.indexOf('|'), x = +k.slice(0, i), y = +k.slice(i + 1), o = x === a ? y : y === a ? x : -1; if (o >= 0 && s.nations[o] && s.nations[o].alive) L.push(o); } L.sort((p, q) => p - q); C.m.set(a, L); }
@@ -2483,6 +2483,8 @@ function recInit(s) { return s.rec || (s.rec = { k: s.nations.length > 60 ? 5 : 
 function recSnap(s) {
   if (s.tut) return; const R = recInit(s), d = day(s);
   if (R.d.length && R.d[R.d.length - 1] === d) return;
+  const cap = s.prov.length > 150 ? 300 : 450; // long games: keep every other snapshot and record half as often, so the save stays small
+  if (R.d.length >= cap) { const odd = (_, i) => i % 2 === 0 || i === R.d.length - 1; for (const key of ['d', 'own', 'arm', 'sh']) if (R[key].length === R.d.length) R[key] = R[key].filter(odd); R.k *= 2; }
   R.d.push(d);
   R.own.push(s.prov.map(P => ch(P.o)).join(''));
   let a = '';
@@ -2518,7 +2520,7 @@ function recEndBattles(s, all) {
   }
   if (R.bat.length > 80) { R.bat.sort((x, y) => y.lost - x.lost); R.bat.length = 60; }
 }
-function recEvent(s, e) { if (s.tut) return; const R = recInit(s); e.d = day(s); R.ev.push(e); if (R.ev.length > 300) R.ev.shift(); R.ne = (R.ne || 0) + 1; }
+function recEvent(s, e) { if (s.tut) return; const R = recInit(s); e.d = day(s); R.ev.push(e); if (R.ev.length > 600) R.ev.shift(); R.ne = (R.ne || 0) + 1; }
 /* ---------------- long-range fire: artillery, gunboats and battleships support a battle being fought in the next province ---------------- */
 const RANGED = { art: 0.6, gb: 0.75, bb: 0.6 }, K_RNG = 0.1;
 function rangedFire(s, dmg, groups) {
@@ -3818,7 +3820,7 @@ const CLIP = (() => {
 
 </script>
 <script>
-const GAME_VER = {"v": "1.58", "date": "2026/12/31", "notes": ["停戰談判等待期從 5 天縮短為 3 天：開戰滿 3 天就能提議停戰（直接停戰、附條件談判、一鍵向交戰國求和都一樣）"]};
+const GAME_VER = {"v": "1.59", "date": "2026/12/31", "notes": ["每局時間上限從 750 天延長為 2250 天（15 年），所有模式都一樣；1× 約 15 小時、4× 約 3 小時 45 分", "進行中的存檔也直接延長，還沒到 2250 天就繼續打", "長局的回顧動畫照樣能看：時間越長，記錄的間隔會自動拉開，存檔不會變太大"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2'; let K = 9; // canvas pixels per map cell (the 臺北市 map uses fewer)
@@ -5263,7 +5265,7 @@ function startScreen() {
   <div class="btns"><button class="btn pri" data-m="go">開始新局</button></div>
   ${saved ? `<div class="sec">繼續遊戲</div>${slots.map(([i, m]) => `<div class="slotrow"><button class="slot" data-m="cont" data-i="${i}"><b>${slotLabel(i, m)}</b><small>${slotSub(m)}</small></button><button class="btn sm" data-m="del" data-i="${i}">刪除</button></div>`).join('')}` : ''}
   <div class="ver">版本 ${GAME_VER.v}・${GAME_VER.date} 更新<br>最近更新：${GAME_VER.notes.map(esc).join('、')}</div>
-  <ul class="how"><li>即時進行，可隨時暫停或切換 1×、2×、4× 速度。一局 ${E.END_DAY} 天（${E.END_DAY / E.YEAR} 年，四季輪替），1× 約 5 小時，2× 約 2.5 小時，4× 約 75 分鐘。</li>${pm ? `<li>勝利：同一黨控制全臺 ${Math.round(E.WIN_SHARE * 100)}% 勝利點數並維持 ${E.HOLD_DAYS} 天；無黨籍（含互助會）只要 ${Math.round(E.IND_SHARE * 100)}% 並維持 ${E.HOLD_DAYS} 天；時間到則點數最多的黨獲勝。</li><li>一黨的勝利點數超過 50% 時，其他黨會聯手對抗它，而且它打下的土地更難治理、容易叛亂。電腦國家投降時只會割讓被佔領的土地。</li>` : '<li>一個同盟（或單一國家）的人口超過 50% 時，其他國家會聯手對抗它，而且它打下的土地更難治理。電腦國家投降時只會割讓被佔領的土地。</li>'}<li>點省份可生產部隊與建造；點部隊方塊再按「移動」，然後點目的地。單次移動最長 10 分鐘。白色方塊是你的部隊，淺藍色是行軍中，橘色是正在下令的部隊。右下角「全螢幕」可以把地圖放到最大。</li><li>開局各國維持和平約一週，趁機擴軍、蓋工廠。點別國的省份就能直接宣戰，並看到對方兵力；和你交戰的國家會用紅框標出。</li><li>地形有 11 種，四季會輪替：冬天別把部隊留在雪山，夏天小心叢林疫病。每支部隊可以配一位將軍。</li>${pm ? '<li>同黨國家組成同盟：可以互相通過領土、不能互打；被攻擊時同黨會收到求援。每季一次黨大會，黨中央依信任度分配物資。無黨籍沒有物資，但部隊攻擊 +15%，可以組互助會。</li>' : ''}</ul><input id="secret" class="secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label=" "></div></div>`, (k, b) => {
+  <ul class="how"><li>即時進行，可隨時暫停或切換 1×、2×、4× 速度。一局 ${E.END_DAY} 天（${E.END_DAY / E.YEAR} 年，四季輪替），${[1, 2, 4].map(x => { const m = Math.round(E.END_DAY * E.DAY / x / 60); return `${x}× 約 ${m >= 60 ? Math.floor(m / 60) + ' 小時' : ''}${m % 60 ? ' ' + (m % 60) + ' 分鐘' : ''}`; }).join('，')}。</li>${pm ? `<li>勝利：同一黨控制全臺 ${Math.round(E.WIN_SHARE * 100)}% 勝利點數並維持 ${E.HOLD_DAYS} 天；無黨籍（含互助會）只要 ${Math.round(E.IND_SHARE * 100)}% 並維持 ${E.HOLD_DAYS} 天；時間到則點數最多的黨獲勝。</li><li>一黨的勝利點數超過 50% 時，其他黨會聯手對抗它，而且它打下的土地更難治理、容易叛亂。電腦國家投降時只會割讓被佔領的土地。</li>` : '<li>一個同盟（或單一國家）的人口超過 50% 時，其他國家會聯手對抗它，而且它打下的土地更難治理。電腦國家投降時只會割讓被佔領的土地。</li>'}<li>點省份可生產部隊與建造；點部隊方塊再按「移動」，然後點目的地。單次移動最長 10 分鐘。白色方塊是你的部隊，淺藍色是行軍中，橘色是正在下令的部隊。右下角「全螢幕」可以把地圖放到最大。</li><li>開局各國維持和平約一週，趁機擴軍、蓋工廠。點別國的省份就能直接宣戰，並看到對方兵力；和你交戰的國家會用紅框標出。</li><li>地形有 11 種，四季會輪替：冬天別把部隊留在雪山，夏天小心叢林疫病。每支部隊可以配一位將軍。</li>${pm ? '<li>同黨國家組成同盟：可以互相通過領土、不能互打；被攻擊時同黨會收到求援。每季一次黨大會，黨中央依信任度分配物資。無黨籍沒有物資，但部隊攻擊 +15%，可以組互助會。</li>' : ''}</ul><input id="secret" class="secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label=" "></div></div>`, (k, b) => {
     if (k === 'n') { pickN = +b.dataset.i; startScreen(); }
     else if (k === 'map') { if (pickM !== b.dataset.id) { pickM = b.dataset.id; pickN = 0; pickP = 0; } startScreen(); }
     else if (k === 'pp') { pickP = +b.dataset.i; startScreen(); }
@@ -6140,7 +6142,7 @@ window.addEventListener('resize', () => { posZoom(); tutPlace(); rpSize(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 buildIcons(); posZoom(); sndBtn(); startScreen(); requestAnimationFrame(loop);
 { const lastV = store.get('tw-ver'); if (lastV !== GAME_VER.v) { if (lastV || slotMeta(0)) toast(`已更新到版本 ${GAME_VER.v}：${GAME_VER.notes.join('、')}`); store.set('tw-ver', GAME_VER.v); } }
-window.__game = { get S() { return S; }, get E() { return E; }, fit: () => fit(), set speed(v) { speed = v; }, select, centerOn, renderPane, openSheet, nodeXY: n => [sx(S.map.nodes[n].lx), sy(S.map.nodes[n].ly)], get z() { return z; }, view: () => ({ z, ox, oy }), saveNow, get slot() { return curSlot; }, get RP() { return RP; } };
+window.__game = { get S() { return S; }, startReplay: () => startReplay(() => {}), get E() { return E; }, fit: () => fit(), set speed(v) { speed = v; }, select, centerOn, renderPane, openSheet, nodeXY: n => [sx(S.map.nodes[n].lx), sy(S.map.nodes[n].ly)], get z() { return z; }, view: () => ({ z, ox, oy }), saveNow, get slot() { return curSlot; }, get RP() { return RP; } };
 }
 
 </script>
