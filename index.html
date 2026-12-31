@@ -443,6 +443,7 @@ function bfs(src) {
 
 function genMap(seed, id) { return id === 'songshan' ? genSongshan(seed) : id === 'taipei' ? genTaipei(seed) : genTaiwan(seed); }
 const TW_SC = 1.6, MAP_VER = 3;
+const PEACE_WAIT = 3; // days after a war starts before the other side will talk peace
 const TW = { lon0: 117.96, lat0: 25.55, kx: 30.8 * TW_SC, ky: 33.6 * TW_SC };
 const TW_COAST = [[121.536, 25.299], [121.60, 25.29], [121.69, 25.22], [121.74, 25.15], [121.80, 25.14], [121.92, 25.13], [121.93, 25.05], [122.00, 25.01], [121.92, 24.95], [121.86, 24.87], [121.83, 24.75], [121.86, 24.62], [121.84, 24.52], [121.79, 24.42], [121.73, 24.30], [121.68, 24.15], [121.62, 23.99], [121.57, 23.85], [121.52, 23.65], [121.48, 23.45], [121.43, 23.28], [121.38, 23.10], [121.28, 22.93], [121.17, 22.79], [121.05, 22.66], [120.99, 22.55], [120.92, 22.40], [120.89, 22.25], [120.88, 22.10], [120.86, 21.98], [120.85, 21.90], [120.78, 21.93], [120.74, 21.95], [120.71, 22.02], [120.70, 22.10], [120.66, 22.22], [120.60, 22.34], [120.52, 22.42], [120.44, 22.47], [120.38, 22.50], [120.30, 22.58], [120.26, 22.64], [120.24, 22.75], [120.20, 22.85], [120.15, 22.98], [120.09, 23.08], [120.07, 23.17], [120.10, 23.27], [120.13, 23.38], [120.13, 23.48], [120.16, 23.63], [120.18, 23.72], [120.22, 23.82], [120.30, 23.93], [120.38, 24.05], [120.47, 24.17], [120.53, 24.27], [120.60, 24.38], [120.67, 24.49], [120.75, 24.59], [120.82, 24.68], [120.88, 24.78], [120.93, 24.87], [121.00, 24.96], [121.08, 25.04], [121.18, 25.08], [121.30, 25.13], [121.40, 25.18], [121.46, 25.25]];
 // island blobs: lon/lat or cell x/y (Matsu and Lieyu are drawn closer than in reality)
@@ -1898,7 +1899,7 @@ function aiAcceptPeace(s, ai, other) {
 }
 function proposePeace(s, a, b) {
   if (!atWar(s, a, b)) return { ok: false, msg: '目前沒有交戰' };
-  const w = s.wars[rkey(a, b)]; if (w && !s.tut && (s.t - w.start) / DAY < 5) return { ok: false, msg: `${nm(s, b)}：戰爭才剛開始，不談` };
+  const w = s.wars[rkey(a, b)]; if (w && !s.tut && (s.t - w.start) / DAY < PEACE_WAIT) return { ok: false, msg: `${nm(s, b)}：戰爭才剛開始，不談` };
   if (aiAcceptPeace(s, b, a)) { makePeace(s, a, b); return { ok: true, msg: `${nm(s, b)} 接受了和談` }; }
   return { ok: false, msg: `${nm(s, b)} 拒絕和談，他們認為自己還能贏` };
 }
@@ -1950,7 +1951,7 @@ function applyTerms(s, a, b, t) {
 }
 function negotiatePeace(s, a, b, t) {
   if (!atWar(s, a, b)) return { ok: false, msg: '目前沒有交戰' };
-  const w = s.wars[rkey(a, b)]; if (w && !s.tut && (s.t - w.start) / DAY < 5) return { ok: false, msg: `${nm(s, b)}：戰爭才剛開始，不談` };
+  const w = s.wars[rkey(a, b)]; if (w && !s.tut && (s.t - w.start) / DAY < PEACE_WAIT) return { ok: false, msg: `${nm(s, b)}：戰爭才剛開始，不談` };
   const err = termsCheck(s, a, b, t); if (err) return { ok: false, msg: err };
   const o = peaceOdds(s, a, b, t);
   if (s.tut || o.margin >= -Math.abs(o.budget) * 0.1 * (rnd(s) * 2 - 1)) { applyTerms(s, a, b, t); return { ok: true, msg: `${nm(s, b)} 接受了你的條件，雙方停戰` }; }
@@ -2246,7 +2247,7 @@ function batchDip(s, a, kind, vs, dry) {
         R.n++; if (dry) continue; r = proposeNap(s, a, b);
       } else if (kind === 'peace') {
         if (!atWar(s, a, b)) continue;
-        const w = s.wars[rkey(a, b)]; if (w && !s.tut && (s.t - w.start) / DAY < 5) { R.skip.push(b); continue; }
+        const w = s.wars[rkey(a, b)]; if (w && !s.tut && (s.t - w.start) / DAY < PEACE_WAIT) { R.skip.push(b); continue; }
         R.n++; if (dry) continue; r = proposePeace(s, a, b);
       } else if (kind === 'def' || kind === 'pass') {
         if (!noParty(s) || atWar(s, a, b) || friendly(s, a, b) || treatyUntil(s, kind, a, b)) continue;
@@ -3366,7 +3367,7 @@ return { W, H, DAY, YEAR, year, END_DAY, ekey, qMax, moveCap, moveCapCheck, canc
   genMap, newGame, step, order, etaHours, dijkstra, pathTo, segHours, canStep,
   declareWar, makePeace, proposePeace, proposeAlly, resolveCapit, queueBuild, cancelBuild, buildCheck,
   cmdSplit, cmdMerge, cmdWing, cmdRebase, cmdEvade, save, load,
-  demolish, SPY, SPY_MAX, INTEL_DAYS, CI_COST, CI_UPK, ciLevel, hasIntel, intelUntil, spyOps, spyOdds, spyCheck, sendSpy, buyCI, dropCI, tradeLand, landName, landValue, tradeCheck, tradeOdds, LEND_DAYS, lendArmies, armyVal, lendVal, leaseOf, proposeTrade, batchDip, neighborsOf, TREATY, TREATY_DAYS, treatyUntil, hasPass, proposeTreaty, cancelTreaty, blkOwner, blkOwners, blkOf, facOwner, hostileNear, takeBlock, officeCheck, officeTake, onOwnRoad, BLK_TAKE_H, OFF_TAKE_H, convHas, bridgesOf, bridgeOut, BLOWN_DAYS, BLOWN_H, PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, winShare, holdDays, IND_SHARE, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
+  demolish, SPY, SPY_MAX, INTEL_DAYS, CI_COST, CI_UPK, ciLevel, hasIntel, intelUntil, spyOps, spyOdds, spyCheck, sendSpy, buyCI, dropCI, tradeLand, landName, landValue, tradeCheck, tradeOdds, LEND_DAYS, lendArmies, armyVal, lendVal, leaseOf, proposeTrade, PEACE_WAIT, batchDip, neighborsOf, TREATY, TREATY_DAYS, treatyUntil, hasPass, proposeTreaty, cancelTreaty, blkOwner, blkOwners, blkOf, facOwner, hostileNear, takeBlock, officeCheck, officeTake, onOwnRoad, BLK_TAKE_H, OFF_TAKE_H, convHas, bridgesOf, bridgeOut, BLOWN_DAYS, BLOWN_H, PARTIES, CAMPS, CONGRESS_DAYS, WIN_SHARE, HOLD_DAYS, winShare, holdDays, IND_SHARE, recSnap, recEndBattles, leadInfo, COAL, NAP_DAYS, napUntil, hasNap, proposeNap, signNap, betrays, OIL_PRICE, buyOil, riverFleet, isEvasive, DEF_BASE, DEF_CAP, negotiatePeace, peaceOdds, termsCheck, applyTerms, provValue, askHelp, sameBloc, sameCamp, opposed, campOf, groupOf, groupName, isHeli, hasScout, leaveParty, applyParty, createLeague, joinLeague, leaveLeague, answerAid, grantOf,
   personName, isBorder, isBorderBlk, setRally, rallyOf, rallySeg, borderSeg, carriers, portWings, airAt, CV_WINGS, rel, atWar, friendly, warsOf, alive, day, provsOf, armyStr, power, vpOf, totalVP, garrison, airSup, dst, log, rnd };
 })();
 if (typeof module !== 'undefined') module.exports = ENG;
@@ -3817,7 +3818,7 @@ const CLIP = (() => {
 
 </script>
 <script>
-const GAME_VER = {"v": "1.57", "date": "2026/12/30", "notes": ["臺北市里內戰、區內戰：會繞出臺北市界再繞回來的路補上了，例如國道3號沿著博嘉里、深坑交界的那一段，部隊現在可以一路走到木柵", "市界外的路段算在最近的里，誰占那個里就能用那段路", "舊存檔讀進來時，部隊會放回原本所在里的路上，行軍命令要重新下"]};
+const GAME_VER = {"v": "1.58", "date": "2026/12/31", "notes": ["停戰談判等待期從 5 天縮短為 3 天：開戰滿 3 天就能提議停戰（直接停戰、附條件談判、一鍵向交戰國求和都一樣）"]};
 {
 const E = ENG, $ = id => document.getElementById(id);
 const SAVE_KEY = 'tieji-save-v2'; let K = 9; // canvas pixels per map cell (the 臺北市 map uses fewer)
@@ -4936,7 +4937,7 @@ function dipBatch(k) {
     T[1] + (r.skip.length ? `<br>另有 ${r.skip.length} 國暫時不能問，會跳過。` : '') + (help || k === 'peace' ? '' : '<br>拒絕的國家 10 天內不能再問。'), '全部送出', () => {
     const R = E.batchDip(S, P, k, vs), yt = { nap: '同意簽約', peace: '同意停戰', def: '同意簽約', pass: '同意簽約', troops: '答應派兵', join: '答應參戰' }[k];
     const nl = ids => ids.slice(0, 60).map(i => esc(S.nations[i].name)).join('、') + (ids.length > 60 ? ` 等 ${ids.length} 國` : '');
-    showModal(`<div class="mbox"><h2>${T[0]}：結果</h2><p><b class="goodc">${yt} ${R.yes.length} 國</b>${R.yes.length ? `<br><small>${nl(R.yes)}</small>` : ''}</p><p><b class="badc">拒絕 ${R.no.length} 國</b>${R.no.length ? `<br><small>${nl(R.no)}</small>` : ''}</p>${R.skip.length ? `<p class="hint">跳過 ${R.skip.length} 國（${k === 'peace' ? '戰爭開始不到 5 天' : '10 天內回應過，或是傀儡國'}）</p>` : ''}<div class="btns"><button class="btn pri" data-m="ok">好</button></div></div>`, () => { closeModal(); renderPane(true); renderHud(); });
+    showModal(`<div class="mbox"><h2>${T[0]}：結果</h2><p><b class="goodc">${yt} ${R.yes.length} 國</b>${R.yes.length ? `<br><small>${nl(R.yes)}</small>` : ''}</p><p><b class="badc">拒絕 ${R.no.length} 國</b>${R.no.length ? `<br><small>${nl(R.no)}</small>` : ''}</p>${R.skip.length ? `<p class="hint">跳過 ${R.skip.length} 國（${k === 'peace' ? `戰爭開始不到 ${E.PEACE_WAIT} 天` : '10 天內回應過，或是傀儡國'}）</p>` : ''}<div class="btns"><button class="btn pri" data-m="ok">好</button></div></div>`, () => { closeModal(); renderPane(true); renderHud(); });
   });
 }
 function dipBar() { // filters, search, sort
@@ -5190,7 +5191,7 @@ function negModal(id) {
   const err = E.termsCheck(S, S.player, id, t), o = E.peaceOdds(S, S.player, id, t);
   const [cls, txt] = err ? ['r', err] : o.margin >= 25 ? ['g', '對方評估：很可能接受'] : o.margin >= -10 ? ['y', '對方評估：有機會，看對方怎麼想'] : ['r', o.budget < 0 ? '對方評估：大概會拒絕，他們覺得自己佔上風；可以加碼物資或割地換和平' : '對方評估：大概會拒絕，條件太苛刻；先打贏幾仗再談'];
   showModal(`<div class="mbox"><h2>與 ${esc(N.name)} 談判</h2><p class="sub">開戰 ${age} 天 · 你攻下 ${mine} 省、對方攻下 ${theirs} 省 · 對方戰爭支持度 ${Math.round(N.ws)}</p>
-  ${age < 5 ? '<p class="badc">戰爭開打未滿 5 天，對方還不肯談。</p>' : ''}
+  ${age < E.PEACE_WAIT ? `<p class="badc">戰爭開打未滿 ${E.PEACE_WAIT} 天，對方還不肯談。</p>` : ''}
   <div class="sec">要求對方割讓（最多 6 省）</div>${chips(near(id, S.player), t.take, '', 'tk')}
   <div class="sec">要求對方給你</div>${stp('金錢', t.get, 'm', 50, N.money, 'g')}${stp('鋼鐵', t.get, 's', 20, N.steel, 'g')}
   <div class="sec">你割讓給對方</div>${chips(near(S.player, id), t.give, 'give', 'gv')}
